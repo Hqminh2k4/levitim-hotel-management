@@ -1,0 +1,279 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.shape.Circle?>
+
+<StackPane xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+           fx:id="rootRoomPane"
+           minHeight="0.0" minWidth="0.0"
+           fx:controller="com.levitim.gui.quanlyphong.QuanLyPhongController">
+
+    <ScrollPane fitToWidth="true" fitToHeight="false" vbarPolicy="AS_NEEDED" hbarPolicy="NEVER"
+                style="-fx-background-color: transparent; -fx-border-color: transparent;">
+    <BorderPane style="-fx-padding: 10 0 0 0;" minHeight="0.0" minWidth="0.0">
+        <!-- ========== TOP TOOLBAR ========== -->
+        <top>
+            <VBox styleClass="summary-strip">
+                <!-- Header -->
+                <HBox alignment="CENTER_LEFT" spacing="20" style="-fx-padding: 16 24;">
+                    <VBox spacing="4" HBox.hgrow="ALWAYS">
+                        <Label text="Quản lý phòng" style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #1e293b;"/>
+                        <Label fx:id="lblRoomHeaderDate" text="..." style="-fx-text-fill: #94a3b8; -fx-font-size: 13px;"/>
+                    </VBox>
+
+                    <!-- Tìm kiếm nhanh -->
+                    <TextField fx:id="txtRoomSearch" promptText="🔍  Tìm theo tên / mã / loại phòng..." prefWidth="270"
+                               styleClass="modern-input, search-inline"/>
+
+                    <!-- Multi-select filter bar (buttons injected by controller) -->
+                    <HBox fx:id="hboxFilters" spacing="10" alignment="CENTER"/>
+
+                    <!-- Tab chuyển đổi lễ tân / quản lý -->
+                    <HBox styleClass="filter-bar">
+                        <Button fx:id="btnTabReceptionist" text="🏨  Lễ tân" onAction="#switchToReceptionistView"
+                                style="-fx-background-color: #5c7cfa; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8 18; -fx-background-radius: 6;"/>
+                        <Button fx:id="btnTabManager" text="📊  Quản lý" onAction="#switchToManagerView"
+                                style="-fx-background-color: transparent; -fx-text-fill: #64748b; -fx-padding: 8 18; -fx-background-radius: 6;"/>
+                    </HBox>
+                </HBox>
+            </VBox>
+        </top>
+
+        <!-- ========== CENTER - Stacked Views ========== -->
+        <center>
+            <StackPane>
+
+                <!-- ============================
+                     VIEW 1: LỄ TÂN
+                     ============================ -->
+                <BorderPane fx:id="viewReceptionist">
+                    <!-- Left: Room Grid -->
+                    <center>
+                        <VBox spacing="0">
+                            <!-- Stat Bar -->
+                            <HBox spacing="0" style="-fx-background-color: white; -fx-border-color: #e2e8f0; -fx-border-width: 0 0 1 0;">
+                                <VBox alignment="CENTER" spacing="4" prefWidth="140" style="-fx-padding: 14 20; -fx-border-color: transparent #e2e8f0 transparent transparent;">
+                                    <Label fx:id="lblRtDangO" text="0" style="-fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: #a855f7;"/>
+                                    <Label text="Đang ở" style="-fx-font-size: 12px; -fx-text-fill: #94a3b8;"/>
+                                </VBox>
+                                <VBox alignment="CENTER" spacing="4" prefWidth="160" style="-fx-padding: 14 20; -fx-border-color: transparent #e2e8f0 transparent transparent;">
+                                    <Label fx:id="lblRtDatTruoc" text="0" style="-fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: #3b82f6;"/>
+                                    <Label text="Đặt trước" style="-fx-font-size: 12px; -fx-text-fill: #94a3b8;"/>
+                                </VBox>
+                                <VBox alignment="CENTER" spacing="4" prefWidth="140" style="-fx-padding: 14 20; -fx-border-color: transparent #e2e8f0 transparent transparent;">
+                                    <Label fx:id="lblRtTrong" text="0" style="-fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: #10b981;"/>
+                                    <Label text="Phòng trống" style="-fx-font-size: 12px; -fx-text-fill: #94a3b8;"/>
+                                </VBox>
+                                <VBox alignment="CENTER" spacing="4" prefWidth="140" style="-fx-padding: 14 20; -fx-border-color: transparent #e2e8f0 transparent transparent;">
+                                    <Label fx:id="lblRtDangDon" text="0" style="-fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: #f59e0b;"/>
+                                    <Label text="Đang dọn" style="-fx-font-size: 12px; -fx-text-fill: #94a3b8;"/>
+                                </VBox>
+                                <VBox alignment="CENTER" spacing="4" prefWidth="140" style="-fx-padding: 14 20;">
+                                    <Label fx:id="lblRtBaoTri" text="0" style="-fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: #ef4444;"/>
+                                    <Label text="Bảo trì" style="-fx-font-size: 12px; -fx-text-fill: #94a3b8;"/>
+                                </VBox>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <HBox alignment="CENTER" spacing="10" style="-fx-padding: 0 20;">
+                                    <Button text="↺  Làm mới" onAction="#refreshRooms"
+                                            style="-fx-background-color: #f1f5f9; -fx-text-fill: #475569; -fx-padding: 8 15; -fx-background-radius: 8;"/>
+                                </HBox>
+                            </HBox>
+
+                            <!-- Room Card Grid -->
+                            <ScrollPane fitToWidth="true" style="-fx-background-color: #f8fafc; -fx-background: #f8fafc; -fx-border-color: transparent;" VBox.vgrow="ALWAYS">
+                                <FlowPane fx:id="fpRoomCards" hgap="16" vgap="16"
+                                          style="-fx-padding: 20; -fx-background-color: #f8fafc;">
+                                </FlowPane>
+                            </ScrollPane>
+                        </VBox>
+                    </center>
+
+                    <!-- Right: Today's activities -->
+                    <right>
+                        <VBox prefWidth="280" minWidth="260" spacing="0" styleClass="side-panel">
+                            <!-- Check-in hôm nay -->
+                            <VBox spacing="12" style="-fx-padding: 20; -fx-border-color: transparent transparent #e2e8f0 transparent; -fx-border-width: 1;">
+                                <HBox alignment="CENTER_LEFT" spacing="10">
+                                    <Label text="✅" style="-fx-font-size: 14px;"/>
+                                    <Label text="CHECK-IN HÔM NAY" style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #64748b;"/>
+                                    <Region HBox.hgrow="ALWAYS"/>
+                                    <Label fx:id="lblRtCheckinCount" text="0"
+                                           style="-fx-background-color: #eff6ff; -fx-text-fill: #3b82f6; -fx-font-weight: bold; -fx-padding: 2 8; -fx-background-radius: 10; -fx-font-size: 12px;"/>
+                                </HBox>
+                                <VBox fx:id="vboxRtCheckinToday" spacing="10"/>
+                            </VBox>
+
+                            <!-- Check-out hôm nay -->
+                            <VBox spacing="12" style="-fx-padding: 20; -fx-border-color: transparent transparent #e2e8f0 transparent; -fx-border-width: 1;">
+                                <HBox alignment="CENTER_LEFT" spacing="10">
+                                    <Label text="🚪" style="-fx-font-size: 14px;"/>
+                                    <Label text="CHECK-OUT HÔM NAY" style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #64748b;"/>
+                                    <Region HBox.hgrow="ALWAYS"/>
+                                    <Label fx:id="lblRtCheckoutCount" text="0"
+                                           style="-fx-background-color: #fff7ed; -fx-text-fill: #f59e0b; -fx-font-weight: bold; -fx-padding: 2 8; -fx-background-radius: 10; -fx-font-size: 12px;"/>
+                                </HBox>
+                                <VBox fx:id="vboxRtCheckoutToday" spacing="10"/>
+                            </VBox>
+
+                            <!-- Quick Actions -->
+                            <VBox spacing="10" style="-fx-padding: 20;">
+                                <Label text="THAO TÁC NHANH" style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #64748b;"/>
+                                <Button text="+ Đặt phòng mới" onAction="#quickNewBooking" maxWidth="Infinity"
+                                        style="-fx-background-color: #5c7cfa; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 12; -fx-background-radius: 8; -fx-font-size: 13px;"/>
+                                <Button text="📋 Dịch vụ thêm" onAction="#quickAddService" maxWidth="Infinity"
+                                        style="-fx-background-color: #f1f5f9; -fx-text-fill: #475569; -fx-padding: 10; -fx-background-radius: 8;"/>
+                            </VBox>
+                        </VBox>
+                    </right>
+                </BorderPane>
+
+                <!-- ============================
+                     VIEW 2: QUẢN LÝ
+                     ============================ -->
+                <BorderPane fx:id="viewManager" visible="false">
+                    <center>
+                        <SplitPane dividerPositions="0.6" style="-fx-background-color: #f8fafc;">
+                            <!-- Left: Danh sách phòng (bảng) -->
+                            <VBox spacing="0" styleClass="table-panel">
+                                <!-- Toolbar -->
+                                <HBox alignment="CENTER_LEFT" spacing="12" style="-fx-padding: 16 20; -fx-border-color: transparent transparent #e2e8f0 transparent;">
+                                    <Label text="DANH SÁCH PHÒNG" style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #64748b;"/>
+                                    <Region HBox.hgrow="ALWAYS"/>
+                                    <Button text="+ Thêm phòng" onAction="#handleAddRoom"
+                                            style="-fx-background-color: #5c7cfa; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8 16; -fx-background-radius: 7;"/>
+                                    <Button text="✏️ Sửa" onAction="#handleEditRoom"
+                                            style="-fx-background-color: #f1f5f9; -fx-text-fill: #475569; -fx-padding: 8 16; -fx-background-radius: 7;"/>
+                                    <Button text="🗑️ Xóa" onAction="#handleDeleteRoom"
+                                            style="-fx-background-color: #fff1f2; -fx-text-fill: #ef4444; -fx-padding: 8 16; -fx-background-radius: 7;"/>
+                                </HBox>
+
+                                <TableView fx:id="tblRooms" VBox.vgrow="ALWAYS"
+                                           style="-fx-background-color: transparent; -fx-border-color: transparent;">
+                                    <columns>
+                                        <TableColumn fx:id="colMaPhong" text="Mã phòng" prefWidth="100"/>
+                                        <TableColumn fx:id="colTenPhong" text="Tên phòng" prefWidth="120"/>
+                                        <TableColumn fx:id="colLoaiPhong" text="Loại phòng" prefWidth="140"/>
+                                        <TableColumn fx:id="colTang" text="Tầng" prefWidth="70"/>
+                                        <TableColumn fx:id="colTrangThai" text="Trạng thái" prefWidth="140"/>
+                                        <TableColumn fx:id="colGhiChu" text="Ghi chú" prefWidth="200"/>
+                                    </columns>
+                                </TableView>
+                            </VBox>
+
+                            <!-- Right: Chi tiết phòng và bảng giá -->
+                            <ScrollPane fitToWidth="true" style="-fx-background-color: white; -fx-background: white; -fx-border-color: transparent;">
+                                <VBox spacing="0">
+                                    <!-- Chi tiết phòng đang chọn -->
+                                    <VBox spacing="15" style="-fx-padding: 20; -fx-border-color: transparent transparent #e2e8f0 transparent; -fx-border-width: 1;">
+                                        <Label text="CHI TIẾT PHÒNG" style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #64748b;"/>
+                                        <GridPane hgap="15" vgap="12">
+                                            <Label text="Mã phòng:" GridPane.rowIndex="0" GridPane.columnIndex="0" style="-fx-text-fill: #94a3b8;"/>
+                                            <Label fx:id="lblMgrMaPhong" text="---" GridPane.rowIndex="0" GridPane.columnIndex="1" style="-fx-font-weight: bold; -fx-text-fill: #1e293b;"/>
+                                            <Label text="Loại phòng:" GridPane.rowIndex="1" GridPane.columnIndex="0" style="-fx-text-fill: #94a3b8;"/>
+                                            <Label fx:id="lblMgrLoaiPhong" text="---" GridPane.rowIndex="1" GridPane.columnIndex="1" style="-fx-text-fill: #1e293b;"/>
+                                            <Label text="Trạng thái:" GridPane.rowIndex="2" GridPane.columnIndex="0" style="-fx-text-fill: #94a3b8;"/>
+                                            <Label fx:id="lblMgrTrangThai" text="---" GridPane.rowIndex="2" GridPane.columnIndex="1" style="-fx-font-weight: bold;"/>
+                                            <Label text="Sức chứa:" GridPane.rowIndex="3" GridPane.columnIndex="0" style="-fx-text-fill: #94a3b8;"/>
+                                            <Label fx:id="lblMgrSucChua" text="---" GridPane.rowIndex="3" GridPane.columnIndex="1" style="-fx-text-fill: #1e293b;"/>
+                                        </GridPane>
+
+                                        <HBox spacing="10">
+                                            <Button text="🔧 Đặt bảo trì" onAction="#handleSetMaintenance"
+                                                    style="-fx-background-color: #fff1f2; -fx-text-fill: #ef4444; -fx-padding: 8 14; -fx-background-radius: 7;"/>
+                                            <Button text="✅ Sẵn sàng" onAction="#handleSetReady"
+                                                    style="-fx-background-color: #f0fdf4; -fx-text-fill: #10b981; -fx-padding: 8 14; -fx-background-radius: 7;"/>
+                                            <Button text="🧹 Đang dọn" onAction="#handleSetCleaning"
+                                                    style="-fx-background-color: #fffbeb; -fx-text-fill: #f59e0b; -fx-padding: 8 14; -fx-background-radius: 7;"/>
+                                        </HBox>
+                                    </VBox>
+
+                                    <!-- Bảng giá -->
+                                    <VBox spacing="15" style="-fx-padding: 20; -fx-border-color: transparent transparent #e2e8f0 transparent; -fx-border-width: 1;">
+                                        <HBox alignment="CENTER_LEFT">
+                                            <Label text="BẢNG GIÁ LOẠI PHÒNG" style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #64748b;"/>
+                                            <Region HBox.hgrow="ALWAYS"/>
+                                            <Button text="✏️ Cập nhật giá" onAction="#handleUpdatePrice"
+                                                    style="-fx-background-color: #eff6ff; -fx-text-fill: #3b82f6; -fx-padding: 7 14; -fx-background-radius: 7;"/>
+                                        </HBox>
+                                        <TableView fx:id="tblPricing" prefHeight="180"
+                                                   style="-fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-radius: 8;">
+                                            <columns>
+                                                <TableColumn fx:id="colGiaLoaiThue" text="Loại thuê" prefWidth="130"/>
+                                                <TableColumn fx:id="colGiaDonGia" text="Đơn giá (đ)" prefWidth="140"/>
+                                            </columns>
+                                        </TableView>
+                                    </VBox>
+
+                                    <!-- Phụ thu -->
+                                    <VBox spacing="15" style="-fx-padding: 20;">
+                                        <HBox alignment="CENTER_LEFT">
+                                            <Label text="QUY TẮC PHỤ THU" style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #64748b;"/>
+                                            <Region HBox.hgrow="ALWAYS"/>
+                                            <Button text="✏️ Chỉnh sửa" onAction="#handleUpdateSurcharge"
+                                                    style="-fx-background-color: #fff7ed; -fx-text-fill: #f59e0b; -fx-padding: 7 14; -fx-background-radius: 7;"/>
+                                        </HBox>
+                                        <TableView fx:id="tblSurcharge" prefHeight="160"
+                                                   style="-fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-radius: 8;">
+                                            <columns>
+                                                <TableColumn fx:id="colPTLoai" text="Loại phụ thu" prefWidth="140"/>
+                                                <TableColumn fx:id="colPTTyLe" text="Phí (VNĐ)" prefWidth="90"/>
+                                                <TableColumn fx:id="colPTGioTinh" text="Khung giờ" prefWidth="150"/>
+                                            </columns>
+                                        </TableView>
+                                    </VBox>
+                                </VBox>
+                            </ScrollPane>
+                        </SplitPane>
+                    </center>
+
+                    <!-- Right stat panel for manager -->
+                    <right>
+                        <VBox prefWidth="260" minWidth="240" spacing="0" styleClass="side-panel">
+                            <!-- Doanh thu tháng -->
+                            <VBox spacing="12" style="-fx-padding: 20; -fx-border-color: transparent transparent #e2e8f0 transparent; -fx-border-width: 1;">
+                                <Label text="DOANH THU THÁNG NÀY" style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #64748b;"/>
+                                <Label fx:id="lblMgrDoanhThu" text="---" style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #1e293b;"/>
+                                <Label fx:id="lblMgrDoanhThuTrend" text="↑ 0% so với tháng trước" style="-fx-text-fill: #10b981; -fx-font-size: 12px;"/>
+                            </VBox>
+
+                            <!-- Công suất -->
+                            <VBox spacing="10" style="-fx-padding: 20; -fx-border-color: transparent transparent #e2e8f0 transparent; -fx-border-width: 1;">
+                                <Label text="CÔNG SUẤT SỬ DỤNG" style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #64748b;"/>
+                                <HBox alignment="CENTER_LEFT">
+                                    <Label fx:id="lblMgrOccupancy" text="0%" style="-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #5c7cfa;"/>
+                                </HBox>
+                                <!-- Progress bar -->
+                                <ProgressBar fx:id="pbOccupancy" progress="0" maxWidth="Infinity"
+                                             style="-fx-accent: #5c7cfa;"/>
+                            </VBox>
+
+                            <!-- Trạng thái phân bổ -->
+                            <VBox spacing="10" style="-fx-padding: 20; -fx-border-color: transparent transparent #e2e8f0 transparent; -fx-border-width: 1;">
+                                <Label text="PHÂN BỔ PHÒNG" style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #64748b;"/>
+                                <HBox alignment="CENTER_LEFT"><Circle radius="5" fill="#a855f7"/><Label text="  Đang ở" HBox.hgrow="ALWAYS"/><Region HBox.hgrow="ALWAYS"/><Label fx:id="lblMgrDangO" text="0" style="-fx-font-weight: bold;"/></HBox>
+                                <HBox alignment="CENTER_LEFT"><Circle radius="5" fill="#3b82f6"/><Label text="  Đặt trước" HBox.hgrow="ALWAYS"/><Region HBox.hgrow="ALWAYS"/><Label fx:id="lblMgrDatTruoc" text="0" style="-fx-font-weight: bold;"/></HBox>
+                                <HBox alignment="CENTER_LEFT"><Circle radius="5" fill="#10b981"/><Label text="  Phòng trống" HBox.hgrow="ALWAYS"/><Region HBox.hgrow="ALWAYS"/><Label fx:id="lblMgrTrong" text="0" style="-fx-font-weight: bold;"/></HBox>
+                                <HBox alignment="CENTER_LEFT"><Circle radius="5" fill="#f59e0b"/><Label text="  Đang dọn" HBox.hgrow="ALWAYS"/><Region HBox.hgrow="ALWAYS"/><Label fx:id="lblMgrDangDon" text="0" style="-fx-font-weight: bold;"/></HBox>
+                                <HBox alignment="CENTER_LEFT"><Circle radius="5" fill="#ef4444"/><Label text="  Bảo trì" HBox.hgrow="ALWAYS"/><Region HBox.hgrow="ALWAYS"/><Label fx:id="lblMgrBaoTri" text="0" style="-fx-font-weight: bold;"/></HBox>
+                            </VBox>
+
+                            <!-- Báo cáo nhanh -->
+                            <VBox spacing="10" style="-fx-padding: 20;">
+                                <Label text="BÁO CÁO NHANH" style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #64748b;"/>
+                                <Button text="📊 Xuất báo cáo Excel" onAction="#handleExportReport" maxWidth="Infinity"
+                                        style="-fx-background-color: #f0fdf4; -fx-text-fill: #10b981; -fx-padding: 10; -fx-background-radius: 8;"/>
+                                <Button text="💹 Xem thống kê tháng" onAction="#handleViewStats" maxWidth="Infinity"
+                                        style="-fx-background-color: #eff6ff; -fx-text-fill: #3b82f6; -fx-padding: 10; -fx-background-radius: 8;"/>
+                            </VBox>
+                        </VBox>
+                    </right>
+                </BorderPane>
+
+            </StackPane>
+        </center>
+    </BorderPane>
+    </ScrollPane>
+
+</StackPane>

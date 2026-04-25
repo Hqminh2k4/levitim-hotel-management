@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.levitim.gui.phieuchi.PhieuChiController"
+      spacing="14" style="-fx-padding: 20; -fx-background-color: #f8fafc;">
+
+    <HBox alignment="CENTER_LEFT" spacing="20" styleClass="page-header">
+        <VBox>
+            <Label text="Quản lý Phiếu chi nội bộ" styleClass="page-title"/>
+            <Label text="Tra cứu chứng từ chi của khách sạn" styleClass="page-subtitle"/>
+        </VBox>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button text="Làm mới" onAction="#handleRefresh" styleClass="secondary-btn"/>
+    </HBox>
+
+    <HBox alignment="CENTER_LEFT" spacing="10" styleClass="filter-bar">
+        <TextField fx:id="txtKeyword" promptText="Tìm mã phiếu chi, mã ca, mã NV, ghi chú..." HBox.hgrow="ALWAYS" styleClass="modern-input"/>
+    </HBox>
+
+    <Label fx:id="lblTongChi" text="Tổng chi hoàn tiền/chi tiền: 0đ" style="-fx-background-color: #fff1f2; -fx-text-fill: #be123c; -fx-padding: 8 12; -fx-background-radius: 8; -fx-font-weight: bold;"/>
+
+    <TableView fx:id="tblChi" VBox.vgrow="ALWAYS">
+        <columns>
+            <TableColumn fx:id="colChiMaPhieu" text="Mã phiếu chi" prefWidth="150"/>
+            <TableColumn fx:id="colChiCa" text="Mã ca chi tiết" prefWidth="150"/>
+            <TableColumn fx:id="colChiNhanVien" text="Mã NV chi" prefWidth="130"/>
+            <TableColumn fx:id="colChiSoTien" text="Số tiền chi" prefWidth="140"/>
+            <TableColumn fx:id="colChiNgay" text="Ngày chi" prefWidth="170"/>
+            <TableColumn fx:id="colChiGhiChu" text="Ghi chú" prefWidth="500"/>
+        </columns>
+    </TableView>
+
+</VBox>

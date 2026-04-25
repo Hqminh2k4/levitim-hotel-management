@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.chart.BarChart?>
+<?import javafx.scene.chart.CategoryAxis?>
+<?import javafx.scene.chart.NumberAxis?>
+<?import javafx.scene.chart.PieChart?>
+<?import javafx.scene.shape.SVGPath?>
+
+<ScrollPane fitToWidth="true" styleClass="dashboard-scroll" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.levitim.gui.tongquan.TongQuanController">
+
+    <VBox spacing="24" styleClass="dashboard-body">
+        <VBox spacing="6">
+            <Label text="TỔNG QUAN" styleClass="section-page-title" />
+            <Label text="Bức tranh vận hành khách sạn theo thời gian thực." styleClass="sub-text" />
+        </VBox>
+
+        <HBox spacing="20" fillHeight="true" styleClass="kpi-row">
+            <StackPane HBox.hgrow="ALWAYS">
+                <VBox fx:id="cardTotalRevenue" styleClass="kpi-card" maxWidth="Infinity">
+                    <HBox alignment="CENTER_LEFT">
+                        <StackPane styleClass="icon-container, icon-blue">
+                            <SVGPath content="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" strokeWidth="2" stroke="white" fill="transparent"/>
+                        </StackPane>
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Label fx:id="lblRevenueChange" text="+12.5%" styleClass="badge-green" />
+                    </HBox>
+                    <Label text="Tổng doanh thu" styleClass="sub-text" />
+                    <Label fx:id="lblTotalRevenue" text="--" styleClass="kpi-value" />
+                    <Label fx:id="lblChangePeriod" text="So với cùng kỳ năm ngoái" styleClass="sub-text" />
+                </VBox>
+
+                <VBox fx:id="cardShiftStatus" styleClass="kpi-card" visible="false" managed="false" maxWidth="Infinity" style="-fx-background-color: #f0f9ff; -fx-border-color: #a5e0ff;">
+                    <HBox alignment="CENTER_LEFT">
+                        <StackPane styleClass="icon-container, icon-blue">
+                            <SVGPath content="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" strokeWidth="2" stroke="white" fill="transparent"/>
+                        </StackPane>
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Label fx:id="lblShiftIndicator" text="CHƯA MỞ CA" styleClass="badge-red" />
+                    </HBox>
+                    <Label text="Trạng thái ca làm" styleClass="sub-text" style="-fx-text-fill: #0284c7;" />
+                    <HBox spacing="10">
+                        <Button fx:id="btnOpenShift" text="Mở ca" styleClass="primary-btn" style="-fx-background-color: #10b981;" onAction="#handleOpenShift" />
+                        <Button fx:id="btnCloseShift" text="Kết ca" styleClass="danger-btn" disable="true" onAction="#handleCloseShift" />
+                        <Button text="Bàn giao" styleClass="secondary-btn" onAction="#handleHandoverShift" />
+                    </HBox>
+                </VBox>
+            </StackPane>
+
+            <VBox styleClass="kpi-card" HBox.hgrow="ALWAYS" maxWidth="Infinity">
+                <HBox alignment="CENTER_LEFT">
+                    <StackPane styleClass="icon-container, icon-purple">
+                        <SVGPath content="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" strokeWidth="2" stroke="white" fill="transparent"/>
+                    </StackPane>
+                    <Region HBox.hgrow="ALWAYS" />
+                    <Label text="+8.2%" styleClass="badge-green" />
+                </HBox>
+                <Label text="Số phòng đã đặt" styleClass="sub-text" />
+                <Label fx:id="lblRoomsBooked" text="1,872" styleClass="kpi-value" />
+                <Label text="Tổng số lượt đặt" styleClass="sub-text" />
+            </VBox>
+
+            <VBox styleClass="kpi-card" HBox.hgrow="ALWAYS" maxWidth="Infinity">
+                <HBox alignment="CENTER_LEFT">
+                    <StackPane styleClass="icon-container, icon-green">
+                        <SVGPath content="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" strokeWidth="2" stroke="white" fill="transparent"/>
+                    </StackPane>
+                    <Region HBox.hgrow="ALWAYS" />
+                    <Label text="-2.1%" styleClass="badge-red" />
+                </HBox>
+                <Label text="Tỷ lệ lấp phòng" styleClass="sub-text" />
+                <Label fx:id="lblOccupancyRate" text="78.5%" styleClass="kpi-value" />
+                <Label text="Công suất trung bình" styleClass="sub-text" />
+            </VBox>
+
+            <VBox styleClass="kpi-card" HBox.hgrow="ALWAYS" maxWidth="Infinity">
+                <HBox alignment="CENTER_LEFT">
+                    <StackPane styleClass="icon-container, icon-orange">
+                        <SVGPath content="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" strokeWidth="2" stroke="white" fill="transparent"/>
+                    </StackPane>
+                    <Region HBox.hgrow="ALWAYS" />
+                    <Label text="-2.1%" styleClass="badge-red" />
+                </HBox>
+                <Label text="Doanh thu F&amp;B" styleClass="sub-text" />
+                <Label fx:id="lblFbRevenue" text="227,500,000đ" styleClass="kpi-value" />
+                <Label text="Ăn uống và dịch vụ" styleClass="sub-text" />
+            </VBox>
+        </HBox>
+
+        <HBox spacing="20" fillHeight="true">
+            <StackPane HBox.hgrow="ALWAYS" minWidth="500">
+                <VBox fx:id="chartRevenueContainer" styleClass="chart-card" maxWidth="Infinity">
+                    <HBox alignment="CENTER_LEFT">
+                        <VBox spacing="4">
+                            <Label text="Doanh thu theo tháng" styleClass="section-title" />
+                            <Label text="Biểu đồ cột" styleClass="sub-text" />
+                        </VBox>
+                        <Region HBox.hgrow="ALWAYS" />
+                        <HBox fx:id="hboxYearFilter" spacing="10" alignment="CENTER">
+                            <Button fx:id="btnYear2026" text="2026" styleClass="badge-blue, active-chip" onAction="#handleYearFilter" />
+                            <Button fx:id="btnYear2025" text="2025" styleClass="badge-gray, chip" onAction="#handleYearFilter" />
+                            <TextField fx:id="txtSearchYear" promptText="Năm khác..." prefWidth="100" styleClass="modern-input" onAction="#handleSearchYear" />
+                            <Button text="Xem báo cáo" styleClass="secondary-btn" onAction="#handleViewReport" />
+                        </HBox>
+                    </HBox>
+                    <BarChart fx:id="barChartRevenue" legendVisible="false" verticalGridLinesVisible="false" animated="true" VBox.vgrow="ALWAYS">
+                        <xAxis>
+                            <CategoryAxis side="BOTTOM" />
+                        </xAxis>
+                        <yAxis>
+                            <NumberAxis side="LEFT" />
+                        </yAxis>
+                    </BarChart>
+                </VBox>
+
+                <VBox fx:id="teamScheduleContainer" styleClass="chart-card" visible="false" managed="false" maxWidth="Infinity">
+                    <HBox alignment="CENTER_LEFT">
+                        <VBox spacing="4">
+                            <Label text="Lịch trực đồng nghiệp" styleClass="section-title" />
+                            <Label text="Danh sách các ca trực trong phần còn lại của ngày" styleClass="sub-text" />
+                        </VBox>
+                    </HBox>
+                    <ScrollPane fitToWidth="true" styleClass="scroll-clean" VBox.vgrow="ALWAYS">
+                        <VBox fx:id="vboxTeamSchedule" spacing="10" />
+                    </ScrollPane>
+                </VBox>
+            </StackPane>
+
+            <StackPane fx:id="pieChartContainer" styleClass="chart-card" prefWidth="420" minWidth="380">
+                <VBox spacing="4" StackPane.alignment="TOP_LEFT" mouseTransparent="true">
+                    <Label text="Công suất phòng" styleClass="section-title" />
+                    <Label text="Theo loại phòng" styleClass="sub-text" />
+                </VBox>
+                <PieChart fx:id="pieChartRoom" legendVisible="true" labelsVisible="false" VBox.vgrow="ALWAYS" />
+                <Pane fx:id="panePieLabels" mouseTransparent="true" />
+            </StackPane>
+        </HBox>
+
+        <HBox spacing="20" fillHeight="true">
+            <VBox styleClass="data-card" HBox.hgrow="ALWAYS" maxWidth="Infinity">
+                <HBox alignment="CENTER_LEFT">
+                    <Label text="Tình trạng phòng" styleClass="section-title" />
+                    <Region HBox.hgrow="ALWAYS" />
+                </HBox>
+                <VBox fx:id="vboxRoomStatus" spacing="12" style="-fx-padding: 15 0 0 0;" />
+            </VBox>
+
+            <VBox styleClass="data-card" HBox.hgrow="ALWAYS" maxWidth="Infinity">
+                <HBox alignment="CENTER_LEFT">
+                    <Label text="Check-in hôm nay" styleClass="section-title" />
+                    <Region HBox.hgrow="ALWAYS" />
+                    <Label fx:id="lblCheckinCount" text="0" style="-fx-font-size: 20px; -fx-font-weight: 800; -fx-text-fill: #3b82f6;" />
+                </HBox>
+                <VBox fx:id="vboxCheckinToday" spacing="10" />
+            </VBox>
+
+            <VBox styleClass="data-card" HBox.hgrow="ALWAYS" maxWidth="Infinity">
+                <Label text="Được gọi nhiều nhất" styleClass="section-title" />
+                <VBox fx:id="vboxTopProducts" spacing="10" />
+            </VBox>
+        </HBox>
+
+        <Region prefHeight="12" />
+    </VBox>
+</ScrollPane>

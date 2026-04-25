@@ -1,0 +1,23 @@
+﻿# Maven
+/target/
+
+# IntelliJ IDEA
+/.idea/
+*.iml
+out/
+
+# VS Code
+/.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Local config / secrets
+src/main/resources/application.properties
+
+# Optional local workspace
+/scratch/
