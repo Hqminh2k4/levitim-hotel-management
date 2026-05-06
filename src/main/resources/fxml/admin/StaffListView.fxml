@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.levitim.controller.admin.StaffListController"
+            styleClass="page-root" stylesheets="@../../css/app.css">
+    <top>
+        <VBox spacing="8" style="-fx-padding: 0 0 16 0;">
+            <Label text="Quản lý nhân viên" styleClass="title-text"/>
+        </VBox>
+    </top>
+    <center>
+        <SplitPane dividerPositions="0.45" style="-fx-background-color: transparent;">
+            <VBox spacing="10" style="-fx-padding: 0 12 0 0;">
+                <TableView fx:id="table" prefHeight="520" styleClass="surface-panel">
+                    <columns>
+                        <TableColumn fx:id="colId" text="Mã NV" prefWidth="90"/>
+                        <TableColumn fx:id="colName" text="Họ tên" prefWidth="160"/>
+                        <TableColumn fx:id="colPos" text="Chức vụ" prefWidth="110"/>
+                        <TableColumn fx:id="colPhone" text="SĐT" prefWidth="100"/>
+                    </columns>
+                </TableView>
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <Button fx:id="btnNew" text="Thêm mới" onAction="#onNew" styleClass="primary-btn"/>
+                    <Button fx:id="btnDelete" text="Xóa" onAction="#onDelete" styleClass="danger-btn"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button text="Tải lại" onAction="#refresh" styleClass="secondary-btn"/>
+                </HBox>
+            </VBox>
+            <ScrollPane fitToWidth="true" style="-fx-background: transparent;">
+                <VBox spacing="14" style="-fx-padding: 8 0 24 12;">
+                    <Label text="Chi tiết / chỉnh sửa" styleClass="section-title"/>
+                    <GridPane hgap="12" vgap="12">
+                        <columnConstraints>
+                            <ColumnConstraints percentWidth="38"/>
+                            <ColumnConstraints percentWidth="62"/>
+                        </columnConstraints>
+                        <Label text="Mã NV" styleClass="form-label" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+                        <TextField fx:id="txtStaffId" editable="false" GridPane.columnIndex="1" GridPane.rowIndex="0" styleClass="modern-input"/>
+                        <Label text="CCCD" styleClass="form-label" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+                        <TextField fx:id="txtCccd" GridPane.columnIndex="1" GridPane.rowIndex="1" styleClass="modern-input"/>
+                        <Label text="Họ tên" styleClass="form-label" GridPane.columnIndex="0" GridPane.rowIndex="2"/>
+                        <TextField fx:id="txtFullName" GridPane.columnIndex="1" GridPane.rowIndex="2" styleClass="modern-input"/>
+                        <Label text="Ngày sinh" styleClass="form-label" GridPane.columnIndex="0" GridPane.rowIndex="3"/>
+                        <DatePicker fx:id="dpDob" GridPane.columnIndex="1" GridPane.rowIndex="3" styleClass="modern-input"/>
+                        <Label text="Ngày vào làm" styleClass="form-label" GridPane.columnIndex="0" GridPane.rowIndex="4"/>
+                        <DatePicker fx:id="dpHire" GridPane.columnIndex="1" GridPane.rowIndex="4" styleClass="modern-input"/>
+                        <Label text="Hết HĐ (tuỳ chọn)" styleClass="form-label" GridPane.columnIndex="0" GridPane.rowIndex="5"/>
+                        <DatePicker fx:id="dpContractEnd" GridPane.columnIndex="1" GridPane.rowIndex="5" styleClass="modern-input"/>
+                        <Label text="Giới tính nam" styleClass="form-label" GridPane.columnIndex="0" GridPane.rowIndex="6"/>
+                        <CheckBox fx:id="chkMale" text="Nam (bỏ = Nữ)" GridPane.columnIndex="1" GridPane.rowIndex="6"/>
+                        <Label text="SĐT" styleClass="form-label" GridPane.columnIndex="0" GridPane.rowIndex="7"/>
+                        <TextField fx:id="txtPhone" GridPane.columnIndex="1" GridPane.rowIndex="7" styleClass="modern-input"/>
+                        <Label text="Email" styleClass="form-label" GridPane.columnIndex="0" GridPane.rowIndex="8"/>
+                        <TextField fx:id="txtEmail" GridPane.columnIndex="1" GridPane.rowIndex="8" styleClass="modern-input"/>
+                        <Label text="Chức vụ" styleClass="form-label" GridPane.columnIndex="0" GridPane.rowIndex="9"/>
+                        <ComboBox fx:id="cbPosition" GridPane.columnIndex="1" GridPane.rowIndex="9" styleClass="modern-input" maxWidth="Infinity"/>
+                    </GridPane>
+                    <HBox spacing="10" alignment="CENTER_RIGHT">
+                        <Button fx:id="btnSave" text="Lưu" onAction="#onSave" styleClass="primary-btn" prefWidth="120"/>
+                    </HBox>
+                    <Label fx:id="lblHint" wrapText="true" styleClass="footer-text"/>
+                </VBox>
+            </ScrollPane>
+        </SplitPane>
+    </center>
+</BorderPane>

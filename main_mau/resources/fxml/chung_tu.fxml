@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.levitim.gui.chungtu.ChungTuController"
+      spacing="12" style="-fx-padding: 16; -fx-background-color: #f8fafc;">
+    <TabPane fx:id="tabPaneDocuments" tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS" styleClass="modern-tab-pane, document-tab-pane">
+        <tabs>
+            <Tab text="Hóa đơn">
+                <content>
+                    <StackPane>
+                        <fx:include source="hoa_don.fxml"/>
+                    </StackPane>
+                </content>
+            </Tab>
+            <Tab text="Phiếu đặt phòng">
+                <content>
+                    <StackPane>
+                        <fx:include source="chung_tu_dat_phong.fxml"/>
+                    </StackPane>
+                </content>
+            </Tab>
+            <Tab text="Phiếu đổi phòng">
+                <content>
+                    <StackPane>
+                        <fx:include source="chung_tu_doi_phong.fxml"/>
+                    </StackPane>
+                </content>
+            </Tab>
+            <Tab text="Phiếu thu">
+                <content>
+                    <StackPane>
+                        <fx:include source="phieu_thu.fxml"/>
+                    </StackPane>
+                </content>
+            </Tab>
+            <Tab text="Phiếu hoàn">
+                <content>
+                    <StackPane>
+                        <fx:include source="phieu_hoan.fxml"/>
+                    </StackPane>
+                </content>
+            </Tab>
+            <Tab text="Phiếu chi nội bộ">
+                <content>
+                    <StackPane>
+                        <fx:include source="phieu_chi.fxml"/>
+                    </StackPane>
+                </content>
+            </Tab>
+        </tabs>
+    </TabPane>
+</VBox>

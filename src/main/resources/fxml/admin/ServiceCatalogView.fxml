@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.levitim.controller.admin.ServiceCatalogController"
+            styleClass="page-root" stylesheets="@../../css/app.css">
+    <top>
+        <VBox spacing="8" style="-fx-padding: 0 0 12 0;">
+            <Label text="Quản lý dịch vụ" styleClass="title-text"/>
+        </VBox>
+    </top>
+    <center>
+        <SplitPane dividerPositions="0.65">
+            <VBox spacing="8" style="-fx-padding: 0 12 0 0;">
+                <TableView fx:id="table" prefHeight="500" styleClass="surface-panel">
+                    <columns>
+                        <TableColumn fx:id="colId" text="Mã" prefWidth="90"/>
+                        <TableColumn fx:id="colName" text="Tên" prefWidth="200"/>
+                        <TableColumn fx:id="colPrice" text="Giá" prefWidth="100"/>
+                    </columns>
+                </TableView>
+                <HBox spacing="8">
+                    <Button fx:id="btnNew" text="Thêm" onAction="#onNew" styleClass="primary-btn"/>
+                    <Button fx:id="btnDel" text="Xóa" onAction="#onDelete" styleClass="danger-btn"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button text="Tải lại" onAction="#refresh" styleClass="secondary-btn"/>
+                </HBox>
+            </VBox>
+            <ScrollPane fitToWidth="true" style="-fx-background: transparent;">
+                <VBox spacing="12" style="-fx-padding: 8 0 20 12;">
+                    <GridPane hgap="10" vgap="10">
+                        <columnConstraints><ColumnConstraints percentWidth="35"/><ColumnConstraints percentWidth="65"/></columnConstraints>
+                        <Label text="Mã" styleClass="form-label" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                        <TextField fx:id="txtId" editable="false" GridPane.rowIndex="0" GridPane.columnIndex="1" styleClass="modern-input"/>
+                        <Label text="Tên" styleClass="form-label" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                        <TextField fx:id="txtName" GridPane.rowIndex="1" GridPane.columnIndex="1" styleClass="modern-input"/>
+                        <Label text="Đơn giá" styleClass="form-label" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                        <TextField fx:id="txtPrice" GridPane.rowIndex="2" GridPane.columnIndex="1" styleClass="modern-input"/>
+                        <Label text="Tồn kho" styleClass="form-label" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                        <TextField fx:id="txtQty" GridPane.rowIndex="3" GridPane.columnIndex="1" styleClass="modern-input"/>
+                        <Label text="Stock status" styleClass="form-label" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+                        <ComboBox fx:id="cbStock" GridPane.rowIndex="4" GridPane.columnIndex="1" maxWidth="Infinity" styleClass="modern-input"/>
+                        <Label text="Kinh doanh" styleClass="form-label" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
+                        <CheckBox fx:id="chkActive" text="Đang bán" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+                    </GridPane>
+                    <HBox alignment="CENTER_RIGHT"><Button fx:id="btnSave" text="Lưu" onAction="#onSave" styleClass="primary-btn"/></HBox>
+                    <Label fx:id="lblHint" styleClass="footer-text" wrapText="true"/>
+                </VBox>
+            </ScrollPane>
+        </SplitPane>
+    </center>
+</BorderPane>

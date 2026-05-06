@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.levitim.controller.admin.SurchargeHubController"
+            styleClass="page-root" stylesheets="@../../css/app.css">
+    <top>
+        <VBox spacing="8" style="-fx-padding: 0 0 12 0;">
+            <Label text="Quản lý phụ thu" styleClass="title-text"/>
+        </VBox>
+    </top>
+    <center>
+        <TabPane tabClosingPolicy="UNAVAILABLE" styleClass="modern-tab-pane">
+            <Tab text="Thời gian">
+                <content>
+                    <SplitPane dividerPositions="0.46" styleClass="surface-panel">
+                        <VBox spacing="8" style="-fx-padding: 0 12 0 0;">
+                            <TableView fx:id="tblPolicy" prefHeight="480" minHeight="200">
+                                <columns>
+                                    <TableColumn fx:id="colPolId" text="Mã" prefWidth="100"/>
+                                    <TableColumn fx:id="colPolRt" text="Loại phòng" prefWidth="90"/>
+                                    <TableColumn fx:id="colPolType" text="Loại phụ thu" prefWidth="160"/>
+                                    <TableColumn fx:id="colPolPct" text="Phạt %" prefWidth="70"/>
+                                </columns>
+                            </TableView>
+                            <HBox spacing="8">
+                                <Button fx:id="btnPolNew" text="Thêm" onAction="#onPolicyNew" styleClass="primary-btn"/>
+                                <Button fx:id="btnPolDel" text="Xóa" onAction="#onPolicyDelete" styleClass="danger-btn"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <Button text="Tải lại" onAction="#refreshPolicies" styleClass="secondary-btn"/>
+                            </HBox>
+                        </VBox>
+                        <ScrollPane fitToWidth="true" style="-fx-background: transparent;">
+                            <VBox spacing="12" style="-fx-padding: 8 0 20 12;">
+                                <GridPane hgap="10" vgap="10">
+                                    <columnConstraints>
+                                        <ColumnConstraints percentWidth="38"/>
+                                        <ColumnConstraints percentWidth="62"/>
+                                    </columnConstraints>
+                                    <Label text="Mã chính sách" styleClass="form-label" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                                    <TextField fx:id="txtPolId" GridPane.rowIndex="0" GridPane.columnIndex="1" styleClass="modern-input"/>
+                                    <Label text="Loại phòng" styleClass="form-label" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                                    <ComboBox fx:id="cbRoomType" GridPane.rowIndex="1" GridPane.columnIndex="1" maxWidth="Infinity" styleClass="modern-input"/>
+                                    <Label text="Loại phụ thu thời gian" styleClass="form-label" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                                    <ComboBox fx:id="cbSurchargeType" GridPane.rowIndex="2" GridPane.columnIndex="1" maxWidth="Infinity" styleClass="modern-input"/>
+                                    <Label text="Giờ từ (HH:mm)" styleClass="form-label" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                                    <TextField fx:id="txtTimeFrom" promptText="vd 06:00 — để trống nếu không dùng" GridPane.rowIndex="3" GridPane.columnIndex="1" styleClass="modern-input"/>
+                                    <Label text="Giờ đến (HH:mm)" styleClass="form-label" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+                                    <TextField fx:id="txtTimeTo" promptText="vd 14:00" GridPane.rowIndex="4" GridPane.columnIndex="1" styleClass="modern-input"/>
+                                    <Label text="Thời gian an toàn tối thiểu (phút)" styleClass="form-label" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
+                                    <TextField fx:id="txtMinSafe" promptText="vd 120 — check-out muộn" GridPane.rowIndex="5" GridPane.columnIndex="1" styleClass="modern-input"/>
+                                    <Label text="Phần trăm phạt (0–100)" styleClass="form-label" GridPane.rowIndex="6" GridPane.columnIndex="0"/>
+                                    <TextField fx:id="txtPenaltyPct" GridPane.rowIndex="6" GridPane.columnIndex="1" styleClass="modern-input"/>
+                                    <Label text="Hiệu lực từ" styleClass="form-label" GridPane.rowIndex="7" GridPane.columnIndex="0"/>
+                                    <DatePicker fx:id="dpValidFrom" GridPane.rowIndex="7" GridPane.columnIndex="1" maxWidth="Infinity"/>
+                                    <Label text="Hiệu lực đến" styleClass="form-label" GridPane.rowIndex="8" GridPane.columnIndex="0"/>
+                                    <DatePicker fx:id="dpValidTo" GridPane.rowIndex="8" GridPane.columnIndex="1" maxWidth="Infinity"/>
+                                </GridPane>
+                                <HBox alignment="CENTER_RIGHT">
+                                    <Button fx:id="btnPolSave" text="Lưu" onAction="#onPolicySave" styleClass="primary-btn"/>
+                                </HBox>
+                                <Label fx:id="lblPolHint" styleClass="footer-text" wrapText="true"/>
+                            </VBox>
+                        </ScrollPane>
+                    </SplitPane>
+                </content>
+            </Tab>
+            <Tab text="Tài sản">
+                <content>
+                    <SplitPane dividerPositions="0.46" styleClass="surface-panel">
+                        <VBox spacing="8" style="-fx-padding: 0 12 0 0;">
+                            <TableView fx:id="tblAsset" prefHeight="480" minHeight="200">
+                                <columns>
+                                    <TableColumn fx:id="colAstId" text="Mã" prefWidth="90"/>
+                                    <TableColumn fx:id="colAstName" text="Tên" prefWidth="200"/>
+                                    <TableColumn fx:id="colAstPrice" text="Đền bù" prefWidth="100"/>
+                                    <TableColumn fx:id="colAstCond" text="TT" prefWidth="72"/>
+                                    <TableColumn fx:id="colAstActive" text="Kích hoạt" prefWidth="90"/>
+                                </columns>
+                            </TableView>
+                            <HBox spacing="8">
+                                <Button fx:id="btnAstNew" text="Thêm" onAction="#onAssetNew" styleClass="primary-btn"/>
+                                <Button fx:id="btnAstDel" text="Xóa" onAction="#onAssetDelete" styleClass="danger-btn"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <Button text="Tải lại" onAction="#refreshAssets" styleClass="secondary-btn"/>
+                            </HBox>
+                        </VBox>
+                        <ScrollPane fitToWidth="true" style="-fx-background: transparent;">
+                            <VBox spacing="12" style="-fx-padding: 8 0 20 12;">
+                                <GridPane hgap="10" vgap="10">
+                                    <columnConstraints>
+                                        <ColumnConstraints percentWidth="38"/>
+                                        <ColumnConstraints percentWidth="62"/>
+                                    </columnConstraints>
+                                    <Label text="Mã tài sản" styleClass="form-label" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                                    <TextField fx:id="txtAstId" GridPane.rowIndex="0" GridPane.columnIndex="1" styleClass="modern-input"/>
+                                    <Label text="Tên" styleClass="form-label" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                                    <TextField fx:id="txtAstName" GridPane.rowIndex="1" GridPane.columnIndex="1" styleClass="modern-input"/>
+                                    <Label text="Mô tả" styleClass="form-label" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                                    <TextArea fx:id="txtAstDesc" prefRowCount="3" wrapText="true" GridPane.rowIndex="2" GridPane.columnIndex="1" styleClass="modern-input"/>
+                                    <Label text="Đơn giá đền bù" styleClass="form-label" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                                    <TextField fx:id="txtAstPrice" GridPane.rowIndex="3" GridPane.columnIndex="1" styleClass="modern-input"/>
+                                    <Label text="Mã phòng (tuỳ chọn)" styleClass="form-label" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+                                    <TextField fx:id="txtAstRoom" promptText="Để trống = tài sản chung" GridPane.rowIndex="4" GridPane.columnIndex="1" styleClass="modern-input"/>
+                                    <Label text="Trạng thái" styleClass="form-label" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
+                                    <ComboBox fx:id="cbAstCondition" GridPane.rowIndex="5" GridPane.columnIndex="1" maxWidth="Infinity" styleClass="modern-input"/>
+                                    <Label text="Đang hoạt động" styleClass="form-label" GridPane.rowIndex="6" GridPane.columnIndex="0"/>
+                                    <CheckBox fx:id="chkAstActive" selected="true" GridPane.rowIndex="6" GridPane.columnIndex="1"/>
+                                </GridPane>
+                                <HBox alignment="CENTER_RIGHT">
+                                    <Button fx:id="btnAstSave" text="Lưu" onAction="#onAssetSave" styleClass="primary-btn"/>
+                                </HBox>
+                                <Label fx:id="lblAstHint" styleClass="footer-text" wrapText="true"/>
+                            </VBox>
+                        </ScrollPane>
+                    </SplitPane>
+                </content>
+            </Tab>
+        </TabPane>
+    </center>
+</BorderPane>

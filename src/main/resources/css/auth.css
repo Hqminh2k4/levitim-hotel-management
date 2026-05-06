@@ -1,0 +1,56 @@
+/* auth.css – modern styling for login & forgot‑password screens */
+
+/* Use a clean, modern font */
+.root {
+    -fx-font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+/* Input fields */
+.text-field, .password-field {
+    -fx-background-color: #f5f5f5;
+    -fx-border-color: #cccccc;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-padding: 8 12 8 12;
+}
+
+/* Hover effect for input fields */
+.text-field:hover, .password-field:hover {
+    -fx-border-color: #007bff;
+}
+
+/* Buttons */
+.button {
+    -fx-background-color: #007bff;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-background-radius: 4;
+    -fx-padding: 8 16 8 16;
+}
+
+/* Hover effect for buttons */
+.button:hover {
+    -fx-background-color: #0056b3;
+}
+
+/* Secondary button (e.g., “Quay lại”) */
+.button.secondary {
+    -fx-background-color: #6c757d;
+}
+
+/* Hover for secondary button */
+.button.secondary:hover {
+    -fx-background-color: #5a6268;
+}
+
+/* Labels */
+.label {
+    -fx-text-fill: #333333;
+}
+
+/* Title label */
+.title-label {
+    -fx-font-size: 24px;
+    -fx-text-fill: #4a148c;
+    -fx-font-weight: bold;
+}

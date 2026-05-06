@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.chart.*?>
+<?import javafx.scene.shape.SVGPath?>
+
+<StackPane styleClass="page-root" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="com.levitim.gui.thongke.ThongKeController">
+
+    <VBox spacing="20" styleClass="content-shell">
+        <!-- Header -->
+        <HBox alignment="CENTER_LEFT" spacing="20" styleClass="page-header">
+            <VBox>
+                <Label text="Thống kê &amp; Báo cáo" styleClass="page-title" />
+                <Label text="Thống kê dữ liệu hoạt động khách sạn" styleClass="page-subtitle" />
+            </VBox>
+            <Region HBox.hgrow="ALWAYS" />
+            <Button fx:id="btnImportExcel" text="Import Excel" onAction="#handleImportExcel" styleClass="secondary-btn">
+                <graphic>
+                    <SVGPath content="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" stroke="#64748b" strokeWidth="2" fill="transparent" />
+                </graphic>
+            </Button>
+            <Button fx:id="btnExportExcel" text="Xuất Excel" onAction="#handleExportExcel" styleClass="secondary-btn" />
+            <Button fx:id="btnExportPdf" text="Xuất PDF" onAction="#handleExportPdf" styleClass="primary-btn" />
+        </HBox>
+
+        <!-- Filters (chung cho Quản lý, ẩn với lễ tân) -->
+        <HBox fx:id="filterBox" alignment="CENTER_LEFT" spacing="15" styleClass="filter-bar">
+            <Label text="Từ ngày:" styleClass="form-label"/>
+            <DatePicker fx:id="dpFromDate" styleClass="modern-input" />
+            <Label text="Đến ngày:" styleClass="form-label"/>
+            <DatePicker fx:id="dpToDate" styleClass="modern-input" />
+            <Button text="Lọc Dữ Liệu" onAction="#handleFilter" styleClass="toggle-btn-active" />
+        </HBox>
+
+        <!-- Main Content with Tabs -->
+        <TabPane fx:id="tabContainer" styleClass="modern-tab-pane" VBox.vgrow="ALWAYS" tabClosingPolicy="UNAVAILABLE">
+            <Tab fx:id="tabTheoCa" text="Theo Ca">
+                <HBox spacing="20" style="-fx-padding: 30; -fx-alignment: center;">
+                    <VBox spacing="20" styleClass="kpi-card" alignment="CENTER" prefWidth="400">
+                        <Label text="Tra Cứu Báo Cáo Theo Ca" styleClass="section-title" />
+                        <HBox spacing="10" alignment="CENTER">
+                            <Label text="Ca Làm:" styleClass="form-label" />
+                            <ComboBox fx:id="cbCaLam" styleClass="modern-input" prefWidth="180" />
+                        </HBox>
+                        <Button text="Tra cứu thống kê" onAction="#handleTraCuuTheoCa" styleClass="primary-btn" />
+                        <Separator />
+                        <Label fx:id="lblDoanhThuCa" text="0 VNĐ" styleClass="kpi-value" style="-fx-font-size: 30px; -fx-text-fill: #10b981;" />
+                        <Label text="Tổng doanh thu" styleClass="form-label" />
+                    </VBox>
+                </HBox>
+            </Tab>
+            
+            <Tab fx:id="tabTheoNgay" text="Theo Ngày">
+                <HBox spacing="20" style="-fx-padding: 30; -fx-alignment: center;">
+                    <VBox spacing="20" styleClass="kpi-card" alignment="CENTER" prefWidth="400">
+                        <Label text="Tra Cứu Báo Cáo Theo Ngày" styleClass="section-title" />
+                        <HBox spacing="10" alignment="CENTER">
+                            <Label text="Ngày:" styleClass="form-label" />
+                            <DatePicker fx:id="dpTimNgay" styleClass="modern-input" />
+                        </HBox>
+                        <Button text="Tra cứu thống kê" onAction="#handleTraCuuTheoNgay" styleClass="primary-btn" />
+                        <Separator />
+                        <Label fx:id="lblDoanhThuNgay" text="0 VNĐ" styleClass="kpi-value" style="-fx-font-size: 30px; -fx-text-fill: #10b981;" />
+                        <Label text="Tổng doanh thu" styleClass="form-label" />
+                    </VBox>
+                </HBox>
+            </Tab>
+
+            <Tab fx:id="tabThoiGian" text="Theo Thời Gian (Quản Lý)">
+                <VBox spacing="15" style="-fx-padding: 20;" VBox.vgrow="ALWAYS" styleClass="chart-card">
+                    <LineChart fx:id="lineChartThoiGian" title="Biểu đồ Doanh Thu Theo Thời Gian" VBox.vgrow="ALWAYS">
+                      <xAxis><CategoryAxis label="Thời gian" /></xAxis>
+                      <yAxis><NumberAxis label="Doanh thu (VNĐ)" /></yAxis>
+                    </LineChart>
+                </VBox>
+            </Tab>
+            
+            <Tab fx:id="tabNhanVien" text="Bộ phận Nhân viên (Quản Lý)">
+                <VBox spacing="15" style="-fx-padding: 20;" VBox.vgrow="ALWAYS" styleClass="chart-card">
+                    <BarChart fx:id="barChartNhanVien" title="Doanh Thu Theo Nhân Viên" VBox.vgrow="ALWAYS">
+                      <xAxis><CategoryAxis label="Nhân viên" /></xAxis>
+                      <yAxis><NumberAxis label="Doanh thu (VNĐ)" /></yAxis>
+                    </BarChart>
+                </VBox>
+            </Tab>
+            
+            <Tab fx:id="tabLoaiPhong" text="Theo Loại Phòng (Quản Lý)">
+                <VBox spacing="15" style="-fx-padding: 20;" VBox.vgrow="ALWAYS" styleClass="chart-card">
+                    <PieChart fx:id="pieChartLoaiPhong" title="Tỷ trọng doanh thu theo Loại Phòng" VBox.vgrow="ALWAYS" />
+                </VBox>
+            </Tab>
+            
+            <Tab fx:id="tabDichVu" text="Theo Dịch Vụ (Quản Lý)">
+                <VBox spacing="15" style="-fx-padding: 20;" VBox.vgrow="ALWAYS" styleClass="chart-card">
+                    <BarChart fx:id="barChartDichVu" title="Doanh Thu Các Dịch Vụ Mở Rộng" VBox.vgrow="ALWAYS">
+                      <xAxis><CategoryAxis label="Dịch vụ" /></xAxis>
+                      <yAxis><NumberAxis label="Doanh thu (VNĐ)" /></yAxis>
+                    </BarChart>
+                </VBox>
+            </Tab>
+        </TabPane>
+    </VBox>
+
+    <!-- Overlay Loading -->
+    <StackPane fx:id="loadingOverlay" visible="false" styleClass="overlay-backdrop">
+        <VBox alignment="CENTER" spacing="15" style="-fx-background-color: white; -fx-padding: 30; -fx-background-radius: 12;">
+            <ProgressIndicator />
+            <Label text="Đang xử lý dữ liệu..." styleClass="form-label" />
+        </VBox>
+    </StackPane>
+</StackPane>

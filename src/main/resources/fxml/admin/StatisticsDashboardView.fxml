@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.levitim.controller.admin.StatisticsDashboardController"
+            styleClass="page-root" stylesheets="@../../css/app.css">
+    <top>
+        <VBox spacing="12" style="-fx-padding: 0 0 16 0;">
+            <Label text="Quản lý thống kê" styleClass="title-text"/>
+            <HBox spacing="12" alignment="CENTER_LEFT" styleClass="filter-toolbar">
+                <Label text="Từ" styleClass="form-label"/>
+                <DatePicker fx:id="dpFrom" prefWidth="140"/>
+                <Label text="Đến" styleClass="form-label"/>
+                <DatePicker fx:id="dpTo" prefWidth="140"/>
+                <ComboBox fx:id="cbPreset" promptText="Nhanh" prefWidth="160"/>
+                <Button text="Áp dụng" onAction="#onApplyRange" styleClass="primary-btn"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button text="Làm mới tab" onAction="#refreshCurrentTab" styleClass="secondary-btn"/>
+            </HBox>
+        </VBox>
+    </top>
+    <center>
+        <TabPane fx:id="tabs" tabClosingPolicy="UNAVAILABLE" styleClass="modern-tab-pane">
+            <Tab text="Theo thời gian (HĐ)">
+                <content>
+                    <SplitPane dividerPositions="0.42" orientation="VERTICAL" styleClass="surface-panel">
+                        <VBox spacing="8" styleClass="stats-chart" VBox.vgrow="ALWAYS">
+                            <Label text="Biểu đồ cột doanh thu net (theo ngày lập hóa đơn)" styleClass="form-label"/>
+                            <ScrollPane fitToWidth="true" hbarPolicy="NEVER" minHeight="220" VBox.vgrow="ALWAYS"
+                                        style="-fx-background-color: transparent; -fx-background: transparent;">
+                                <VBox fx:id="revenueBarsBox" spacing="6" style="-fx-padding: 4 8 12 8;"/>
+                            </ScrollPane>
+                        </VBox>
+                        <TableView fx:id="tblDay" minHeight="200">
+                            <columns>
+                                <TableColumn fx:id="colDay" text="Ngày" prefWidth="120"/>
+                                <TableColumn fx:id="colDayAmt" text="Net thanh toán" prefWidth="220"/>
+                            </columns>
+                        </TableView>
+                    </SplitPane>
+                </content>
+            </Tab>
+            <Tab text="Theo nhân viên">
+                <content>
+                    <VBox spacing="10" style="-fx-padding: 8;">
+                        <HBox spacing="12" alignment="CENTER_LEFT">
+                            <Label text="Cách nhóm:" styleClass="form-label"/>
+                            <ComboBox fx:id="cbStaffMode" prefWidth="280"/>
+                        </HBox>
+                        <TableView fx:id="tblStaff" VBox.vgrow="ALWAYS" minHeight="400" styleClass="surface-panel">
+                            <columns>
+                                <TableColumn fx:id="colStaffName" text="Nhân viên / Ca" prefWidth="420"/>
+                                <TableColumn fx:id="colStaffAmt" text="Tổng net" prefWidth="200"/>
+                            </columns>
+                        </TableView>
+                    </VBox>
+                </content>
+            </Tab>
+            <Tab text="Theo dịch vụ (dòng HĐ)">
+                <content>
+                    <TableView fx:id="tblSvc" prefHeight="520" styleClass="surface-panel">
+                        <columns>
+                            <TableColumn fx:id="colSvcLabel" text="Mô tả" prefWidth="320"/>
+                            <TableColumn fx:id="colSvcAmt" text="Tổng" prefWidth="160"/>
+                        </columns>
+                    </TableView>
+                </content>
+            </Tab>
+            <Tab text="Theo loại phòng">
+                <content>
+                    <TableView fx:id="tblRt" prefHeight="520" styleClass="surface-panel">
+                        <columns>
+                            <TableColumn fx:id="colRtName" text="Loại phòng" prefWidth="220"/>
+                            <TableColumn fx:id="colRtAmt" text="Tiền phòng (dòng HĐ)" prefWidth="200"/>
+                        </columns>
+                    </TableView>
+                </content>
+            </Tab>
+        </TabPane>
+    </center>
+</BorderPane>

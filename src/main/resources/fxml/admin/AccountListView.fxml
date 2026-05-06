@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.levitim.controller.admin.AccountListController"
+            styleClass="page-root" stylesheets="@../../css/app.css">
+    <top>
+        <VBox spacing="8" style="-fx-padding: 0 0 16 0;">
+            <Label text="Quản lý tài khoản" styleClass="title-text"/>
+        </VBox>
+    </top>
+    <center>
+        <SplitPane dividerPositions="0.5">
+            <VBox spacing="10" style="-fx-padding: 0 12 0 0;">
+                <TableView fx:id="table" prefHeight="520" styleClass="surface-panel">
+                    <columns>
+                        <TableColumn fx:id="colUser" text="Đăng nhập" prefWidth="120"/>
+                        <TableColumn fx:id="colRole" text="Vai trò" prefWidth="70"/>
+                        <TableColumn fx:id="colActive" text="Hoạt động" prefWidth="80"/>
+                        <TableColumn fx:id="colStaff" text="Nhân viên" prefWidth="160"/>
+                    </columns>
+                </TableView>
+                <HBox spacing="10">
+                    <Button fx:id="btnNew" text="Tạo tài khoản" onAction="#onNew" styleClass="primary-btn"/>
+                    <Button fx:id="btnDelete" text="Xóa TK" onAction="#onDelete" styleClass="danger-btn"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button text="Tải lại" onAction="#refresh" styleClass="secondary-btn"/>
+                </HBox>
+            </VBox>
+            <ScrollPane fitToWidth="true" style="-fx-background: transparent;">
+                <VBox spacing="14" style="-fx-padding: 8 0 24 12;">
+                    <Label text="Biểu mẫu" styleClass="section-title"/>
+                    <GridPane hgap="12" vgap="12">
+                        <columnConstraints>
+                            <ColumnConstraints percentWidth="36"/>
+                            <ColumnConstraints percentWidth="64"/>
+                        </columnConstraints>
+                        <Label text="Mã tài khoản" styleClass="form-label" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                        <TextField fx:id="txtAccountId" editable="false" GridPane.rowIndex="0" GridPane.columnIndex="1" styleClass="modern-input"/>
+                        <Label text="Nhân viên" styleClass="form-label" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                        <ComboBox fx:id="cbStaff" GridPane.rowIndex="1" GridPane.columnIndex="1" styleClass="modern-input" maxWidth="Infinity"/>
+                        <Label text="Tên đăng nhập" styleClass="form-label" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                        <TextField fx:id="txtUsername" GridPane.rowIndex="2" GridPane.columnIndex="1" styleClass="modern-input"/>
+                        <Label text="Mật khẩu (chỉ khi tạo mới)" styleClass="form-label" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                        <PasswordField fx:id="txtPassword" GridPane.rowIndex="3" GridPane.columnIndex="1" styleClass="modern-input"/>
+                        <Label text="Vai trò" styleClass="form-label" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+                        <ComboBox fx:id="cbRole" GridPane.rowIndex="4" GridPane.columnIndex="1" styleClass="modern-input" maxWidth="Infinity"/>
+                        <Label text="Kích hoạt" styleClass="form-label" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
+                        <CheckBox fx:id="chkActive" text="Đang sử dụng" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+                    </GridPane>
+                    <HBox alignment="CENTER_RIGHT">
+                        <Button fx:id="btnSave" text="Lưu" onAction="#onSave" styleClass="primary-btn" prefWidth="120"/>
+                    </HBox>
+                    <Label fx:id="lblHint" wrapText="true" styleClass="footer-text"/>
+                </VBox>
+            </ScrollPane>
+        </SplitPane>
+    </center>
+</BorderPane>

@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<StackPane xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+           fx:id="rootStack"
+           stylesheets="@../../css/app.css"
+           fx:controller="com.levitim.controller.document.DocumentOverviewController">
+    <VBox spacing="14" styleClass="guest-page-root">
+        <padding>
+            <Insets top="16" right="16" bottom="16" left="16"/>
+        </padding>
+        <Label text="Quản lý chứng từ" styleClass="title-text"/>
+
+        <HBox spacing="8" alignment="CENTER_LEFT" styleClass="guest-toolbar">
+            <fx:define>
+                <ToggleGroup fx:id="docTabGroup"/>
+            </fx:define>
+            <ToggleButton fx:id="tabReservation" text="Phiếu đặt phòng" toggleGroup="$docTabGroup"
+                          styleClass="guest-toolbar-btn-slate" selected="true" style="-fx-padding: 6 12;"/>
+            <ToggleButton fx:id="tabDeposit" text="Phiếu thu" toggleGroup="$docTabGroup"
+                          styleClass="guest-toolbar-btn-slate" style="-fx-padding: 6 12;"/>
+            <ToggleButton fx:id="tabRoomChange" text="Phiếu đổi phòng" toggleGroup="$docTabGroup"
+                          styleClass="guest-toolbar-btn-slate" style="-fx-padding: 6 12;"/>
+            <ToggleButton fx:id="tabExtension" text="Phiếu gia hạn" toggleGroup="$docTabGroup"
+                          styleClass="guest-toolbar-btn-slate" style="-fx-padding: 6 12;"/>
+            <ToggleButton fx:id="tabRefund" text="Phiếu hoàn tiền" toggleGroup="$docTabGroup"
+                          styleClass="guest-toolbar-btn-slate" style="-fx-padding: 6 12;"/>
+        </HBox>
+
+        <StackPane VBox.vgrow="ALWAYS" maxWidth="Infinity" maxHeight="Infinity" minHeight="320">
+            <VBox fx:id="panelReservation" spacing="12" maxWidth="Infinity" maxHeight="Infinity">
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <TextField fx:id="fResId" promptText="Mã phiếu (gần đúng)" prefWidth="140" styleClass="modern-filter-input"/>
+                    <ComboBox fx:id="cbResBookingType" prefWidth="120" styleClass="modern-filter-input" promptText="Loại"/>
+                    <ComboBox fx:id="cbResStatus" prefWidth="130" styleClass="modern-filter-input" promptText="Trạng thái"/>
+                    <Label text="Từ"/>
+                    <DatePicker fx:id="dpResFrom" prefWidth="128" styleClass="modern-filter-input"/>
+                    <Label text="Đến"/>
+                    <DatePicker fx:id="dpResTo" prefWidth="128" styleClass="modern-filter-input"/>
+                    <Button text="Tra cứu" onAction="#runSearchReservation" styleClass="guest-toolbar-btn-indigo" style="-fx-padding: 8 14;"/>
+                </HBox>
+                <TableView fx:id="tableRes" VBox.vgrow="ALWAYS" styleClass="guest-master-table" minHeight="200"/>
+            </VBox>
+
+            <VBox fx:id="panelDeposit" spacing="12" visible="false" managed="false" maxWidth="Infinity" maxHeight="Infinity">
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <TextField fx:id="fDepCode" promptText="Mã thu / chi tiết / phiếu…" prefWidth="220" styleClass="modern-filter-input"/>
+                    <Label text="Từ"/>
+                    <DatePicker fx:id="dpDepFrom" prefWidth="128" styleClass="modern-filter-input"/>
+                    <Label text="Đến"/>
+                    <DatePicker fx:id="dpDepTo" prefWidth="128" styleClass="modern-filter-input"/>
+                    <Button text="Tra cứu" onAction="#runSearchDeposit" styleClass="guest-toolbar-btn-indigo" style="-fx-padding: 8 14;"/>
+                </HBox>
+                <TableView fx:id="tableDep" VBox.vgrow="ALWAYS" styleClass="guest-master-table" minHeight="200"/>
+            </VBox>
+
+            <VBox fx:id="panelRoomChange" spacing="12" visible="false" managed="false" maxWidth="Infinity" maxHeight="Infinity">
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <TextField fx:id="fChgCode" promptText="Mã bản ghi / chi tiết / phiếu / phòng…" prefWidth="260" styleClass="modern-filter-input"/>
+                    <Label text="Từ"/>
+                    <DatePicker fx:id="dpChgFrom" prefWidth="128" styleClass="modern-filter-input"/>
+                    <Label text="Đến"/>
+                    <DatePicker fx:id="dpChgTo" prefWidth="128" styleClass="modern-filter-input"/>
+                    <Button text="Tra cứu" onAction="#runSearchRoomChange" styleClass="guest-toolbar-btn-indigo" style="-fx-padding: 8 14;"/>
+                </HBox>
+                <TableView fx:id="tableChg" VBox.vgrow="ALWAYS" styleClass="guest-master-table" minHeight="200"/>
+            </VBox>
+
+            <VBox fx:id="panelExtension" spacing="12" visible="false" managed="false" maxWidth="Infinity" maxHeight="Infinity">
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <TextField fx:id="fExtCode" promptText="Mã gia hạn / chi tiết / phiếu…" prefWidth="240" styleClass="modern-filter-input"/>
+                    <Label text="Từ"/>
+                    <DatePicker fx:id="dpExtFrom" prefWidth="128" styleClass="modern-filter-input"/>
+                    <Label text="Đến"/>
+                    <DatePicker fx:id="dpExtTo" prefWidth="128" styleClass="modern-filter-input"/>
+                    <Button text="Tra cứu" onAction="#runSearchExtension" styleClass="guest-toolbar-btn-indigo" style="-fx-padding: 8 14;"/>
+                </HBox>
+                <TableView fx:id="tableExt" VBox.vgrow="ALWAYS" styleClass="guest-master-table" minHeight="200"/>
+            </VBox>
+
+            <VBox fx:id="panelRefund" spacing="12" visible="false" managed="false" maxWidth="Infinity" maxHeight="Infinity">
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <TextField fx:id="fRefCode" promptText="Mã hoàn / thu / chi tiết / phiếu…" prefWidth="260" styleClass="modern-filter-input"/>
+                    <Label text="Từ"/>
+                    <DatePicker fx:id="dpRefFrom" prefWidth="128" styleClass="modern-filter-input"/>
+                    <Label text="Đến"/>
+                    <DatePicker fx:id="dpRefTo" prefWidth="128" styleClass="modern-filter-input"/>
+                    <Button text="Tra cứu" onAction="#runSearchRefund" styleClass="guest-toolbar-btn-indigo" style="-fx-padding: 8 14;"/>
+                </HBox>
+                <TableView fx:id="tableRef" VBox.vgrow="ALWAYS" styleClass="guest-master-table" minHeight="200"/>
+            </VBox>
+        </StackPane>
+    </VBox>
+</StackPane>

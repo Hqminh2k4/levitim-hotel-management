@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.shape.Circle?>
+<?import javafx.scene.shape.SVGPath?>
+
+<ScrollPane fitToWidth="true" style="-fx-background-color: #f8fafc; -fx-border-color: transparent;" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.levitim.gui.taikhoan.TaiKhoanController">
+    <VBox spacing="30" style="-fx-padding: 40; -fx-background-color: #f8fafc;">
+        
+        <!-- TIÊU ĐỀ -->
+        <HBox alignment="CENTER_LEFT" spacing="15">
+            <Label text="THÔNG TIN TÀI KHOẢN" style="-fx-font-size: 24px; -fx-font-weight: 800; -fx-text-fill: #1e3a8a;" />
+            <Label text="CÁ NHÂN" style="-fx-font-size: 24px; -fx-font-weight: 300; -fx-text-fill: #64748b;" />
+        </HBox>
+
+        <HBox spacing="30">
+            <!-- CỘT TRÁI: THÔNG TIN CÁ NHÂN (READ ONLY) -->
+            <VBox spacing="20" HBox.hgrow="ALWAYS" style="-fx-background-color: white; -fx-background-radius: 12; -fx-padding: 30; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.05), 10, 0, 0, 5);">
+                <HBox alignment="CENTER_LEFT" spacing="10">
+                    <Label text="👤" style="-fx-font-size: 20px; -fx-text-fill: #3b82f6;"/>
+                    <Label text="Hồ sơ nhân viên" style="-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: #334155;"/>
+                </HBox>
+                
+                <Separator/>
+
+                <GridPane vgap="25" hgap="30">
+                    <columnConstraints>
+                        <ColumnConstraints percentWidth="50" />
+                        <ColumnConstraints percentWidth="50" />
+                    </columnConstraints>
+
+                    <VBox spacing="8" GridPane.columnIndex="0" GridPane.rowIndex="0">
+                        <Label text="Mã nhân viên" style="-fx-text-fill: #64748b; -fx-font-size: 13px;"/>
+                        <TextField fx:id="txtMaNV" editable="false" styleClass="view-only-input" style="-fx-background-color: #f1f5f9; -fx-border-color: #cbd5e1; -fx-border-radius: 6; -fx-padding: 10;"/>
+                    </VBox>
+
+                    <VBox spacing="8" GridPane.columnIndex="1" GridPane.rowIndex="0">
+                        <Label text="Họ và tên" style="-fx-text-fill: #64748b; -fx-font-size: 13px;"/>
+                        <TextField fx:id="txtHoTen" editable="false" styleClass="view-only-input" style="-fx-background-color: #f1f5f9; -fx-border-color: #cbd5e1; -fx-border-radius: 6; -fx-padding: 10;"/>
+                    </VBox>
+
+                    <VBox spacing="8" GridPane.columnIndex="0" GridPane.rowIndex="1">
+                        <Label text="Số điện thoại" style="-fx-text-fill: #64748b; -fx-font-size: 13px;"/>
+                        <TextField fx:id="txtSĐT" editable="false" styleClass="view-only-input" style="-fx-background-color: #f1f5f9; -fx-border-color: #cbd5e1; -fx-border-radius: 6; -fx-padding: 10;"/>
+                    </VBox>
+
+                    <VBox spacing="8" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                        <Label text="Email" style="-fx-text-fill: #64748b; -fx-font-size: 13px;"/>
+                        <TextField fx:id="txtEmail" editable="false" styleClass="view-only-input" style="-fx-background-color: #f1f5f9; -fx-border-color: #cbd5e1; -fx-border-radius: 6; -fx-padding: 10;"/>
+                    </VBox>
+
+                    <VBox spacing="8" GridPane.columnIndex="0" GridPane.rowIndex="2">
+                        <Label text="Chức vụ" style="-fx-text-fill: #64748b; -fx-font-size: 13px;"/>
+                        <TextField fx:id="txtChucVu" editable="false" styleClass="view-only-input" style="-fx-background-color: #f1f5f9; -fx-border-color: #cbd5e1; -fx-border-radius: 6; -fx-padding: 10;"/>
+                    </VBox>
+
+                    <VBox spacing="8" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                        <Label text="CCCD / Passport" style="-fx-text-fill: #64748b; -fx-font-size: 13px;"/>
+                        <TextField fx:id="txtCCCD" editable="false" styleClass="view-only-input" style="-fx-background-color: #f1f5f9; -fx-border-color: #cbd5e1; -fx-border-radius: 6; -fx-padding: 10;"/>
+                    </VBox>
+                </GridPane>
+                
+                <Label text="* Lưu ý: Thông tin cá nhân do quản lý cập nhật. Vui lòng liên hệ quản lý nếu có sai sót." 
+                       style="-fx-font-style: italic; -fx-text-fill: #94a3b8; -fx-font-size: 12px;"/>
+            </VBox>
+
+            <!-- CỘT PHẢI: ĐỔI MẬT KHẨU -->
+            <VBox spacing="20" prefWidth="400" style="-fx-background-color: white; -fx-background-radius: 12; -fx-padding: 30; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.05), 10, 0, 0, 5);">
+                <HBox alignment="CENTER_LEFT" spacing="10">
+                    <Label text="🔐" style="-fx-font-size: 20px; -fx-text-fill: #f59e0b;"/>
+                    <Label text="Đổi mật khẩu" style="-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: #334155;"/>
+                </HBox>
+                
+                <Separator/>
+
+                <VBox spacing="15">
+                    <VBox spacing="8">
+                        <Label text="Mật khẩu hiện tại" style="-fx-text-fill: #64748b; -fx-font-size: 13px;"/>
+                        <PasswordField fx:id="txtOldPass" promptText="nhập mật khẩu cũ..." style="-fx-background-color: white; -fx-border-color: #cbd5e1; -fx-border-radius: 6; -fx-padding: 10;"/>
+                    </VBox>
+                    <VBox spacing="8">
+                        <Label text="Mật khẩu mới" style="-fx-text-fill: #64748b; -fx-font-size: 13px;"/>
+                        <PasswordField fx:id="txtNewPass" promptText="nhập mật khẩu mới..." style="-fx-background-color: white; -fx-border-color: #cbd5e1; -fx-border-radius: 6; -fx-padding: 10;"/>
+                    </VBox>
+                    <VBox spacing="8">
+                        <Label text="Xác nhận mật khẩu mới" style="-fx-text-fill: #64748b; -fx-font-size: 13px;"/>
+                        <PasswordField fx:id="txtConfirmPass" promptText="nhập lại mật khẩu mới..." style="-fx-background-color: white; -fx-border-color: #cbd5e1; -fx-border-radius: 6; -fx-padding: 10;"/>
+                    </VBox>
+                    
+                    <Region prefHeight="10"/>
+                    
+                    <Button text="Cập nhật mật khẩu" onAction="#handleChangePassword" maxWidth="Infinity" 
+                            style="-fx-background-color: #3b82f6; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 12; -fx-background-radius: 8; -fx-cursor: hand;"/>
+                </VBox>
+            </VBox>
+        </HBox>
+
+        <Region prefHeight="40" />
+    </VBox>
+</ScrollPane>

@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<StackPane xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="com.levitim.controller.room.RoomListController"
+           stylesheets="@../../css/app.css">
+    <VBox spacing="14" style="-fx-padding: 16;">
+        <HBox alignment="CENTER_LEFT" spacing="12">
+            <Label text="Quản lý phòng" styleClass="title-text"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="Tải lại" onAction="#handleReload" styleClass="secondary-btn" style="-fx-padding: 8 14;"/>
+        </HBox>
+
+        <TabPane styleClass="modern-tab-pane">
+            <tabs>
+                <Tab fx:id="tabRooms" text="Phòng" closable="false">
+                    <content>
+                        <VBox spacing="12" styleClass="chart-card">
+                            <HBox alignment="CENTER_LEFT" spacing="10" styleClass="filter-toolbar">
+                                <TextField fx:id="txtSearchRoom" promptText="Mã / tên phòng…" prefWidth="210" styleClass="modern-filter-input"/>
+                                <Label text="Trạng thái" styleClass="sub-text"/>
+                                <ComboBox fx:id="cbFilterStatus" prefWidth="150" styleClass="modern-input"/>
+                                <Label text="Loại phòng" styleClass="sub-text"/>
+                                <ComboBox fx:id="cbFilterType" prefWidth="190" styleClass="modern-input"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <Button text="Lọc" onAction="#handleApplyRoomFilter" styleClass="secondary-btn" style="-fx-padding: 8 14;"/>
+                            </HBox>
+
+                            <ScrollPane fitToWidth="true" styleClass="room-grid-scroll">
+                                <content>
+                                    <FlowPane fx:id="fpRoomCards" hgap="12" vgap="12" prefWrapLength="1000" style="-fx-padding: 4;"/>
+                                </content>
+                            </ScrollPane>
+
+                            <VBox spacing="8" style="-fx-padding: 6 4 0 4;">
+                                <Label text="Chú thích trạng thái &amp; kinh doanh" styleClass="section-title"/>
+                                <HBox fx:id="boxStatusLegend" spacing="16" alignment="CENTER_LEFT"/>
+                            </VBox>
+                        </VBox>
+                    </content>
+                </Tab>
+
+                <Tab fx:id="tabRoomTypes" text="Loại phòng" closable="false">
+                    <content>
+                        <VBox spacing="12" styleClass="chart-card">
+                            <Label text="Các loại phòng (nhấn card để chỉnh sửa)" styleClass="sub-text"/>
+                            <ScrollPane fitToWidth="true" styleClass="room-grid-scroll">
+                                <content>
+                                    <FlowPane fx:id="fpRoomTypeCards" hgap="12" vgap="12" prefWrapLength="1000" style="-fx-padding: 4;"/>
+                                </content>
+                            </ScrollPane>
+                        </VBox>
+                    </content>
+                </Tab>
+            </tabs>
+        </TabPane>
+    </VBox>
+
+    <VBox fx:id="overlayRoomForm" visible="false" managed="false"
+          alignment="CENTER" style="-fx-background-color: rgba(15,23,42,0.32);">
+        <VBox spacing="10" styleClass="modal-card" maxWidth="460">
+            <Label fx:id="lblRoomFormTitle" text="Sửa phòng" styleClass="section-title"/>
+            <GridPane hgap="12" vgap="10">
+                <columnConstraints>
+                    <ColumnConstraints minWidth="110" prefWidth="130"/>
+                    <ColumnConstraints hgrow="ALWAYS" minWidth="200"/>
+                </columnConstraints>
+                <Label text="Mã phòng" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                <Label fx:id="lblRoomFormRoomId" text="—" GridPane.rowIndex="0" GridPane.columnIndex="1" styleClass="sub-text"/>
+                <Label text="Tên phòng" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                <TextField fx:id="txtRoomFormName" GridPane.rowIndex="1" GridPane.columnIndex="1" styleClass="modern-input"/>
+                <Label text="Loại phòng" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                <ComboBox fx:id="cbRoomFormType" GridPane.rowIndex="2" GridPane.columnIndex="1" styleClass="modern-input" maxWidth="Infinity"/>
+                <Label text="Trạng thái" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                <ComboBox fx:id="cbRoomFormStatus" GridPane.rowIndex="3" GridPane.columnIndex="1" styleClass="modern-input" maxWidth="Infinity"/>
+                <Label text="Kinh doanh" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+                <CheckBox fx:id="chkRoomFormActive" text="Đang kinh doanh" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+            </GridPane>
+            <HBox alignment="CENTER_RIGHT" spacing="10">
+                <Button text="Đóng" onAction="#handleCloseRoomPopup" styleClass="secondary-btn"/>
+                <Button text="Lưu" onAction="#handleSaveRoomPopup" styleClass="primary-btn"/>
+            </HBox>
+        </VBox>
+    </VBox>
+
+    <VBox fx:id="overlayRoomTypeForm" visible="false" managed="false"
+          alignment="CENTER" style="-fx-background-color: rgba(15,23,42,0.32);">
+        <VBox spacing="10" styleClass="modal-card" maxWidth="460">
+            <Label text="Sửa loại phòng" styleClass="section-title"/>
+            <GridPane hgap="12" vgap="10">
+                <columnConstraints>
+                    <ColumnConstraints minWidth="110" prefWidth="130"/>
+                    <ColumnConstraints hgrow="ALWAYS" minWidth="200"/>
+                </columnConstraints>
+                <Label text="Mã loại" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                <Label fx:id="lblRoomTypeFormId" text="—" GridPane.rowIndex="0" GridPane.columnIndex="1" styleClass="sub-text"/>
+                <Label text="Tên loại" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                <TextField fx:id="txtRoomTypeFormName" GridPane.rowIndex="1" GridPane.columnIndex="1" styleClass="modern-input"/>
+                <Label text="Sức chứa tối đa" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                <TextField fx:id="txtRoomTypeFormMaxOccupancy" GridPane.rowIndex="2" GridPane.columnIndex="1" styleClass="modern-input"/>
+                <Label text="Kinh doanh" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                <CheckBox fx:id="chkRoomTypeFormActive" text="Đang kinh doanh" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+            </GridPane>
+            <HBox alignment="CENTER_RIGHT" spacing="10">
+                <Button text="Đóng" onAction="#handleCloseRoomTypePopup" styleClass="secondary-btn"/>
+                <Button text="Lưu" onAction="#handleSaveRoomTypePopup" styleClass="primary-btn"/>
+            </HBox>
+        </VBox>
+    </VBox>
+</StackPane>

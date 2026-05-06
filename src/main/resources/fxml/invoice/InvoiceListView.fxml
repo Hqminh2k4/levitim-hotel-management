@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+            stylesheets="@../../css/app.css"
+            fx:controller="com.levitim.controller.invoice.InvoiceListController">
+    <padding>
+        <Insets top="16" right="16" bottom="16" left="16"/>
+    </padding>
+    <top>
+        <VBox spacing="10">
+            <HBox alignment="CENTER_LEFT" spacing="12">
+                <Label text="Quản lý hóa đơn" styleClass="title-text"/>
+                <Region HBox.hgrow="ALWAYS"/>
+            </HBox>
+            <HBox alignment="CENTER_LEFT" spacing="10" styleClass="toolbar-card" style="-fx-padding: 12;">
+                <Label text="Từ khóa" styleClass="sub-text"/>
+                <TextField fx:id="txtKeyword" promptText="Mã HĐ / mã phiếu…" prefWidth="200" styleClass="modern-filter-input"/>
+                <Label text="Lập từ" styleClass="sub-text"/>
+                <DatePicker fx:id="dpFrom" prefWidth="140" styleClass="modern-input"/>
+                <Label text="đến" styleClass="sub-text"/>
+                <DatePicker fx:id="dpTo" prefWidth="140" styleClass="modern-input"/>
+                <Button text="Tra cứu" onAction="#handleSearch" styleClass="primary-btn" style="-fx-padding: 8 16;"/>
+                <Button text="Mới nhất" onAction="#handleRecent" styleClass="secondary-btn" style="-fx-padding: 8 16;"/>
+            </HBox>
+        </VBox>
+    </top>
+    <center>
+        <TableView fx:id="tableInvoices" style="-fx-padding: 12 0 0 0;">
+            <columns>
+                <TableColumn fx:id="colInvId" text="Mã HĐ" prefWidth="120"/>
+                <TableColumn fx:id="colResId" text="Mã phiếu" prefWidth="120"/>
+                <TableColumn fx:id="colIssue" text="Ngày lập" prefWidth="150"/>
+                <TableColumn fx:id="colPay" text="Thanh toán" prefWidth="150"/>
+                <TableColumn fx:id="colNet" text="Tổng phải trả" prefWidth="130"/>
+                <TableColumn fx:id="colMethod" text="PTTT" prefWidth="90"/>
+            </columns>
+        </TableView>
+    </center>
+</BorderPane>
