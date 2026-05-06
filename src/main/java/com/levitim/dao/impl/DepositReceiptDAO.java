@@ -23,17 +23,22 @@ public class DepositReceiptDAO implements IDepositReceiptDAO {
                    rd.roomId,
                    rm.roomName,
                    r.bookingType,
+                   r.bookingDate,
                    rd.statusRD,
                    rd.actualRentalPrice,
+                   rd.rentalType,
                    r.expectedCheckIn,
                    r.expectedCheckOut,
                    rep.representativeGuestName,
+                   rep.representativeGuestPhone,
                    COALESCE(SUM(dr.depositAmount), 0) AS totalDepositCollected
             FROM ReservationDetail rd
             INNER JOIN Reservation r ON r.reservationId = rd.reservationId
             LEFT JOIN Room rm ON rm.roomId = rd.roomId
             OUTER APPLY (
-                SELECT TOP (1) g.fullName AS representativeGuestName
+                SELECT TOP (1)
+                       g.fullName AS representativeGuestName,
+                       g.phone AS representativeGuestPhone
                 FROM GuestDetail gd
                 INNER JOIN Guest g ON g.guestId = gd.guestId
                 WHERE gd.reservationId = rd.reservationId
@@ -48,7 +53,7 @@ public class DepositReceiptDAO implements IDepositReceiptDAO {
                  OR (rd.statusRD = 'CheckedOut'
                      AND r.expectedCheckOut >= DATEADD(DAY, -120, CAST(GETDATE() AS DATE)))
                   )
-            GROUP BY rd.detailId, rd.reservationId, rd.roomId, rm.roomName, r.bookingType, rd.statusRD, rd.actualRentalPrice, r.expectedCheckIn, r.expectedCheckOut, rep.representativeGuestName
+            GROUP BY rd.detailId, rd.reservationId, rd.roomId, rm.roomName, r.bookingType, r.bookingDate, rd.statusRD, rd.actualRentalPrice, rd.rentalType, r.expectedCheckIn, r.expectedCheckOut, rep.representativeGuestName, rep.representativeGuestPhone
             ORDER BY rd.roomId ASC, rd.detailId ASC
             OFFSET 0 ROWS FETCH NEXT 1000 ROWS ONLY
             """;
@@ -80,11 +85,14 @@ public class DepositReceiptDAO implements IDepositReceiptDAO {
                         rs.getString("bookingType"),
                         rs.getString("statusRD"),
                         rs.getBigDecimal("actualRentalPrice"),
+                        rs.getObject("rentalType") != null ? rs.getBoolean("rentalType") : null,
                         rs.getBigDecimal("totalDepositCollected"),
+                        toLocalDateTime(rs.getTimestamp("bookingDate")),
                         toLocalDateTime(rs.getTimestamp("expectedCheckIn")),
                         toLocalDateTime(rs.getTimestamp("expectedCheckOut")),
                         rs.getString("roomName"),
-                        rs.getString("representativeGuestName")
+                        rs.getString("representativeGuestName"),
+                        rs.getString("representativeGuestPhone")
                 ));
             }
         }

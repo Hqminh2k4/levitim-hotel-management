@@ -188,13 +188,51 @@ class BookingServiceTest {
     }
 
     @Test
-    void filterRowsByReservationId_trimsAndMatches() {
+    void filterRowsByReservationId_trimsAndMatchesExactCodeOrPhone() {
         BookingService svc = new BookingService();
-        var a = row("d1", "RSV-01");
-        var b = row("d2", "RSV-02");
+        var a = row("d1", "RSV-01", "0907000001");
+        var b = row("d2", "RSV-02", "0907000002");
         List<PendingDepositRowDto> all = List.of(a, b);
         assertEquals(1, svc.filterRowsByReservationId(all, " RSV-01 ").size());
         assertEquals("d1", svc.filterRowsByReservationId(all, "RSV-01").get(0).getReservationDetailId());
+        assertEquals(0, svc.filterRowsByReservationId(all, "rsv-0").size());
+        assertEquals(1, svc.filterRowsByReservationId(all, "000002").size());
+    }
+
+    @Test
+    void createReservationMultiRoom_usesProvidedReservationId() throws SQLException {
+        Room room = new Room();
+        room.setRoomId("RM101");
+        room.setRoomTypeId("T1");
+        room.setStatusRoom("Vacant");
+        var roomDao = new StubRoomDAO();
+        roomDao.optionalRoom = Optional.of(room);
+        var rateDao = new StubRoomRateDAO();
+        rateDao.priceMap = Map.of("T1", Map.of(0, new BigDecimal("500000")));
+        var resDao = new StubReservationDAO();
+        var detDao = new StubReservationDetailDAO();
+        BookingService svc = new BookingService(
+                new StubDepositReceiptDAO(),
+                new StubRoomTypeDAO(),
+                roomDao,
+                rateDao,
+                resDao,
+                detDao
+        );
+
+        String rid = svc.createReservationMultiRoom(
+                "RSV-DRAFT-01",
+                "NV01",
+                "PreBooked",
+                List.of("RM101"),
+                LocalDateTime.of(2026, 5, 7, 14, 0),
+                LocalDateTime.of(2026, 5, 8, 12, 0),
+                null,
+                2);
+
+        assertEquals("RSV-DRAFT-01", rid);
+        assertEquals("RSV-DRAFT-01", resDao.insertedReservation.getReservationId());
+        assertEquals("RSV-DRAFT-01", detDao.insertedDetail.getReservationId());
     }
 
     @Test
@@ -262,6 +300,10 @@ class BookingServiceTest {
     }
 
     private static PendingDepositRowDto row(String detailId, String reservationId) {
+        return row(detailId, reservationId, null);
+    }
+
+    private static PendingDepositRowDto row(String detailId, String reservationId, String phone) {
         return new PendingDepositRowDto(
                 detailId,
                 reservationId,
@@ -269,10 +311,14 @@ class BookingServiceTest {
                 "PreBooked",
                 "Pending",
                 BigDecimal.ONE,
+                false,
                 BigDecimal.ZERO,
                 LocalDateTime.now(),
+                LocalDateTime.now(),
                 LocalDateTime.now().plusDays(1),
-                null
+                null,
+                null,
+                phone
         );
     }
 
@@ -405,6 +451,7 @@ class BookingServiceTest {
 
     private static final class StubReservationDAO implements IReservationDAO {
         Reservation reservation;
+        Reservation insertedReservation;
 
         @Override
         public Optional<Reservation> findById(String reservationId) throws SQLException {
@@ -421,6 +468,7 @@ class BookingServiceTest {
 
         @Override
         public void insertReservation(Reservation reservation) throws SQLException {
+            insertedReservation = reservation;
         }
 
         @Override
@@ -431,6 +479,7 @@ class BookingServiceTest {
 
     private static final class StubReservationDetailDAO implements IReservationDetailDAO {
         ReservationDetail detail;
+        ReservationDetail insertedDetail;
         int updateCheckInCount;
         String lastCheckInStatusRd;
 
@@ -471,6 +520,7 @@ class BookingServiceTest {
 
         @Override
         public void insertDetail(ReservationDetail detail) throws SQLException {
+            insertedDetail = detail;
         }
 
         @Override

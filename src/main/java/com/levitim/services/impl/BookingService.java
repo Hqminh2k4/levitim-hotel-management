@@ -1,6 +1,5 @@
 package com.levitim.services.impl;
 
-import com.levitim.config.EnvReader;
 import com.levitim.dao.impl.DepositReceiptDAO;
 import com.levitim.dao.impl.DepositReceiptDraftDAO;
 import com.levitim.dao.impl.ExtraServiceDAO;
@@ -449,6 +448,9 @@ public class BookingService implements IBookingService {
                 }
             }
             BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(units));
+            if (!useHourlyRentalUnits) {
+                lineTotal = lineTotal.add(earlyCheckInSurcharge(typeIdOpt.get(), checkIn, unitPrice));
+            }
             String disp = resolveRoomDisplayName(rid);
             lines.add(new BookingStayEstimateLine(disp, typeName, units, unitLabelVi, unitPrice, lineTotal));
             subtotal = subtotal.add(lineTotal);
@@ -459,6 +461,51 @@ public class BookingService implements IBookingService {
             deposit = subtotal.divide(BigDecimal.valueOf(2), 0, RoundingMode.HALF_UP);
         }
         return new BookingStayEstimate(subtotal, deposit, units, unitLabelVi, List.copyOf(lines));
+    }
+
+    private BigDecimal earlyCheckInSurcharge(String roomTypeId, LocalDateTime checkIn, BigDecimal nightlyPrice) {
+        if (roomTypeId == null || checkIn == null || nightlyPrice == null || nightlyPrice.compareTo(BigDecimal.ZERO) <= 0) {
+            return BigDecimal.ZERO;
+        }
+        try {
+            Optional<SurchargePolicy> opt = surchargePolicyDAO.findEffective(roomTypeId, "EarlyCheckIn", checkIn);
+            if (opt.isEmpty()) {
+                return BigDecimal.ZERO;
+            }
+            SurchargePolicy policy = opt.get();
+            if (!isTimeInsidePolicyWindow(checkIn.toLocalTime(), policy.getTimeFrom(), policy.getTimeTo())) {
+                return BigDecimal.ZERO;
+            }
+            BigDecimal percent = policy.getPenaltyPercent();
+            if (percent == null || percent.compareTo(BigDecimal.ZERO) <= 0) {
+                return BigDecimal.ZERO;
+            }
+            return nightlyPrice.multiply(percent).divide(HUNDRED, 0, RoundingMode.HALF_UP);
+        } catch (SQLException ignored) {
+            return BigDecimal.ZERO;
+        }
+    }
+
+    private static boolean isTimeInsidePolicyWindow(LocalTime time, LocalTime from, LocalTime to) {
+        if (time == null) {
+            return false;
+        }
+        if (from == null && to == null) {
+            return true;
+        }
+        if (from == null) {
+            return time.isBefore(to);
+        }
+        if (to == null) {
+            return !time.isBefore(from);
+        }
+        if (from.equals(to)) {
+            return true;
+        }
+        if (from.isBefore(to)) {
+            return !time.isBefore(from) && time.isBefore(to);
+        }
+        return !time.isBefore(from) || time.isBefore(to);
     }
 
     @Override
@@ -537,8 +584,33 @@ public class BookingService implements IBookingService {
         if (reservationId == null || reservationId.isBlank()) {
             return new ArrayList<>(rows);
         }
-        String id = reservationId.trim();
-        return rows.stream().filter(r -> id.equals(r.getReservationId())).toList();
+        String key = reservationId.trim();
+        String keyLower = key.toLowerCase();
+        String phoneDigits = digitsOnly(key);
+        boolean phoneLookup = key.matches("[\\d\\s+().-]+") && phoneDigits.length() >= 4;
+        return rows.stream()
+                .filter(r -> equalsIgnoreCase(r.getReservationId(), keyLower)
+                        || equalsIgnoreCase(r.getReservationDetailId(), keyLower)
+                        || (phoneLookup && containsPhoneDigits(r.getRepresentativeGuestPhone(), phoneDigits)))
+                .toList();
+    }
+
+    private static boolean equalsIgnoreCase(String value, String normalizedNeedle) {
+        return value != null && normalizedNeedle != null && value.toLowerCase().equals(normalizedNeedle);
+    }
+
+    private static boolean containsPhoneDigits(String phone, String queryDigits) {
+        return queryDigits != null
+                && !queryDigits.isBlank()
+                && phone != null
+                && digitsOnly(phone).contains(queryDigits);
+    }
+
+    private static String digitsOnly(String value) {
+        if (value == null || value.isBlank()) {
+            return "";
+        }
+        return value.replaceAll("\\D+", "");
     }
 
     @Override
@@ -694,10 +766,6 @@ public class BookingService implements IBookingService {
         }
         String detailId = requireDetailId(reservationDetailId);
         String sid = staffId.trim();
-        BigDecimal refundPercent = resolveCancelDepositRefundPercent();
-        if (refundPercent.compareTo(BigDecimal.ZERO) < 0 || refundPercent.compareTo(HUNDRED) > 0) {
-            throw new ServiceException("Cấu hình booking.cancel.depositRefundPercent không hợp lệ (0–100).");
-        }
         try {
             ReservationDetail d = loadDetailOrThrow(detailId);
             Reservation r = loadReservationOrThrow(d.getReservationId());
@@ -707,21 +775,52 @@ public class BookingService implements IBookingService {
             if (!"PreBooked".equalsIgnoreCase(r.getBookingType())) {
                 throw new ServiceException("Luồng hủy này chỉ cho đặt trước (PreBooked).");
             }
+            LocalDateTime cancelTime = LocalDateTime.now();
+            CancellationRefundRule rule = resolveCancelRefundRule(r.getBookingDate(), r.getExpectedCheckIn(), cancelTime);
             List<DepositReceiptSlice> slices = depositReceiptDAO.listDepositReceiptsForDetail(detailId);
+            BigDecimal currentDeposit = slices.stream()
+                    .map(DepositReceiptSlice::depositAmount)
+                    .filter(v -> v != null)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal currentRefund = currentDeposit
+                    .multiply(rule.refundPercent())
+                    .divide(HUNDRED, 2, RoundingMode.HALF_UP);
+            List<ReservationDetail> detailsBeforeCancel = reservationDetailDAO.findByReservationId(r.getReservationId());
+            boolean allCancelledAfterThis = detailsBeforeCancel.stream()
+                    .allMatch(x -> detailId.equals(x.getDetailId()) || "Cancelled".equals(x.getStatusRD()));
+            String cancellationInvoiceShiftId = null;
+            if (allCancelledAfterThis) {
+                BigDecimal retentionAfterCancel = currentDeposit.subtract(currentRefund).setScale(2, RoundingMode.HALF_UP);
+                for (ReservationDetail det : detailsBeforeCancel) {
+                    if (detailId.equals(det.getDetailId()) || !"Cancelled".equals(det.getStatusRD())) {
+                        continue;
+                    }
+                    BigDecimal dep = depositReceiptDAO.sumDepositAmountForDetail(det.getDetailId());
+                    BigDecimal ref = refundReceiptDAO.sumRefundedForReservationDetail(det.getDetailId());
+                    retentionAfterCancel = retentionAfterCancel.add(dep.subtract(ref).setScale(2, RoundingMode.HALF_UP));
+                }
+                if (retentionAfterCancel.compareTo(BigDecimal.ZERO) > 0 && !invoiceDAO.existsForReservation(r.getReservationId())) {
+                    BigDecimal requiredRetention = retentionAfterCancel.setScale(0, RoundingMode.HALF_UP);
+                    cancellationInvoiceShiftId = shiftRecordDAO.findOpenRecordIdForStaff(sid)
+                            .orElseThrow(() -> new ServiceException(
+                                    "Không có ca làm đang mở cho nhân viên. Trường hợp hủy này có doanh thu giữ cọc "
+                                            + requiredRetention
+                                            + "đ nên cần mở ca trước khi xác nhận hoàn tiền."));
+                }
+            }
             for (DepositReceiptSlice s : slices) {
                 BigDecimal refundAmt = s.depositAmount()
-                        .multiply(refundPercent)
+                        .multiply(rule.refundPercent())
                         .divide(HUNDRED, 2, RoundingMode.HALF_UP);
-                if (refundAmt.compareTo(BigDecimal.ZERO) > 0) {
-                    refundReceiptDAO.insert(
-                            BookingIds.prefixed("RF"),
-                            sid,
-                            s.receiptId(),
-                            refundAmt,
-                            LocalDateTime.now(),
-                            s.bankTransfer(),
-                            "Hoàn cọc khi hủy đặt trước (Pending), " + refundPercent + "%/phiếu thu.");
-                }
+                refundReceiptDAO.insert(
+                        BookingIds.prefixed("RF"),
+                        sid,
+                        s.receiptId(),
+                        refundAmt,
+                        cancelTime,
+                        s.bankTransfer(),
+                        "Hoàn cọc khi hủy đặt trước (Pending): " + rule.policyLabel()
+                                + ", còn " + rule.hoursBeforeCheckIn() + " giờ trước nhận phòng.");
             }
             reservationDetailDAO.updateStatusRD(detailId, "Cancelled");
             Optional<Room> room = roomDAO.findByRoomId(d.getRoomId());
@@ -733,7 +832,7 @@ public class BookingService implements IBookingService {
             boolean allCancelled = fresh.stream().allMatch(x -> "Cancelled".equals(x.getStatusRD()));
             if (allCancelled) {
                 reservationDAO.updateStatusReservation(resId, "Cancelled");
-                issueCancellationRetentionInvoiceIfNeeded(resId, sid, fresh, r);
+                issueCancellationRetentionInvoiceIfNeeded(resId, sid, fresh, r, cancellationInvoiceShiftId);
             }
         } catch (ServiceException e) {
             throw e;
@@ -758,6 +857,14 @@ public class BookingService implements IBookingService {
             }
             if (!"Pending".equals(d.getStatusRD())) {
                 throw new ServiceException("Chỉ áp dụng khi chi tiết đang Pending.");
+            }
+            if (r.getExpectedCheckIn() != null) {
+                LocalDateTime noShowEligibleAt = r.getExpectedCheckIn().toLocalDate().plusDays(1).atTime(12, 0);
+                if (LocalDateTime.now().isBefore(noShowEligibleAt)) {
+                    throw new ServiceException("Chỉ chuyển NoShow sau "
+                            + noShowEligibleAt
+                            + " nếu khách vẫn chưa nhận phòng.");
+                }
             }
             reservationDetailDAO.updateStatusRD(detailId, "NoShow");
             roomDAO.updateStatusRoom(d.getRoomId(), "Vacant");
@@ -821,33 +928,6 @@ public class BookingService implements IBookingService {
                     LocalDateTime.now(),
                     staffId.trim());
             reservationDetailDAO.updateRoomAndPrice(detailId, newR, newPrice, null);
-            if (beforeStay && "PreBooked".equalsIgnoreCase(r.getBookingType())) {
-                BigDecimal delta = newPrice.subtract(oldPrice);
-                if (delta.compareTo(BigDecimal.ZERO) > 0
-                        && r.getExpectedCheckIn() != null
-                        && r.getExpectedCheckOut() != null) {
-                    long nights = ChronoUnit.DAYS.between(
-                            r.getExpectedCheckIn().toLocalDate(),
-                            r.getExpectedCheckOut().toLocalDate());
-                    if (nights < 1) {
-                        nights = 1;
-                    }
-                    BigDecimal upgradeDeposit = delta
-                            .multiply(BigDecimal.valueOf(nights))
-                            .multiply(new BigDecimal("0.5"))
-                            .setScale(2, RoundingMode.HALF_UP);
-                    if (upgradeDeposit.compareTo(BigDecimal.ZERO) > 0) {
-                        depositReceiptDAO.insertDepositReceipt(
-                                generateReceiptId(),
-                                staffId.trim(),
-                                detailId,
-                                upgradeDeposit,
-                                false,
-                                "Cọc bổ sung 50% × chênh đơn giá/đêm × " + nights + " đêm (đổi phòng nâng cấp, chưa nhận phòng).",
-                                LocalDateTime.now());
-                    }
-                }
-            }
             roomDAO.updateStatusRoom(d.getRoomId(), "Vacant");
             roomDAO.updateStatusRoom(newR, inStay ? "Occupied" : "Reserved");
         } catch (ServiceException e) {
@@ -956,6 +1036,31 @@ public class BookingService implements IBookingService {
                                              LocalDateTime expectedCheckOut,
                                              String remarks,
                                              Integer adultCount) {
+        return createReservationMultiRoom(null, staffId, bookingType, roomIds, expectedCheckIn, expectedCheckOut, remarks, adultCount, false);
+    }
+
+    @Override
+    public String createReservationMultiRoom(String reservationId,
+                                             String staffId,
+                                             String bookingType,
+                                             List<String> roomIds,
+                                             LocalDateTime expectedCheckIn,
+                                             LocalDateTime expectedCheckOut,
+                                             String remarks,
+                                             Integer adultCount) {
+        return createReservationMultiRoom(reservationId, staffId, bookingType, roomIds, expectedCheckIn, expectedCheckOut, remarks, adultCount, false);
+    }
+
+    @Override
+    public String createReservationMultiRoom(String reservationId,
+                                             String staffId,
+                                             String bookingType,
+                                             List<String> roomIds,
+                                             LocalDateTime expectedCheckIn,
+                                             LocalDateTime expectedCheckOut,
+                                             String remarks,
+                                             Integer adultCount,
+                                             boolean useHourlyRentalUnits) {
         if (staffId == null || staffId.isBlank()) {
             throw new ServiceException("Thiếu nhân viên.");
         }
@@ -971,6 +1076,9 @@ public class BookingService implements IBookingService {
         if (expectedCheckIn == null || expectedCheckOut == null || !expectedCheckIn.isBefore(expectedCheckOut)) {
             throw new ServiceException("Thời gian nhận/trả không hợp lệ.");
         }
+        String resolvedReservationId = reservationId != null && !reservationId.isBlank()
+                ? reservationId.trim()
+                : BookingIds.prefixed("RSV");
         List<String> distinct = roomIds.stream()
                 .map(String::trim)
                 .filter(s -> !s.isBlank())
@@ -986,9 +1094,8 @@ public class BookingService implements IBookingService {
                     throw new ServiceException("Phòng " + roomId + " không trống.");
                 }
             }
-            String resId = BookingIds.prefixed("RSV");
             Reservation res = new Reservation();
-            res.setReservationId(resId);
+            res.setReservationId(resolvedReservationId);
             res.setStaffId(staffId.trim());
             res.setExpectedCheckIn(expectedCheckIn);
             res.setExpectedCheckOut(expectedCheckOut);
@@ -996,18 +1103,26 @@ public class BookingService implements IBookingService {
             res.setRemarks(remarks);
             res.setBookingType(bookingType);
             boolean walkInBooking = "WalkIn".equalsIgnoreCase(bookingType);
+            boolean hourlyRental = walkInBooking && useHourlyRentalUnits;
             res.setStatusReservation(walkInBooking ? "CheckedIn" : "Pending");
             reservationDAO.insertReservation(res);
             for (String roomId : distinct) {
                 Room room = roomDAO.findByRoomId(roomId).orElseThrow();
-                BigDecimal price = nightlyRateForRoomType(room.getRoomTypeId());
+                BookingStayEstimate est = estimateStayForRooms(
+                        List.of(room.getRoomId()),
+                        expectedCheckIn,
+                        expectedCheckOut,
+                        hourlyRental,
+                        false,
+                        hourlyRental ? 2 : 1);
+                BigDecimal price = est.subtotal();
                 String detId = BookingIds.prefixed("RD");
                 ReservationDetail det = new ReservationDetail();
                 det.setDetailId(detId);
-                det.setReservationId(resId);
+                det.setReservationId(resolvedReservationId);
                 det.setRoomId(room.getRoomId());
                 det.setActualRentalPrice(price);
-                det.setRentalType(false);
+                det.setRentalType(hourlyRental);
                 det.setStatusRD(walkInBooking ? STATUS_RD_AFTER_CHECK_IN : "Pending");
                 reservationDetailDAO.insertDetail(det);
                 if (walkInBooking) {
@@ -1017,7 +1132,7 @@ public class BookingService implements IBookingService {
                     roomDAO.updateStatusRoom(room.getRoomId(), "Reserved");
                 }
             }
-            return resId;
+            return resolvedReservationId;
         } catch (ServiceException e) {
             throw e;
         } catch (SQLException e) {
@@ -1311,7 +1426,6 @@ public class BookingService implements IBookingService {
             Room room = roomDAO.findByRoomId(d.getRoomId())
                     .orElseThrow(() -> new ServiceException("Không tìm thấy phòng."));
             BigDecimal nightly = nightlyRateForRoomType(room.getRoomTypeId());
-            BigDecimal hourly = hourlyRateForRoomType(room.getRoomTypeId());
             BigDecimal oldPrice = d.getActualRentalPrice() != null ? d.getActualRentalPrice() : BigDecimal.ZERO;
             boolean hourlyStay = Boolean.TRUE.equals(d.getRentalType());
             BigDecimal newPrice;
@@ -1323,12 +1437,18 @@ public class BookingService implements IBookingService {
                 }
                 newPrice = oldPrice.add(nightly.multiply(BigDecimal.valueOf(extraNights))).setScale(2, RoundingMode.HALF_UP);
             } else {
-                if (addHours > 8) {
+                long totalHours = ChronoUnit.HOURS.between(r.getExpectedCheckIn(), newExpectedCheckOut);
+                if (totalHours > 8) {
                     newRentalType = false;
-                    newPrice = oldPrice.add(nightly).setScale(2, RoundingMode.HALF_UP);
+                    LocalDateTime normalizedOut = LocalDateTime.of(r.getExpectedCheckIn().toLocalDate().plusDays(1), LocalTime.NOON);
+                    if (!normalizedOut.isAfter(oldOut)) {
+                        normalizedOut = LocalDateTime.of(oldOut.toLocalDate().plusDays(1), LocalTime.NOON);
+                    }
+                    newExpectedCheckOut = normalizedOut;
+                    newPrice = nightly.add(earlyCheckInSurcharge(room.getRoomTypeId(), r.getExpectedCheckIn(), nightly))
+                            .setScale(2, RoundingMode.HALF_UP);
                 } else {
-                    BigDecimal hr = hourly.compareTo(BigDecimal.ZERO) > 0 ? hourly : nightly.divide(BigDecimal.valueOf(12), 2, RoundingMode.HALF_UP);
-                    newPrice = oldPrice.add(hr.multiply(BigDecimal.valueOf(addHours))).setScale(2, RoundingMode.HALF_UP);
+                    newPrice = oldPrice;
                 }
             }
             stayExtensionDAO.insert(
@@ -1383,19 +1503,33 @@ public class BookingService implements IBookingService {
     }
 
     /**
-     * % tiền cọc hoàn lại khi hủy Pending (đặt trước). Phần còn lại là doanh thu giữ cọc, ghi trên hóa đơn khi toàn bộ chi tiết đã hủy.
-     * Mặc định 30 (hoàn 30%, giữ 70%) — chỉnh qua {@code booking.cancel.depositRefundPercent} trong .env.
+     * Chính sách hủy đặt trước:
+     * còn >= 70% thời gian từ lúc đặt đến check-in: hoàn 100%;
+     * còn 30-70%: hoàn 50%; còn < 30%: không hoàn.
      */
-    private static BigDecimal resolveCancelDepositRefundPercent() {
-        String raw = EnvReader.get("booking.cancel.depositRefundPercent");
-        if (raw == null || raw.isBlank()) {
-            return new BigDecimal("30");
+    private static CancellationRefundRule resolveCancelRefundRule(LocalDateTime bookingDate,
+                                                                  LocalDateTime expectedCheckIn,
+                                                                  LocalDateTime cancelTime) {
+        LocalDateTime now = cancelTime != null ? cancelTime : LocalDateTime.now();
+        long hoursBefore = expectedCheckIn != null ? ChronoUnit.HOURS.between(now, expectedCheckIn) : 0;
+        long totalHours = bookingDate != null && expectedCheckIn != null
+                ? ChronoUnit.HOURS.between(bookingDate, expectedCheckIn)
+                : 0;
+        BigDecimal remainingPercent = totalHours > 0
+                ? BigDecimal.valueOf(hoursBefore)
+                        .multiply(HUNDRED)
+                        .divide(BigDecimal.valueOf(totalHours), 2, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
+        if (remainingPercent.compareTo(new BigDecimal("70")) >= 0) {
+            return new CancellationRefundRule(HUNDRED, hoursBefore, "còn ≥ 70% thời gian trước check-in, hoàn 100%");
         }
-        try {
-            return new BigDecimal(raw.trim());
-        } catch (NumberFormatException e) {
-            return new BigDecimal("30");
+        if (remainingPercent.compareTo(new BigDecimal("30")) >= 0) {
+            return new CancellationRefundRule(new BigDecimal("50"), hoursBefore, "còn 30–70% thời gian trước check-in, mất 50% cọc");
         }
+        return new CancellationRefundRule(BigDecimal.ZERO, hoursBefore, "còn < 30% thời gian trước check-in, mất 100% cọc");
+    }
+
+    private record CancellationRefundRule(BigDecimal refundPercent, long hoursBeforeCheckIn, String policyLabel) {
     }
 
     /**
@@ -1404,7 +1538,8 @@ public class BookingService implements IBookingService {
     private void issueCancellationRetentionInvoiceIfNeeded(String reservationId,
                                                           String staffId,
                                                           List<ReservationDetail> detailsAfterCancel,
-                                                          Reservation reservation) throws SQLException {
+                                                          Reservation reservation,
+                                                          String prevalidatedShiftId) throws SQLException {
         if (invoiceDAO.existsForReservation(reservationId)) {
             return;
         }
@@ -1429,9 +1564,11 @@ public class BookingService implements IBookingService {
         if (totalRetention.compareTo(BigDecimal.ZERO) <= 0) {
             return;
         }
-        String shiftId = shiftRecordDAO.findOpenRecordIdForStaff(staffId)
-                .orElseThrow(() -> new ServiceException(
-                        "Không có ca làm đang mở — không lập được hóa đơn giữ cọc sau hủy toàn bộ phiếu."));
+        String shiftId = prevalidatedShiftId != null && !prevalidatedShiftId.isBlank()
+                ? prevalidatedShiftId
+                : shiftRecordDAO.findOpenRecordIdForStaff(staffId)
+                        .orElseThrow(() -> new ServiceException(
+                                "Không có ca làm đang mở cho nhân viên. Cần mở ca trước khi lập hóa đơn giữ cọc sau hủy."));
         String invId = BookingIds.prefixed("INV");
         invoiceDAO.insertInvoice(
                 invId,

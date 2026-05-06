@@ -37,12 +37,16 @@ import javafx.geometry.Pos;
 import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ContextMenu;
+import javafx.scene.control.DateCell;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
@@ -57,6 +61,7 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.Parent;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -201,6 +206,10 @@ public class BookingController {
     @FXML
     private TextField txtCheckoutTime;
     @FXML
+    private DatePicker dpPrebookCheckinDate;
+    @FXML
+    private DatePicker dpPrebookCheckoutDate;
+    @FXML
     private ComboBox<String> cbxLoaiThue;
     @FXML
     private ComboBox<String> cbxLoaiPhongFilter;
@@ -218,6 +227,12 @@ public class BookingController {
     private Label lblWalkinTimeHint;
     @FXML
     private FlowPane fpAvailableRooms;
+    @FXML
+    private VBox boxSelectedRooms;
+    @FXML
+    private FlowPane fpSelectedRooms;
+    @FXML
+    private Label lblSelectedRoomsHint;
     @FXML
     private Label lblSelectedCount;
     @FXML
@@ -267,11 +282,23 @@ public class BookingController {
     @FXML
     private ComboBox<String> cbRoomChangeNewRoom;
     @FXML
+    private FlowPane fpRoomChangeRooms;
+    @FXML
+    private Label lblRoomChangeSelectedHint;
+    @FXML
     private Label lblRoomChangeOldPrice;
     @FXML
     private Label lblRoomChangeNewPrice;
     @FXML
     private Label lblRoomChangeDelta;
+    @FXML
+    private GridPane boxRoomChangeDepositPreview;
+    @FXML
+    private Label lblRoomChangeOldDeposit;
+    @FXML
+    private Label lblRoomChangeNewDeposit;
+    @FXML
+    private Label lblRoomChangeDepositDelta;
     @FXML
     private Label lblRoomChangePayableHint;
     @FXML
@@ -343,7 +370,11 @@ public class BookingController {
     @FXML
     private Label lblReceiptTienPhong;
     @FXML
+    private HBox boxReceiptTotalRow;
+    @FXML
     private Label lblReceiptTong;
+    @FXML
+    private Label lblReceiptCocDesc;
     @FXML
     private Label lblReceiptCoc;
     @FXML
@@ -440,6 +471,10 @@ public class BookingController {
     /** Phòng đã chọn trong modal đặt phòng (mã phòng). */
     private final List<String> modalSelectedRoomIds = new ArrayList<>();
     private final List<RoomTypeSummaryDto> roomTypeSummariesCache = new ArrayList<>();
+    private String draftReservationId;
+    private boolean prebookDateSyncing;
+    private boolean ganttDateSyncing;
+    private boolean rentalTypeSyncing;
 
     private PendingDepositRowDto pendingRoomChangeRow;
     private String pendingRoomChangeTargetRoomId;
@@ -452,7 +487,20 @@ public class BookingController {
     private record PendingDepositSplit(String receiptId, String reservationDetailId, BigDecimal amount) {
     }
 
-    private record RoomChangeCandidate(String roomId, String roomTypeId, String roomDisplay, BigDecimal nightlyPrice) {
+    private record RoomChangeCandidate(String roomId,
+                                       String roomTypeId,
+                                       String roomTypeName,
+                                       String roomDisplay,
+                                       BigDecimal nightlyPrice,
+                                       BigDecimal depositAmount) {
+    }
+
+    private record CancellationRefundPreview(BigDecimal deposit,
+                                             BigDecimal refundPercent,
+                                             BigDecimal refundAmount,
+                                             BigDecimal retentionAmount,
+                                             long hoursBeforeCheckIn,
+                                             String policyLabel) {
     }
 
     private final List<PendingDepositSplit> pendingDepositSplits = new ArrayList<>();
@@ -689,24 +737,62 @@ public class BookingController {
         if (datePickerSearch != null) {
             datePickerSearch.setValue(ganttStartDate);
             datePickerSearch.valueProperty().addListener((obs, a, b) -> {
-                if (b != null) {
-                    ganttStartDate = b;
-                    scheduleRebuildBookingLikeVisuals();
+                if (ganttDateSyncing || b == null) {
+                    return;
                 }
+                ganttDateSyncing = true;
+                try {
+                    ganttStartDate = b;
+                    if (datePickerEndSearch != null) {
+                        LocalDate end = datePickerEndSearch.getValue();
+                        if (end == null || !end.isAfter(b)) {
+                            datePickerEndSearch.setValue(b.plusDays(1));
+                        }
+                    }
+                } finally {
+                    ganttDateSyncing = false;
+                }
+                scheduleRebuildBookingLikeVisuals();
             });
         }
         if (datePickerEndSearch != null) {
-            datePickerEndSearch.setValue(ganttStartDate);
-            datePickerEndSearch.valueProperty().addListener((obs, a, b) -> scheduleRebuildBookingLikeVisuals());
+            datePickerEndSearch.setValue(ganttStartDate.plusDays(1));
+            datePickerEndSearch.valueProperty().addListener((obs, a, b) -> {
+                if (ganttDateSyncing || b == null) {
+                    return;
+                }
+                ganttDateSyncing = true;
+                try {
+                    LocalDate start = datePickerSearch != null && datePickerSearch.getValue() != null
+                            ? datePickerSearch.getValue()
+                            : ganttStartDate;
+                    if (!b.isAfter(start)) {
+                        datePickerEndSearch.setValue(start.plusDays(1));
+                    }
+                } finally {
+                    ganttDateSyncing = false;
+                }
+                scheduleRebuildBookingLikeVisuals();
+            });
         }
         if (cbxLoaiThue != null) {
-            cbxLoaiThue.getSelectionModel().selectedIndexProperty().addListener((o, a, b) -> refreshModalPriceSummary());
+            cbxLoaiThue.getSelectionModel().selectedIndexProperty().addListener((o, a, b) -> {
+                handleRentalTypeSelectionChanged(a, b);
+                refreshModalPriceSummary();
+            });
         }
+        setupPrebookDatePickers();
         if (txtCheckinTime != null) {
-            txtCheckinTime.textProperty().addListener((o, a, b) -> refreshModalPriceSummary());
+            txtCheckinTime.textProperty().addListener((o, a, b) -> {
+                syncPrebookDatePickersFromText();
+                refreshModalPriceSummary();
+            });
         }
         if (txtCheckoutTime != null) {
-            txtCheckoutTime.textProperty().addListener((o, a, b) -> refreshModalPriceSummary());
+            txtCheckoutTime.textProperty().addListener((o, a, b) -> {
+                syncPrebookDatePickersFromText();
+                refreshModalPriceSummary();
+            });
         }
         if (tabCustomerType != null) {
             tabCustomerType.getSelectionModel().selectedIndexProperty().addListener((o, a, b) -> updateModalTabDependentUi());
@@ -921,15 +1007,39 @@ public class BookingController {
             ModalUtils.showError("Thiếu phiên", "Không xác định được nhân viên đăng nhập.");
             return;
         }
+        if (isShortHourlyWalkin(row)) {
+            ModalUtils.showError("Đổi phòng", "Khách vãng lai thuê theo giờ dưới 6 tiếng không được đổi phòng.");
+            return;
+        }
         pendingRoomChangeRow = row;
         if (lblRoomChangeContext != null) {
-            lblRoomChangeContext.setText("Chi tiết: " + row.getReservationDetailId()
-                    + " · Phiếu: " + row.getReservationId()
-                    + " · Phòng hiện tại: " + row.getRoomId()
-                    + " · Giá: " + vndFormat.format(row.getActualRentalPrice() != null ? row.getActualRentalPrice() : BigDecimal.ZERO) + " đ");
+            String currentRoomType = bookingService.findRoomTypeId(row.getRoomId())
+                    .flatMap(typeId -> bookingService.getRoomTypeSummaries().stream()
+                            .filter(t -> typeId.equals(t.getRoomTypeId()))
+                            .map(RoomTypeSummaryDto::getTypeName)
+                            .findFirst())
+                    .orElse("—");
+            lblRoomChangeContext.setText("""
+                    Mã phiếu đặt: %s
+                    Mã chi tiết: %s
+                    Phòng hiện tại: %s
+                    Loại phòng hiện tại: %s
+                    Giá hiện tại: %sđ
+                    """.formatted(
+                    nz(row.getReservationId()),
+                    nz(row.getReservationDetailId()),
+                    displayRoomNameForId(row.getRoomId()),
+                    currentRoomType,
+                    vndFormat.format(row.getActualRentalPrice() != null ? row.getActualRentalPrice() : BigDecimal.ZERO)
+            ).trim());
         }
         if (lblRoomChangeSubtitle != null) {
             lblRoomChangeSubtitle.setText("Chỉ đổi sang phòng trống, đơn giá cao hơn hoặc bằng hiện tại.");
+        }
+        boolean inStay = "CheckedIn".equalsIgnoreCase(nz(row.getStatusReservationDetail()));
+        if (boxRoomChangeDepositPreview != null) {
+            boxRoomChangeDepositPreview.setVisible(!inStay);
+            boxRoomChangeDepositPreview.setManaged(!inStay);
         }
         if (txtRoomChangeRemarks != null) {
             txtRoomChangeRemarks.clear();
@@ -956,6 +1066,12 @@ public class BookingController {
         pendingRoomChangeAmountToPay = BigDecimal.ZERO;
         pendingRoomChangeReceiptId = null;
         roomChangeCandidates.clear();
+        if (fpRoomChangeRooms != null) {
+            fpRoomChangeRooms.getChildren().clear();
+        }
+        if (lblRoomChangeSelectedHint != null) {
+            lblRoomChangeSelectedHint.setText("Chưa chọn phòng mới");
+        }
         hideRoomChangeValidation();
         if (overlayRoomChange != null) {
             overlayRoomChange.setVisible(false);
@@ -1024,10 +1140,11 @@ public class BookingController {
 
     private void refreshRoomChangeCandidates(PendingDepositRowDto row) {
         roomChangeCandidates.clear();
-        if (cbRoomChangeRoomType == null || cbRoomChangeNewRoom == null || row == null) {
+        if (cbRoomChangeRoomType == null || row == null) {
             return;
         }
         BigDecimal oldPrice = row.getActualRentalPrice() != null ? row.getActualRentalPrice() : BigDecimal.ZERO;
+        String currentRoomTypeId = bookingService.findRoomTypeId(row.getRoomId()).orElse(null);
         List<String> roomIds = bookingService.getActiveRoomIdsOrdered();
         Map<String, String> statuses = bookingService.getRoomStatusesForIds(roomIds);
         Map<String, String> typeNameById = new HashMap<>();
@@ -1050,51 +1167,146 @@ public class BookingController {
                     row.getExpectedCheckIn(),
                     row.getExpectedCheckOut(),
                     false,
-                    false,
+                    true,
                     1
             );
-            BigDecimal newPrice = est.subtotal() != null ? est.subtotal() : BigDecimal.ZERO;
+            BigDecimal newPrice = !est.lines().isEmpty() && est.lines().get(0).unitPrice() != null
+                    ? est.lines().get(0).unitPrice()
+                    : BigDecimal.ZERO;
+            BigDecimal newDeposit = est.depositRecommended() != null ? est.depositRecommended() : BigDecimal.ZERO;
             if (newPrice.compareTo(oldPrice) < 0) {
                 continue;
             }
             String roomDisplay = bookingService.resolveRoomDisplayName(roomId);
             String typeDisplay = typeNameById.getOrDefault(roomTypeId, roomTypeId);
             String display = roomId + " - " + roomDisplay + " - " + typeDisplay + " - " + vndFormat.format(newPrice) + "đ";
-            roomChangeCandidates.add(new RoomChangeCandidate(roomId, roomTypeId, display, newPrice));
+            roomChangeCandidates.add(new RoomChangeCandidate(roomId, roomTypeId, typeDisplay, display, newPrice, newDeposit));
         }
-        cbRoomChangeRoomType.getItems().setAll("Tất cả");
-        roomChangeCandidates.stream()
-                .map(RoomChangeCandidate::roomTypeId)
+        List<String> eligibleTypes = roomChangeCandidates.stream()
+                .map(RoomChangeCandidate::roomTypeName)
                 .distinct()
-                .forEach(cbRoomChangeRoomType.getItems()::add);
-        cbRoomChangeRoomType.getSelectionModel().selectFirst();
+                .toList();
+        cbRoomChangeRoomType.getItems().setAll(eligibleTypes);
+        String currentTypeName = currentRoomTypeId != null ? typeNameById.get(currentRoomTypeId) : null;
+        if (currentTypeName != null && eligibleTypes.contains(currentTypeName)) {
+            cbRoomChangeRoomType.getSelectionModel().select(currentTypeName);
+        } else if (!eligibleTypes.isEmpty()) {
+            cbRoomChangeRoomType.getSelectionModel().selectFirst();
+        } else {
+            cbRoomChangeRoomType.getSelectionModel().clearSelection();
+        }
         cbRoomChangeRoomType.setOnAction(e -> applyRoomChangeRoomFilter());
-        cbRoomChangeNewRoom.setOnAction(e -> updateRoomChangePricePreview());
+        if (cbRoomChangeNewRoom != null) {
+            cbRoomChangeNewRoom.setOnAction(e -> updateRoomChangePricePreview());
+        }
         applyRoomChangeRoomFilter();
     }
 
     private void applyRoomChangeRoomFilter() {
-        if (cbRoomChangeRoomType == null || cbRoomChangeNewRoom == null) {
+        if (cbRoomChangeRoomType == null) {
             return;
         }
         String selectedType = cbRoomChangeRoomType.getSelectionModel().getSelectedItem();
         List<RoomChangeCandidate> filtered = roomChangeCandidates.stream()
-                .filter(c -> "Tất cả".equals(selectedType) || selectedType == null || selectedType.equals(c.roomTypeId()))
+                .filter(c -> selectedType == null
+                        || selectedType.equals(c.roomTypeName())
+                        || selectedType.equals(c.roomTypeId()))
                 .toList();
-        cbRoomChangeNewRoom.getItems().setAll(filtered.stream().map(RoomChangeCandidate::roomDisplay).toList());
-        if (!cbRoomChangeNewRoom.getItems().isEmpty()) {
-            cbRoomChangeNewRoom.getSelectionModel().selectFirst();
+        if (cbRoomChangeNewRoom != null) {
+            cbRoomChangeNewRoom.getItems().setAll(filtered.stream().map(RoomChangeCandidate::roomDisplay).toList());
+            cbRoomChangeNewRoom.getSelectionModel().clearSelection();
+        }
+        renderRoomChangeCandidates(filtered);
+        pendingRoomChangeTargetRoomId = null;
+        pendingRoomChangeTargetPrice = BigDecimal.ZERO;
+        pendingRoomChangeAmountToPay = BigDecimal.ZERO;
+        updateRoomChangePricePreview();
+    }
+
+    private void renderRoomChangeCandidates(List<RoomChangeCandidate> candidates) {
+        if (fpRoomChangeRooms == null) {
+            return;
+        }
+        fpRoomChangeRooms.getChildren().clear();
+        if (candidates == null || candidates.isEmpty()) {
+            Label empty = new Label("Không có phòng trống phù hợp với bộ lọc.");
+            empty.getStyleClass().add("selected-room-hint");
+            fpRoomChangeRooms.getChildren().add(empty);
+            if (lblRoomChangeSelectedHint != null) {
+                lblRoomChangeSelectedHint.setText("Không có phòng phù hợp");
+            }
+            return;
+        }
+        if (lblRoomChangeSelectedHint != null) {
+            lblRoomChangeSelectedHint.setText("Chưa chọn phòng mới");
+        }
+        for (RoomChangeCandidate c : candidates) {
+            fpRoomChangeRooms.getChildren().add(buildRoomChangeCandidateCard(c));
+        }
+    }
+
+    private Node buildRoomChangeCandidateCard(RoomChangeCandidate candidate) {
+        VBox card = new VBox(5);
+        card.getStyleClass().add("selected-room-chip");
+        card.setMinWidth(170);
+        card.setPrefWidth(190);
+        card.setCursor(Cursor.HAND);
+        Label room = new Label(displayRoomNameForId(candidate.roomId()));
+        room.getStyleClass().add("selected-room-name");
+        Label type = new Label(candidate.roomTypeName());
+        type.getStyleClass().add("selected-room-type");
+        Label price = new Label(vndFormat.format(candidate.nightlyPrice()) + "đ");
+        price.getStyleClass().add("selected-room-hint");
+        Label deposit = new Label("Cọc dự kiến: " + vndFormat.format(candidate.depositAmount()) + "đ");
+        deposit.getStyleClass().add("selected-room-type");
+        card.getChildren().addAll(room, type, price, deposit);
+        card.setOnMouseClicked(e -> selectRoomChangeCandidate(candidate));
+        if (candidate.roomId().equalsIgnoreCase(nz(pendingRoomChangeTargetRoomId))) {
+            card.setStyle("-fx-border-color: #5b74ff; -fx-border-width: 2px;");
+        }
+        return card;
+    }
+
+    private void selectRoomChangeCandidate(RoomChangeCandidate candidate) {
+        if (candidate == null) {
+            return;
+        }
+        pendingRoomChangeTargetRoomId = candidate.roomId();
+        pendingRoomChangeTargetPrice = candidate.nightlyPrice();
+        if (cbRoomChangeNewRoom != null) {
+            cbRoomChangeNewRoom.getSelectionModel().select(candidate.roomDisplay());
+        }
+        if (lblRoomChangeSelectedHint != null) {
+            lblRoomChangeSelectedHint.setText("Đã chọn " + displayRoomNameForId(candidate.roomId()));
         }
         updateRoomChangePricePreview();
+        String selectedType = cbRoomChangeRoomType != null ? cbRoomChangeRoomType.getSelectionModel().getSelectedItem() : null;
+        List<RoomChangeCandidate> filtered = roomChangeCandidates.stream()
+                .filter(c -> selectedType == null
+                        || selectedType.equals(c.roomTypeName())
+                        || selectedType.equals(c.roomTypeId()))
+                .toList();
+        renderRoomChangeCandidates(filtered);
+        if (lblRoomChangeSelectedHint != null) {
+            lblRoomChangeSelectedHint.setText("Đã chọn " + displayRoomNameForId(candidate.roomId()));
+        }
     }
 
     private void updateRoomChangePricePreview() {
         BigDecimal oldPrice = pendingRoomChangeRow != null && pendingRoomChangeRow.getActualRentalPrice() != null
                 ? pendingRoomChangeRow.getActualRentalPrice() : BigDecimal.ZERO;
-        pendingRoomChangeTargetRoomId = null;
-        pendingRoomChangeTargetPrice = BigDecimal.ZERO;
+        String selectedRoomId = pendingRoomChangeTargetRoomId;
+        BigDecimal selectedPrice = pendingRoomChangeTargetPrice != null ? pendingRoomChangeTargetPrice : BigDecimal.ZERO;
+        pendingRoomChangeTargetRoomId = selectedRoomId;
+        pendingRoomChangeTargetPrice = selectedPrice;
         pendingRoomChangeAmountToPay = BigDecimal.ZERO;
-        if (cbRoomChangeNewRoom != null) {
+        if (pendingRoomChangeTargetRoomId != null) {
+            pendingRoomChangeAmountToPay = pendingRoomChangeTargetPrice.subtract(oldPrice);
+            if (pendingRoomChangeAmountToPay.compareTo(BigDecimal.ZERO) < 0) {
+                pendingRoomChangeAmountToPay = BigDecimal.ZERO;
+            }
+        }
+        if (pendingRoomChangeTargetRoomId == null && cbRoomChangeNewRoom != null) {
             String display = cbRoomChangeNewRoom.getSelectionModel().getSelectedItem();
             if (display != null) {
                 for (RoomChangeCandidate c : roomChangeCandidates) {
@@ -1119,18 +1331,53 @@ public class BookingController {
         if (lblRoomChangeDelta != null) {
             lblRoomChangeDelta.setText(vndFormat.format(pendingRoomChangeAmountToPay) + "đ");
         }
+        BigDecimal oldDeposit = pendingRoomChangeRow != null && pendingRoomChangeRow.getTotalDepositCollected() != null
+                ? pendingRoomChangeRow.getTotalDepositCollected()
+                : BigDecimal.ZERO;
+        BigDecimal newDeposit = selectedRoomChangeDepositAmount();
         if (lblRoomChangePayableHint != null) {
             String statusRd = pendingRoomChangeRow != null ? nz(pendingRoomChangeRow.getStatusReservationDetail()) : "";
             boolean isPendingBeforeCheckin = "Pending".equalsIgnoreCase(statusRd);
+            if (isPendingBeforeCheckin && pendingRoomChangeTargetRoomId != null) {
+                pendingRoomChangeAmountToPay = newDeposit.subtract(oldDeposit);
+                if (pendingRoomChangeAmountToPay.compareTo(BigDecimal.ZERO) < 0) {
+                    pendingRoomChangeAmountToPay = BigDecimal.ZERO;
+                }
+                if (lblRoomChangeDelta != null) {
+                    lblRoomChangeDelta.setText(vndFormat.format(pendingRoomChangeAmountToPay) + "đ");
+                }
+            }
             if (!isPendingBeforeCheckin && pendingRoomChangeAmountToPay.compareTo(BigDecimal.ZERO) > 0) {
-                lblRoomChangePayableHint.setText("Khách đã nhận phòng: hệ thống đổi phòng trực tiếp và cập nhật giá thuê theo phòng mới.");
+                lblRoomChangePayableHint.setText("Khách đã nhận phòng: hệ thống lưu phiếu đổi phòng, cập nhật phòng mới và ghi nhận chênh lệch giá để hóa đơn sau này xử lý.");
             } else if (pendingRoomChangeAmountToPay.compareTo(BigDecimal.ZERO) > 0) {
-                lblRoomChangePayableHint.setText("Giá mới cao hơn, cần thu thêm " + vndFormat.format(pendingRoomChangeAmountToPay)
-                        + "đ trước khi hoàn tất đổi phòng.");
+                lblRoomChangePayableHint.setText("Trước check-in: thu thêm phần cọc chênh lệch "
+                        + vndFormat.format(pendingRoomChangeAmountToPay)
+                        + "đ (cọc cũ " + vndFormat.format(oldDeposit)
+                        + "đ, cọc mới " + vndFormat.format(newDeposit) + "đ).");
             } else {
                 lblRoomChangePayableHint.setText("Giá mới bằng giá cũ, xác nhận là hệ thống cập nhật đổi phòng ngay.");
             }
         }
+        if (lblRoomChangeOldDeposit != null) {
+            lblRoomChangeOldDeposit.setText(vndFormat.format(oldDeposit) + "đ");
+        }
+        if (lblRoomChangeNewDeposit != null) {
+            lblRoomChangeNewDeposit.setText(vndFormat.format(newDeposit) + "đ");
+        }
+        if (lblRoomChangeDepositDelta != null) {
+            lblRoomChangeDepositDelta.setText(vndFormat.format(pendingRoomChangeAmountToPay) + "đ");
+        }
+    }
+
+    private BigDecimal selectedRoomChangeDepositAmount() {
+        if (pendingRoomChangeTargetRoomId == null) {
+            return BigDecimal.ZERO;
+        }
+        return roomChangeCandidates.stream()
+                .filter(c -> pendingRoomChangeTargetRoomId.equalsIgnoreCase(c.roomId()))
+                .map(RoomChangeCandidate::depositAmount)
+                .findFirst()
+                .orElse(BigDecimal.ZERO);
     }
 
     private void prepareRoomChangeReceiptUi(String staffId) {
@@ -1140,54 +1387,174 @@ public class BookingController {
         BigDecimal oldPrice = pendingRoomChangeRow != null && pendingRoomChangeRow.getActualRentalPrice() != null
                 ? pendingRoomChangeRow.getActualRentalPrice() : BigDecimal.ZERO;
         BigDecimal newPrice = pendingRoomChangeTargetPrice != null ? pendingRoomChangeTargetPrice : BigDecimal.ZERO;
+        BigDecimal oldDeposit = pendingRoomChangeRow != null && pendingRoomChangeRow.getTotalDepositCollected() != null
+                ? pendingRoomChangeRow.getTotalDepositCollected() : BigDecimal.ZERO;
+        BigDecimal newDeposit = selectedRoomChangeDepositAmount();
         String staffLabel = resolveStaffDisplayName(staffId, SessionManager.getInstance().getCurrentUser());
-        Guest rep = snapshotRepresentativeGuest();
+        Guest rep = resolveRoomChangeRepresentativeGuest();
+        String rowGuest = pendingRoomChangeRow != null ? nz(pendingRoomChangeRow.getRepresentativeGuestName()) : "";
+        String rowPhone = pendingRoomChangeRow != null ? nz(pendingRoomChangeRow.getRepresentativeGuestPhone()) : "";
+        LocalDateTime expectedIn = pendingRoomChangeRow != null ? pendingRoomChangeRow.getExpectedCheckIn() : null;
+        LocalDateTime expectedOut = pendingRoomChangeRow != null ? pendingRoomChangeRow.getExpectedCheckOut() : null;
+        String reservationId = pendingDepositReservationId != null && !pendingDepositReservationId.isBlank()
+                ? pendingDepositReservationId
+                : (pendingRoomChangeRow != null ? nz(pendingRoomChangeRow.getReservationId()) : "—");
         if (lblReceiptBannerCode != null) {
             lblReceiptBannerCode.setText("Phiếu thu đổi phòng");
         }
         if (lblReceiptBannerSub != null) {
             lblReceiptBannerSub.setText("Ngày lập: " + now.format(DTF_DATETIME_UI));
         }
+        if (lblWaitStatus != null) {
+            lblWaitStatus.setText("Chờ thanh toán bổ sung");
+        }
+        if (lblReceiptPhieuThu != null) {
+            lblReceiptPhieuThu.setStyle("-fx-font-size: 14px;");
+            lblReceiptPhieuThu.setText(pendingRoomChangeReceiptId != null ? pendingRoomChangeReceiptId : "—");
+            applyReceiptValueStyle(lblReceiptPhieuThu);
+        }
         if (lblReceiptMaDP != null) {
-            lblReceiptMaDP.setText(nz(pendingDepositReservationId));
+            lblReceiptMaDP.setText(reservationId);
+            applyReceiptValueStyle(lblReceiptMaDP);
         }
         if (lblReceiptNhanVien != null) {
             lblReceiptNhanVien.setText(staffLabel);
+            applyReceiptValueStyle(lblReceiptNhanVien);
         }
         if (lblReceiptNgayTT != null) {
             lblReceiptNgayTT.setText(now.format(DTF_DATETIME_UI));
+            applyReceiptValueStyle(lblReceiptNgayTT);
         }
         if (lblReceiptTenKH != null) {
-            lblReceiptTenKH.setText(rep != null && rep.getFullName() != null ? rep.getFullName() : "—");
+            lblReceiptTenKH.setText(rep != null && rep.getFullName() != null ? rep.getFullName() : (!rowGuest.isBlank() ? rowGuest : "—"));
+            applyReceiptValueStyle(lblReceiptTenKH);
         }
         if (lblReceiptCCCD != null) {
             lblReceiptCCCD.setText(rep != null && rep.getIdentityCard() != null ? rep.getIdentityCard() : "—");
+            applyReceiptValueStyle(lblReceiptCCCD);
+        }
+        if (lblReceiptSDT != null) {
+            String phone = rep != null && rep.getPhone() != null ? rep.getPhone().trim() : rowPhone;
+            lblReceiptSDT.setText(!phone.isBlank() ? phone : "—");
+            applyReceiptValueStyle(lblReceiptSDT);
+        }
+        if (lblReceiptEmail != null) {
+            String email = rep != null && rep.getEmail() != null ? rep.getEmail().trim() : "";
+            lblReceiptEmail.setText(!email.isBlank() ? email : "—");
+            applyReceiptValueStyle(lblReceiptEmail);
+        }
+        if (lblReceiptQuocTich != null) {
+            String nat = rep != null ? nz(rep.getNationality()) : "";
+            lblReceiptQuocTich.setText(!nat.isBlank() ? nat : "—");
+            applyReceiptValueStyle(lblReceiptQuocTich);
+        }
+        if (lblReceiptDiaChi != null) {
+            String addr = rep != null ? nz(rep.getGuestAddress()) : "";
+            lblReceiptDiaChi.setText(!addr.isBlank() ? addr : "—");
+            applyReceiptValueStyle(lblReceiptDiaChi);
+        }
+        if (lblReceiptGuestId != null) {
+            String guestId = rep != null ? nz(rep.getGuestId()) : "";
+            lblReceiptGuestId.setText(!guestId.isBlank() ? guestId : "—");
+            applyReceiptValueStyle(lblReceiptGuestId);
+        }
+        if (lblReceiptStaffId != null) {
+            lblReceiptStaffId.setText(staffId != null && !staffId.isBlank() ? staffId : "—");
+            applyReceiptValueStyle(lblReceiptStaffId);
         }
         if (vboxReceiptRoomRows != null) {
             vboxReceiptRoomRows.getChildren().clear();
-            vboxReceiptRoomRows.getChildren().add(receiptInfoLine("Phòng cũ", oldRoom));
-            vboxReceiptRoomRows.getChildren().add(receiptInfoLine("Phòng mới", newRoom));
+            vboxReceiptRoomRows.getChildren().add(receiptInfoLine("Mã chi tiết", pendingRoomChangeRow != null ? nz(pendingRoomChangeRow.getReservationDetailId()) : "—"));
+            vboxReceiptRoomRows.getChildren().add(receiptInfoLine("Phòng cũ", displayRoomNameForId(oldRoom)));
+            vboxReceiptRoomRows.getChildren().add(receiptInfoLine("Phòng mới", displayRoomNameForId(newRoom)));
             vboxReceiptRoomRows.getChildren().add(receiptInfoLine("Giá cũ", vndFormat.format(oldPrice) + "đ"));
             vboxReceiptRoomRows.getChildren().add(receiptInfoLine("Giá mới", vndFormat.format(newPrice) + "đ"));
-            vboxReceiptRoomRows.getChildren().add(receiptInfoLine("Chênh lệch", vndFormat.format(pendingRoomChangeAmountToPay) + "đ"));
+            vboxReceiptRoomRows.getChildren().add(receiptInfoLine("Cọc cũ", vndFormat.format(oldDeposit) + "đ"));
+            vboxReceiptRoomRows.getChildren().add(receiptInfoLine("Cọc mới", vndFormat.format(newDeposit) + "đ"));
+            vboxReceiptRoomRows.getChildren().add(receiptInfoLine("Thu bổ sung", vndFormat.format(pendingRoomChangeAmountToPay) + "đ"));
             if (pendingRoomChangeReceiptId != null) {
                 vboxReceiptRoomRows.getChildren().add(receiptInfoLine("Mã phiếu thu", pendingRoomChangeReceiptId));
             }
         }
         if (lblReceiptTienPhongDesc != null) {
-            lblReceiptTienPhongDesc.setText("Khoản thu chênh lệch đổi phòng");
+            lblReceiptTienPhongDesc.setText("Khoản thu bổ sung cọc đổi phòng");
+        }
+        if (boxReceiptTotalRow != null) {
+            boxReceiptTotalRow.setVisible(false);
+            boxReceiptTotalRow.setManaged(false);
+        }
+        if (lblReceiptCocDesc != null) {
+            lblReceiptCocDesc.setText("Tiền cọc bổ sung:");
         }
         if (lblReceiptTienPhong != null) {
             lblReceiptTienPhong.setText(vndFormat.format(pendingRoomChangeAmountToPay) + "đ");
+            applyReceiptValueStyle(lblReceiptTienPhong);
         }
         if (lblReceiptTong != null) {
             lblReceiptTong.setText(vndFormat.format(pendingRoomChangeAmountToPay) + "đ");
+            applyReceiptValueStyle(lblReceiptTong);
         }
         if (lblReceiptCoc != null) {
             lblReceiptCoc.setText(vndFormat.format(pendingRoomChangeAmountToPay) + "đ");
+            applyReceiptValueStyle(lblReceiptCoc);
         }
         if (lblReceiptConLai != null) {
             lblReceiptConLai.setText("0đ");
+            applyReceiptValueStyle(lblReceiptConLai);
+        }
+        if (lblReceiptNgayNhan != null) {
+            lblReceiptNgayNhan.setText(expectedIn != null ? expectedIn.toLocalDate().format(DTF_DATE_UI) : "—");
+            applyReceiptValueStyle(lblReceiptNgayNhan);
+        }
+        if (lblReceiptNgayTra != null) {
+            lblReceiptNgayTra.setText(expectedOut != null ? expectedOut.toLocalDate().format(DTF_DATE_UI) : "—");
+            applyReceiptValueStyle(lblReceiptNgayTra);
+        }
+        if (lblReceiptDem != null) {
+            if (expectedIn != null && expectedOut != null) {
+                long nights = Math.max(1, ChronoUnit.DAYS.between(expectedIn.toLocalDate(), expectedOut.toLocalDate()));
+                lblReceiptDem.setText(nights + " đêm");
+            } else {
+                lblReceiptDem.setText("— đêm");
+            }
+            applyReceiptValueStyle(lblReceiptDem);
+        }
+        if (lblReceiptKhach != null) {
+            lblReceiptKhach.setText(!rowGuest.isBlank() ? rowGuest : "—");
+            applyReceiptValueStyle(lblReceiptKhach);
+        }
+        if (lblReceiptNganHang != null) {
+            lblReceiptNganHang.setText(TransferDisplayConfig.bankDisplayName());
+            applyReceiptValueStyle(lblReceiptNganHang);
+        }
+        if (lblReceiptSoTaiKhoan != null) {
+            lblReceiptSoTaiKhoan.setText(TransferDisplayConfig.accountNumber());
+            applyReceiptValueStyle(lblReceiptSoTaiKhoan);
+        }
+        if (lblReceiptChuTaiKhoan != null) {
+            lblReceiptChuTaiKhoan.setText(TransferDisplayConfig.accountHolder());
+            applyReceiptValueStyle(lblReceiptChuTaiKhoan);
+        }
+        if (lblReceiptSignKH != null) {
+            String sign = rep != null && !nz(rep.getFullName()).isBlank()
+                    ? rep.getFullName().trim()
+                    : (!rowGuest.isBlank() ? rowGuest : "Khách hàng");
+            lblReceiptSignKH.setText("Ký tên");
+            if (lblReceiptSignKHNameHint != null) {
+                lblReceiptSignKHNameHint.setText(sign);
+            }
+        }
+        if (lblReceiptSignKHTime != null) {
+            lblReceiptSignKHTime.setText("Ngày ký: " + now.format(DTF_DATETIME_UI));
+        }
+        if (lblReceiptSignNV != null) {
+            lblReceiptSignNV.setText("Ký tên");
+            if (lblReceiptSignNVNameHint != null) {
+                lblReceiptSignNVNameHint.setText(staffLabel);
+            }
+        }
+        if (lblReceiptSignNVTime != null) {
+            lblReceiptSignNVTime.setText("Ngày ký: " + now.format(DTF_DATETIME_UI));
         }
         if (txtDepositTransferNote != null) {
             txtDepositTransferNote.setText("Đổi phòng " + oldRoom + " -> " + newRoom);
@@ -1197,6 +1564,11 @@ public class BookingController {
         }
         if (lblPaymentStatus != null) {
             lblPaymentStatus.setText("Thu tiền chênh lệch đổi phòng trước khi xác nhận.");
+            lblPaymentStatus.setStyle("-fx-text-fill: #f59e0b; -fx-font-weight: bold; -fx-font-size: 13px;");
+        }
+        if (btnConfirmPayment != null) {
+            btnConfirmPayment.setText("✓ Xác nhận đã thanh toán");
+            btnConfirmPayment.setStyle("-fx-background-color: #94a3b8; -fx-background-radius: 6px; -fx-border-radius: 6px; -fx-padding: 10 30; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 14px; -fx-opacity: 1;");
         }
         depositPaymentBankTransfer = true;
         depositModeQr = true;
@@ -1204,6 +1576,36 @@ public class BookingController {
         refreshDepositTransferQr();
         updateDepositCashChangeDisplay();
         updateDepositConfirmButtonState();
+    }
+
+    private Guest resolveRoomChangeRepresentativeGuest() {
+        if (pendingRoomChangeRow == null) {
+            return null;
+        }
+        String phone = nz(pendingRoomChangeRow.getRepresentativeGuestPhone());
+        String name = nz(pendingRoomChangeRow.getRepresentativeGuestName());
+        if (phone.isBlank() && name.isBlank()) {
+            return null;
+        }
+        try {
+            String keyword = !phone.isBlank() ? phone : name;
+            return guestService.searchGuests(keyword, 10).stream()
+                    .filter(g -> phone.isBlank() || phone.equals(nz(g.getPhone())))
+                    .findFirst()
+                    .orElseGet(() -> {
+                        Guest fallback = new Guest();
+                        fallback.setFullName(name);
+                        fallback.setPhone(phone);
+                        fallback.setNationality("Việt Nam");
+                        return fallback;
+                    });
+        } catch (ServiceException ignored) {
+            Guest fallback = new Guest();
+            fallback.setFullName(name);
+            fallback.setPhone(phone);
+            fallback.setNationality("Việt Nam");
+            return fallback;
+        }
     }
 
     private HBox receiptInfoLine(String left, String right) {
@@ -1238,6 +1640,7 @@ public class BookingController {
 
     private boolean isRoomChangePaymentFlow() {
         return pendingRoomChangeRow != null
+                && "Pending".equalsIgnoreCase(nz(pendingRoomChangeRow.getStatusReservationDetail()))
                 && pendingRoomChangeTargetRoomId != null
                 && pendingRoomChangeAmountToPay != null
                 && pendingRoomChangeAmountToPay.compareTo(BigDecimal.ZERO) > 0;
@@ -1249,9 +1652,15 @@ public class BookingController {
         BigDecimal oldPrice = pendingRoomChangeRow != null && pendingRoomChangeRow.getActualRentalPrice() != null
                 ? pendingRoomChangeRow.getActualRentalPrice() : BigDecimal.ZERO;
         BigDecimal newPrice = pendingRoomChangeTargetPrice != null ? pendingRoomChangeTargetPrice : BigDecimal.ZERO;
-        return "Thu chênh lệch đổi phòng " + oldRoom + " -> " + newRoom
+        BigDecimal oldDeposit = pendingRoomChangeRow != null && pendingRoomChangeRow.getTotalDepositCollected() != null
+                ? pendingRoomChangeRow.getTotalDepositCollected()
+                : BigDecimal.ZERO;
+        BigDecimal newDeposit = selectedRoomChangeDepositAmount();
+        return "Thu bổ sung cọc đổi phòng " + oldRoom + " -> " + newRoom
                 + " | giá cũ: " + vndFormat.format(oldPrice)
                 + " | giá mới: " + vndFormat.format(newPrice)
+                + " | cọc cũ: " + vndFormat.format(oldDeposit)
+                + " | cọc mới: " + vndFormat.format(newDeposit)
                 + " | cần thu: " + vndFormat.format(pendingRoomChangeAmountToPay) + "đ";
     }
 
@@ -1262,6 +1671,20 @@ public class BookingController {
         pendingRoomChangeAmountToPay = BigDecimal.ZERO;
         pendingRoomChangeReceiptId = null;
         roomChangeCandidates.clear();
+    }
+
+    private boolean isShortHourlyWalkin(PendingDepositRowDto row) {
+        if (row == null || !"WalkIn".equalsIgnoreCase(nz(row.getBookingType())) || !Boolean.TRUE.equals(row.getRentalType())) {
+            return false;
+        }
+        return totalStayHours(row) < 6;
+    }
+
+    private long totalStayHours(PendingDepositRowDto row) {
+        if (row == null || row.getExpectedCheckIn() == null || row.getExpectedCheckOut() == null) {
+            return 0;
+        }
+        return Math.max(0, ChronoUnit.HOURS.between(row.getExpectedCheckIn(), row.getExpectedCheckOut()));
     }
 
     private void openStayExtensionModal(PendingDepositRowDto row) {
@@ -1279,12 +1702,17 @@ public class BookingController {
         pendingStayExtensionRow = row;
         if (lblStayExtContext != null) {
             LocalDateTime co = row.getExpectedCheckOut();
+            long currentHours = totalStayHours(row);
             lblStayExtContext.setText("Chi tiết: " + row.getReservationDetailId()
-                    + " · Phòng " + row.getRoomId()
-                    + "\nTrả dự kiến hiện tại: " + (co != null ? co.format(DTF_DATETIME_UI) : "—"));
+                    + " · Phòng " + displayRoomNameForId(row.getRoomId())
+                    + "\nLoại thuê: " + (Boolean.TRUE.equals(row.getRentalType()) ? "Theo giờ" : "Theo đêm")
+                    + " · Tổng giờ hiện tại: " + currentHours + " giờ"
+                    + "\nTrả dự kiến hiện tại: " + (co != null ? co.format(DTF_DATETIME_UI) : "—")
+                    + "\nNếu tổng thời gian sau gia hạn > 8 giờ, hệ thống chuyển sang giá đêm và trả 12:00 ngày hôm sau.");
         }
         if (txtStayExtNewCheckout != null) {
-            txtStayExtNewCheckout.clear();
+            LocalDateTime co = row.getExpectedCheckOut();
+            txtStayExtNewCheckout.setText(co != null ? co.plusHours(1).format(DTF_DATETIME_UI) : "");
         }
         if (txtStayExtRemarks != null) {
             txtStayExtRemarks.clear();
@@ -1347,19 +1775,265 @@ public class BookingController {
             ModalUtils.showError("Hủy phòng", "Cần đăng nhập tài khoản nhân viên để hủy và ghi phiếu hoàn.");
             return;
         }
+        CancellationRefundPreview preview = buildCancellationRefundPreview(row);
+        if (!showCancellationRefundDialog(row, preview)) {
+            return;
+        }
         try {
             bookingService.cancelPendingDetail(row.getReservationDetailId(), staffId);
             ModalUtils.showInfo(
                     "Thành công",
-                    "Đã hủy chi tiết (Cancelled). Đã ghi phiếu hoàn cọc theo % cấu hình; nếu toàn bộ phòng trên phiếu đã hủy, hệ thống lập hóa đơn giữ cọc (cần ca làm đang mở).");
+                    "Đã xác nhận phiếu hoàn, hủy chi tiết đặt phòng và chuyển phòng về trống. Nếu có phần cọc giữ lại và toàn bộ phiếu đặt đã hủy, hệ thống lập hóa đơn doanh thu giữ cọc.");
             reloadData();
         } catch (ServiceException ex) {
             ModalUtils.showError("Hủy phòng", ex.getMessage());
         }
     }
 
+    private CancellationRefundPreview buildCancellationRefundPreview(PendingDepositRowDto row) {
+        BigDecimal deposit = row != null && row.getTotalDepositCollected() != null
+                ? row.getTotalDepositCollected()
+                : BigDecimal.ZERO;
+        long hoursBefore = 0;
+        if (row != null && row.getExpectedCheckIn() != null) {
+            hoursBefore = ChronoUnit.HOURS.between(LocalDateTime.now(), row.getExpectedCheckIn());
+        }
+        long totalHours = row != null && row.getBookingDate() != null && row.getExpectedCheckIn() != null
+                ? ChronoUnit.HOURS.between(row.getBookingDate(), row.getExpectedCheckIn())
+                : 0;
+        BigDecimal remainingPercent = totalHours > 0
+                ? BigDecimal.valueOf(hoursBefore)
+                        .multiply(new BigDecimal("100"))
+                        .divide(BigDecimal.valueOf(totalHours), 2, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
+        BigDecimal percent;
+        String label;
+        if (remainingPercent.compareTo(new BigDecimal("70")) >= 0) {
+            percent = new BigDecimal("100");
+            label = "Còn ≥ 70% thời gian trước check-in: hoàn 100% tiền cọc";
+        } else if (remainingPercent.compareTo(new BigDecimal("30")) >= 0) {
+            percent = new BigDecimal("50");
+            label = "Còn 30–70% thời gian trước check-in: mất 50% tiền cọc";
+        } else {
+            percent = BigDecimal.ZERO;
+            label = "Còn < 30% thời gian trước check-in: mất 100% tiền cọc";
+        }
+        BigDecimal refund = deposit.multiply(percent)
+                .divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+        BigDecimal retention = deposit.subtract(refund).setScale(2, RoundingMode.HALF_UP);
+        return new CancellationRefundPreview(deposit, percent, refund, retention, hoursBefore, label);
+    }
+
+    private boolean showCancellationRefundDialog(PendingDepositRowDto row, CancellationRefundPreview preview) {
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Phiếu hoàn tiền");
+        dialog.setHeaderText(null);
+        ButtonType okType = new ButtonType("Xác nhận hoàn tiền", ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelType = new ButtonType("Đóng", ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getDialogPane().getButtonTypes().setAll(okType, cancelType);
+
+        VBox content = new VBox(0);
+        content.getStyleClass().add("refund-voucher-root");
+
+        HBox header = new HBox(20);
+        header.setAlignment(Pos.CENTER_LEFT);
+        header.getStyleClass().add("refund-voucher-header");
+        VBox brand = new VBox(4);
+        Label brandName = new Label("LEVITIM HOTEL");
+        brandName.getStyleClass().add("refund-voucher-brand");
+        Label brandSub = new Label("HỆ THỐNG QUẢN LÝ KHÁCH SẠN");
+        brandSub.getStyleClass().add("refund-voucher-muted");
+        brand.getChildren().addAll(brandName, brandSub);
+        Region headerSpacer = new Region();
+        HBox.setHgrow(headerSpacer, Priority.ALWAYS);
+        VBox titleBox = new VBox(8);
+        titleBox.setAlignment(Pos.CENTER_RIGHT);
+        Label title = new Label("Phiếu hoàn tiền");
+        title.getStyleClass().add("refund-voucher-title");
+        Label issuedAt = new Label("Ngày lập: " + LocalDateTime.now().format(DTF_DATETIME_UI));
+        issuedAt.getStyleClass().add("refund-voucher-muted");
+        Label badge = new Label(preview.policyLabel());
+        badge.getStyleClass().add(preview.retentionAmount().compareTo(BigDecimal.ZERO) > 0
+                ? "refund-voucher-badge-warning"
+                : "refund-voucher-badge-ok");
+        titleBox.getChildren().addAll(title, issuedAt, badge);
+        header.getChildren().addAll(brand, headerSpacer, titleBox);
+
+        VBox body = new VBox(24);
+        body.getStyleClass().add("refund-voucher-body");
+
+        HBox infoGrid = new HBox(44);
+        infoGrid.getChildren().addAll(
+                buildRefundInfoColumn("THÔNG TIN PHIẾU",
+                        "Mã phiếu đặt phòng", nz(row.getReservationId()),
+                        "Mã chi tiết đặt phòng", nz(row.getReservationDetailId()),
+                        "Trạng thái xử lý", "Chờ xác nhận hoàn tiền"),
+                buildRefundInfoColumn("THÔNG TIN KHÁCH HÀNG",
+                        "Khách đại diện", nz(row.getRepresentativeGuestName()).isBlank() ? "Chưa có khách đại diện" : nz(row.getRepresentativeGuestName()),
+                        "Số điện thoại", nz(row.getRepresentativeGuestPhone()).isBlank() ? "—" : nz(row.getRepresentativeGuestPhone()),
+                        "Phòng", displayRoomNameForId(row.getRoomId()),
+                        "Loại phòng", resolveRoomTypeNameForAvailableCard(row.getRoomId()))
+        );
+
+        VBox detailSection = new VBox(12);
+        Label detailTitle = refundSectionTitle("CHI TIẾT ĐẶT PHÒNG");
+        VBox table = new VBox(0);
+        table.getStyleClass().add("refund-voucher-table");
+        table.getChildren().addAll(
+                refundTableRow(true, "PHÒNG", "LOẠI PHÒNG", "MÃ CHI TIẾT", "TIỀN CỌC"),
+                refundTableRow(false,
+                        displayRoomNameForId(row.getRoomId()),
+                        resolveRoomTypeNameForAvailableCard(row.getRoomId()),
+                        nz(row.getReservationDetailId()),
+                        vndFormat.format(preview.deposit()) + "đ")
+        );
+        detailSection.getChildren().addAll(detailTitle, table);
+
+        HBox stayLine = new HBox(20);
+        stayLine.setAlignment(Pos.CENTER_LEFT);
+        stayLine.getChildren().addAll(
+                refundDateBox(row.getExpectedCheckIn(), "Nhận phòng"),
+                new Label("→"),
+                refundDateBox(row.getExpectedCheckOut(), "Trả phòng")
+        );
+        Region staySpacer = new Region();
+        HBox.setHgrow(staySpacer, Priority.ALWAYS);
+        VBox hoursBox = new VBox(6);
+        hoursBox.setAlignment(Pos.CENTER_RIGHT);
+        Label hoursCap = new Label("THỜI ĐIỂM HỦY");
+        hoursCap.getStyleClass().add("refund-voucher-field-label");
+        Label hours = new Label(preview.hoursBeforeCheckIn() + " giờ trước nhận phòng");
+        hours.getStyleClass().add("refund-voucher-field-value");
+        hoursBox.getChildren().addAll(hoursCap, hours);
+        stayLine.getChildren().addAll(staySpacer, hoursBox);
+
+        VBox totals = new VBox(0);
+        totals.getStyleClass().add("refund-voucher-total-box");
+        totals.getChildren().addAll(
+                refundMoneyRow("Tiền cọc đã thu", preview.deposit(), "refund-total-normal"),
+                refundMoneyRow("Số tiền hoàn cho khách (" + preview.refundPercent().stripTrailingZeros().toPlainString() + "%)", preview.refundAmount(), "refund-total-refund"),
+                refundMoneyRow("Doanh thu giữ cọc", preview.retentionAmount(), "refund-total-retention")
+        );
+
+        Label warning = new Label("Chỉ sau khi bấm Xác nhận hoàn tiền, hệ thống mới lưu phiếu hoàn, hủy chi tiết đặt phòng và chuyển phòng về trống.");
+        warning.setWrapText(true);
+        warning.getStyleClass().add("refund-voucher-note");
+        body.getChildren().addAll(infoGrid, detailSection, stayLine, totals, warning);
+        content.getChildren().addAll(header, body);
+
+        ScrollPane scroll = new ScrollPane(content);
+        scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        scroll.setPrefViewportWidth(820);
+        scroll.setPrefViewportHeight(620);
+        scroll.setMaxHeight(660);
+        scroll.getStyleClass().add("refund-voucher-scroll");
+
+        dialog.getDialogPane().setContent(scroll);
+        ModalUtils.applyStylesheet(dialog.getDialogPane());
+        dialog.getDialogPane().getStyleClass().add("refund-voucher-dialog");
+        dialog.getDialogPane().setMinWidth(820);
+        dialog.getDialogPane().setPrefWidth(860);
+        dialog.setOnShown(e -> {
+            Node ok = dialog.getDialogPane().lookupButton(okType);
+            if (ok != null) {
+                ok.getStyleClass().add("primary-button");
+            }
+            Node cancel = dialog.getDialogPane().lookupButton(cancelType);
+            if (cancel != null) {
+                cancel.getStyleClass().add("cancel-button");
+            }
+        });
+        Optional<ButtonType> result = dialog.showAndWait();
+        return result.isPresent() && result.get() == okType;
+    }
+
+    private VBox buildRefundInfoColumn(String title, String... labelValuePairs) {
+        VBox column = new VBox(16);
+        column.setMinWidth(330);
+        HBox.setHgrow(column, Priority.ALWAYS);
+        column.getChildren().add(refundSectionTitle(title));
+        for (int i = 0; i + 1 < labelValuePairs.length; i += 2) {
+            VBox pair = new VBox(4);
+            Label label = new Label(labelValuePairs[i]);
+            label.getStyleClass().add("refund-voucher-field-label");
+            Label value = new Label(labelValuePairs[i + 1]);
+            value.setWrapText(true);
+            value.getStyleClass().add("refund-voucher-field-value");
+            pair.getChildren().addAll(label, value);
+            column.getChildren().add(pair);
+        }
+        return column;
+    }
+
+    private Label refundSectionTitle(String text) {
+        Label label = new Label(text);
+        label.getStyleClass().add("refund-voucher-section-title");
+        return label;
+    }
+
+    private HBox refundTableRow(boolean header, String room, String roomType, String detailId, String deposit) {
+        HBox row = new HBox(16);
+        row.getStyleClass().add(header ? "refund-voucher-table-header" : "refund-voucher-table-row");
+        row.getChildren().addAll(
+                refundTableCell(room, 1.1, header, Pos.CENTER_LEFT),
+                refundTableCell(roomType, 1.35, header, Pos.CENTER_LEFT),
+                refundTableCell(detailId, 1.15, header, Pos.CENTER_LEFT),
+                refundTableCell(deposit, 1, header, Pos.CENTER_RIGHT)
+        );
+        return row;
+    }
+
+    private Label refundTableCell(String text, double widthFactor, boolean header, Pos alignment) {
+        Label label = new Label(text != null ? text : "");
+        label.setWrapText(true);
+        label.setAlignment(alignment);
+        label.setPrefWidth(170 * widthFactor);
+        label.getStyleClass().add(header ? "refund-voucher-table-head-cell" : "refund-voucher-table-cell");
+        return label;
+    }
+
+    private VBox refundDateBox(LocalDateTime value, String caption) {
+        VBox box = new VBox(6);
+        box.setAlignment(Pos.CENTER);
+        box.getStyleClass().add("refund-date-card");
+        Label date = new Label(value != null ? value.toLocalDate().format(DTF_DATE_UI) : "—");
+        date.getStyleClass().add("refund-date-main");
+        Label cap = new Label(caption);
+        cap.getStyleClass().add("refund-date-caption");
+        box.getChildren().addAll(date, cap);
+        return box;
+    }
+
+    private HBox refundMoneyRow(String labelText, BigDecimal amount, String styleClass) {
+        HBox row = new HBox(16);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.getStyleClass().addAll("refund-money-row", styleClass);
+        Label label = new Label(labelText);
+        label.getStyleClass().add("refund-money-label");
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        Label value = new Label(vndFormat.format(amount != null ? amount : BigDecimal.ZERO) + "đ");
+        value.getStyleClass().add("refund-money-value");
+        row.getChildren().addAll(label, spacer, value);
+        return row;
+    }
+
+    private String formatDateTime(LocalDateTime value) {
+        return value != null ? value.format(DTF_DATETIME_UI) : "—";
+    }
+
     private void performNoShow(PendingDepositRowDto row) {
         if (row == null) {
+            return;
+        }
+        LocalDateTime eligibleAt = noShowEligibleAt(row);
+        if (eligibleAt != null && LocalDateTime.now().isBefore(eligibleAt)) {
+            ModalUtils.showError("Vắng mặt",
+                    "Chưa đủ thời gian chuyển No-show. Chỉ đánh dấu vắng mặt sau "
+                            + eligibleAt.format(DTF_DATETIME_UI)
+                            + " nếu khách vẫn chưa nhận phòng.");
             return;
         }
         String staffId = currentStaffIdOrNull();
@@ -1373,6 +2047,13 @@ public class BookingController {
         } catch (ServiceException ex) {
             ModalUtils.showError("Vắng mặt", ex.getMessage());
         }
+    }
+
+    private LocalDateTime noShowEligibleAt(PendingDepositRowDto row) {
+        if (row == null || row.getExpectedCheckIn() == null) {
+            return null;
+        }
+        return row.getExpectedCheckIn().toLocalDate().plusDays(1).atTime(12, 0);
     }
 
     private void performStartInspection(PendingDepositRowDto row) {
@@ -1545,6 +2226,114 @@ public class BookingController {
         });
     }
 
+    private void setupPrebookDatePickers() {
+        if (dpPrebookCheckinDate != null) {
+            dpPrebookCheckinDate.setDayCellFactory(picker -> new DateCell() {
+                @Override
+                public void updateItem(LocalDate item, boolean empty) {
+                    super.updateItem(item, empty);
+                    setDisable(empty || item == null || item.isBefore(minPrebookCheckinDate()));
+                }
+            });
+            dpPrebookCheckinDate.valueProperty().addListener((obs, oldValue, newValue) -> {
+                if (prebookDateSyncing || newValue == null) {
+                    return;
+                }
+                LocalDate normalized = newValue.isBefore(minPrebookCheckinDate()) ? minPrebookCheckinDate() : newValue;
+                applyPrebookPickerDate(dpPrebookCheckinDate, txtCheckinTime, normalized, LocalTime.of(14, 0));
+                LocalDate checkoutMin = normalized.plusDays(1);
+                LocalDate currentCheckout = readDateFromText(txtCheckoutTime);
+                if (currentCheckout == null || currentCheckout.isBefore(checkoutMin)) {
+                    applyPrebookPickerDate(dpPrebookCheckoutDate, txtCheckoutTime, checkoutMin, LocalTime.of(12, 0));
+                }
+            });
+        }
+        if (dpPrebookCheckoutDate != null) {
+            dpPrebookCheckoutDate.setDayCellFactory(picker -> new DateCell() {
+                @Override
+                public void updateItem(LocalDate item, boolean empty) {
+                    super.updateItem(item, empty);
+                    setDisable(empty || item == null || !item.isAfter(minPrebookCheckoutDate()));
+                }
+            });
+            dpPrebookCheckoutDate.valueProperty().addListener((obs, oldValue, newValue) -> {
+                if (prebookDateSyncing || newValue == null) {
+                    return;
+                }
+                LocalDate min = minPrebookCheckoutDate().plusDays(1);
+                LocalDate normalized = newValue.isBefore(min) ? min : newValue;
+                applyPrebookPickerDate(dpPrebookCheckoutDate, txtCheckoutTime, normalized, LocalTime.of(12, 0));
+            });
+        }
+    }
+
+    private void applyPrebookPickerDate(DatePicker picker, TextField target, LocalDate date, LocalTime fallbackTime) {
+        if (date == null || target == null) {
+            return;
+        }
+        prebookDateSyncing = true;
+        try {
+            LocalTime time = readTimeFromText(target, fallbackTime);
+            target.setText(LocalDateTime.of(date, time).format(DTF_DATETIME_UI));
+            if (picker != null) {
+                picker.setValue(date);
+            }
+        } finally {
+            prebookDateSyncing = false;
+        }
+        refreshModalPriceSummary();
+    }
+
+    private void syncPrebookDatePickersFromText() {
+        if (prebookDateSyncing) {
+            return;
+        }
+        prebookDateSyncing = true;
+        try {
+            LocalDate checkin = readDateFromText(txtCheckinTime);
+            LocalDate checkout = readDateFromText(txtCheckoutTime);
+            if (dpPrebookCheckinDate != null && checkin != null) {
+                dpPrebookCheckinDate.setValue(checkin);
+            }
+            if (dpPrebookCheckoutDate != null && checkout != null) {
+                dpPrebookCheckoutDate.setValue(checkout);
+            }
+        } finally {
+            prebookDateSyncing = false;
+        }
+    }
+
+    private LocalDate readDateFromText(TextField field) {
+        if (field == null || field.getText() == null || field.getText().isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDateTime.parse(field.getText().trim(), DTF_DATETIME_UI).toLocalDate();
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private LocalTime readTimeFromText(TextField field, LocalTime fallback) {
+        if (field == null || field.getText() == null || field.getText().isBlank()) {
+            return fallback;
+        }
+        try {
+            return LocalDateTime.parse(field.getText().trim(), DTF_DATETIME_UI).toLocalTime();
+        } catch (RuntimeException ignored) {
+            return fallback;
+        }
+    }
+
+    private LocalDate minPrebookCheckinDate() {
+        return LocalDate.now().plusDays(1);
+    }
+
+    private LocalDate minPrebookCheckoutDate() {
+        LocalDate checkin = readDateFromText(txtCheckinTime);
+        return checkin != null ? checkin : minPrebookCheckinDate();
+    }
+
     /** Gọi từ menu Walk-in cũ (nếu có); mở modal mẫu main_mau, tab vãng lai, gợi ý phòng. */
     private void performWalkInBook(String roomId) {
         openNextBookingModalAsWalkInOnly = true;
@@ -1581,22 +2370,30 @@ public class BookingController {
         }
         modalSelectedGuest = null;
         modalSelectedRoomIds.clear();
+        updateSelectedRoomCountLabel();
         if (fpAvailableRooms != null) {
             fpAvailableRooms.getChildren().clear();
         }
+        draftReservationId = BookingIds.prefixed("RSV");
         if (txtMaDatPhong != null) {
-            txtMaDatPhong.setText("(Sinh sau khi lưu)");
+            txtMaDatPhong.setText(draftReservationId);
         }
         if (txtBookingDate != null) {
             txtBookingDate.setText(LocalDate.now().format(DTF_DATE_UI));
         }
-        LocalDateTime defIn = LocalDate.now().atTime(14, 0);
-        LocalDateTime defOut = LocalDate.now().plusDays(1).atTime(12, 0);
+        LocalDateTime defIn = minPrebookCheckinDate().atTime(14, 0);
+        LocalDateTime defOut = minPrebookCheckinDate().plusDays(1).atTime(12, 0);
         if (txtCheckinTime != null) {
             txtCheckinTime.setText(defIn.format(DTF_DATETIME_UI));
         }
         if (txtCheckoutTime != null) {
             txtCheckoutTime.setText(defOut.format(DTF_DATETIME_UI));
+        }
+        if (dpPrebookCheckinDate != null) {
+            dpPrebookCheckinDate.setValue(defIn.toLocalDate());
+        }
+        if (dpPrebookCheckoutDate != null) {
+            dpPrebookCheckoutDate.setValue(defOut.toLocalDate());
         }
         if (dpWalkinDate != null) {
             dpWalkinDate.setValue(LocalDate.now());
@@ -1605,7 +2402,7 @@ public class BookingController {
             txtWalkinCheckinHour.setText(LocalTime.now().truncatedTo(ChronoUnit.MINUTES).format(DateTimeFormatter.ofPattern("HH:mm")));
         }
         if (txtWalkinDurationHours != null) {
-            txtWalkinDurationHours.setText("12");
+            txtWalkinDurationHours.setText(isWalkinHourlySelected() ? "2" : "12");
         }
         recalcWalkinCheckoutPreview();
         updateModalTabDependentUi();
@@ -1649,10 +2446,7 @@ public class BookingController {
         }
         boolean walkinTab = isModalWalkinSelected();
         String bookingType = walkinTab ? "WalkIn" : "PreBooked";
-        if (walkinTab && cbxLoaiThue != null && cbxLoaiThue.getSelectionModel().getSelectedIndex() == 1) {
-            ModalUtils.showError("Chưa hỗ trợ", "Walk-in thuê theo giờ: service hiện tạo chi tiết theo đêm (rentalType=0). Chọn \"Nghỉ đêm\" hoặc dùng tab Khách đặt phòng.");
-            return;
-        }
+        boolean hourlyWalkin = walkinTab && isWalkinHourlySelected();
         LocalDateTime in;
         LocalDateTime out;
         try {
@@ -1664,7 +2458,7 @@ public class BookingController {
             in = win[0];
             out = win[1];
         } catch (DateTimeParseException | IllegalArgumentException | NullPointerException ex) {
-            ModalUtils.showError("Thời gian", "Ngày giờ nhận/trả không hợp lệ (định dạng dd/MM/yyyy HH:mm).");
+            ModalUtils.showError("Thời gian", "Ngày giờ nhận/trả không hợp lệ. Ngày nhận phải từ ngày mai trở đi, ngày trả phải sau ngày nhận (định dạng dd/MM/yyyy HH:mm).");
             return;
         }
         int adults = 2;
@@ -1683,14 +2477,17 @@ public class BookingController {
             return;
         }
         try {
+            String reservationIdToSave = resolveDraftReservationId();
             String rid = bookingService.createReservationMultiRoom(
+                    reservationIdToSave,
                     staffId,
                     bookingType,
                     new ArrayList<>(modalSelectedRoomIds),
                     in,
                     out,
                     remarks,
-                    adults);
+                    adults,
+                    hourlyWalkin);
             persistReservationGuestDetails(rid, bookingType);
             refreshLeaderGuestForReceipt();
             if ("PreBooked".equals(bookingType)) {
@@ -1739,6 +2536,18 @@ public class BookingController {
         } catch (ServiceException ex) {
             ModalUtils.showError("Tạo phiếu", ex.getMessage());
         }
+    }
+
+    private String resolveDraftReservationId() {
+        String value = txtMaDatPhong != null ? txtMaDatPhong.getText() : draftReservationId;
+        if (value == null || value.isBlank()) {
+            value = BookingIds.prefixed("RSV");
+        }
+        draftReservationId = value.trim();
+        if (txtMaDatPhong != null) {
+            txtMaDatPhong.setText(draftReservationId);
+        }
+        return draftReservationId;
     }
 
     private int parseModalChildrenCount() {
@@ -1884,7 +2693,7 @@ public class BookingController {
             lblReceiptStaffId.setText(staffId != null ? staffId : "—");
             applyReceiptValueStyle(lblReceiptStaffId);
         }
-        populateReceiptRoomTable();
+        populateReceiptRoomTable(est, roomIdsSnap);
         if (lblReceiptNgayNhan != null) {
             lblReceiptNgayNhan.setText(in.toLocalDate().format(DTF_DATE_UI));
             applyReceiptValueStyle(lblReceiptNgayNhan);
@@ -1905,6 +2714,13 @@ public class BookingController {
             lblReceiptTienPhongDesc.setText(roomCount > 1
                     ? "Tiền phòng (" + roomCount + " phòng)"
                     : "Tiền phòng");
+        }
+        if (boxReceiptTotalRow != null) {
+            boxReceiptTotalRow.setVisible(true);
+            boxReceiptTotalRow.setManaged(true);
+        }
+        if (lblReceiptCocDesc != null) {
+            lblReceiptCocDesc.setText("Tiền cọc thu (50% tổng): ");
         }
         if (lblReceiptTienPhong != null) {
             lblReceiptTienPhong.setText(vndFormat.format(est.subtotal()) + "đ");
@@ -2047,7 +2863,12 @@ public class BookingController {
         if (raw == null || raw.isBlank()) {
             return BigDecimal.ZERO;
         }
-        String s = raw.trim().replace(".", "").replace("đ", "").replace(",", "").trim();
+        String s = raw.trim()
+                .replace("đ", "")
+                .replace("Đ", "")
+                .replaceAll("\\s+", "");
+        s = s.replaceFirst("[.,]0{1,2}$", "");
+        s = s.replace(".", "").replace(",", "").trim();
         if (s.isEmpty()) {
             return BigDecimal.ZERO;
         }
@@ -2056,6 +2877,13 @@ public class BookingController {
         } catch (NumberFormatException e) {
             return BigDecimal.ZERO;
         }
+    }
+
+    private static String toWholeVndInput(BigDecimal amount) {
+        if (amount == null) {
+            return "0";
+        }
+        return amount.setScale(0, RoundingMode.HALF_UP).toPlainString();
     }
 
     private void clearPendingDepositState() {
@@ -2069,20 +2897,51 @@ public class BookingController {
             LocalDate d = dpWalkinDate != null && dpWalkinDate.getValue() != null
                     ? dpWalkinDate.getValue() : LocalDate.now();
             LocalTime tIn = parseFlexibleTime(txtWalkinCheckinHour != null ? txtWalkinCheckinHour.getText() : "14:00", LocalTime.of(14, 0));
+            boolean hourly = isWalkinHourlySelected();
+            LocalDateTime in = LocalDateTime.of(d, tIn);
+            if (!hourly) {
+                LocalDate outDate = tIn.isBefore(LocalTime.NOON) ? d : d.plusDays(1);
+                LocalDateTime out = LocalDateTime.of(outDate, LocalTime.NOON);
+                if (!out.isAfter(in)) {
+                    out = LocalDateTime.of(d.plusDays(1), LocalTime.NOON);
+                }
+                return new LocalDateTime[] {in, out};
+            }
             int hours = 12;
             try {
                 if (txtWalkinDurationHours != null && !txtWalkinDurationHours.getText().isBlank()) {
-                    hours = Math.max(1, Integer.parseInt(txtWalkinDurationHours.getText().trim()));
+                    hours = Integer.parseInt(txtWalkinDurationHours.getText().trim());
                 }
             } catch (NumberFormatException ignored) {
-                hours = 12;
+                hours = 2;
             }
-            LocalDateTime in = LocalDateTime.of(d, tIn);
+            if (hours < 2) {
+                hours = 2;
+                if (txtWalkinDurationHours != null) {
+                    txtWalkinDurationHours.setText("2");
+                }
+            }
             return new LocalDateTime[] {in, in.plusHours(hours)};
         }
         LocalDateTime in = LocalDateTime.parse(txtCheckinTime.getText().trim(), DTF_DATETIME_UI);
         LocalDateTime out = LocalDateTime.parse(txtCheckoutTime.getText().trim(), DTF_DATETIME_UI);
+        validatePrebookStayWindow(in, out);
         return new LocalDateTime[] {in, out};
+    }
+
+    private void validatePrebookStayWindow(LocalDateTime in, LocalDateTime out) {
+        if (in == null || out == null) {
+            throw new IllegalArgumentException("Missing prebook stay window.");
+        }
+        if (in.toLocalDate().isBefore(minPrebookCheckinDate())) {
+            throw new IllegalArgumentException("Check-in date must be at least tomorrow.");
+        }
+        if (!out.toLocalDate().isAfter(in.toLocalDate())) {
+            throw new IllegalArgumentException("Check-out date must be after check-in date.");
+        }
+        if (!out.isAfter(in)) {
+            throw new IllegalArgumentException("Check-out time must be after check-in time.");
+        }
     }
 
     private static LocalTime parseFlexibleTime(String raw, LocalTime fallback) {
@@ -2116,9 +2975,10 @@ public class BookingController {
             vboxWalkinTimeInputs.setManaged(walkin);
         }
         if (summaryDepositRow != null) {
-            summaryDepositRow.setVisible(true);
-            summaryDepositRow.setManaged(true);
+            summaryDepositRow.setVisible(!walkin);
+            summaryDepositRow.setManaged(!walkin);
         }
+        syncWalkinRentalTypeControls(null, cbxLoaiThue != null ? cbxLoaiThue.getSelectionModel().getSelectedIndex() : -1);
         recalcWalkinCheckoutPreview();
         refreshModalPriceSummary();
     }
@@ -2133,6 +2993,7 @@ public class BookingController {
         boolean walkin = isModalWalkinSelected();
         int prev = cbxLoaiThue.getSelectionModel().getSelectedIndex();
         if (walkin) {
+            rentalTypeSyncing = true;
             cbxLoaiThue.setDisable(false);
             cbxLoaiThue.getItems().setAll("Nghỉ đêm", "Thuê theo giờ");
             if (prev == 1) {
@@ -2140,11 +3001,42 @@ public class BookingController {
             } else {
                 cbxLoaiThue.getSelectionModel().selectFirst();
             }
+            rentalTypeSyncing = false;
         } else {
+            rentalTypeSyncing = true;
             cbxLoaiThue.getItems().setAll("Nghỉ đêm");
             cbxLoaiThue.getSelectionModel().selectFirst();
             cbxLoaiThue.setDisable(true);
+            rentalTypeSyncing = false;
         }
+    }
+
+    private void handleRentalTypeSelectionChanged(Number oldIndex, Number newIndex) {
+        if (rentalTypeSyncing || !isModalWalkinSelected()) {
+            return;
+        }
+        syncWalkinRentalTypeControls(oldIndex, newIndex);
+        recalcWalkinCheckoutPreview();
+    }
+
+    private void syncWalkinRentalTypeControls(Number oldIndex, Number newIndex) {
+        if (!isModalWalkinSelected() || txtWalkinDurationHours == null) {
+            return;
+        }
+        int prev = oldIndex != null ? oldIndex.intValue() : -1;
+        int next = newIndex != null ? newIndex.intValue() : cbxLoaiThue.getSelectionModel().getSelectedIndex();
+        if (next == 1) {
+            String cur = txtWalkinDurationHours.getText() != null ? txtWalkinDurationHours.getText().trim() : "";
+            if (prev == 0 || cur.isBlank() || "12".equals(cur)) {
+                txtWalkinDurationHours.setText("2");
+            }
+        } else if (next == 0 && prev == 1) {
+            txtWalkinDurationHours.setText("12");
+        }
+    }
+
+    private boolean isWalkinHourlySelected() {
+        return cbxLoaiThue != null && cbxLoaiThue.getSelectionModel().getSelectedIndex() == 1;
     }
 
     private void recalcWalkinCheckoutPreview() {
@@ -2155,13 +3047,30 @@ public class BookingController {
             LocalDate d = dpWalkinDate != null && dpWalkinDate.getValue() != null
                     ? dpWalkinDate.getValue() : LocalDate.now();
             LocalTime tIn = parseFlexibleTime(txtWalkinCheckinHour != null ? txtWalkinCheckinHour.getText() : "14:00", LocalTime.of(14, 0));
+            if (!isWalkinHourlySelected()) {
+                LocalDate outDate = tIn.isBefore(LocalTime.NOON) ? d : d.plusDays(1);
+                LocalDateTime out = LocalDateTime.of(outDate, LocalTime.NOON);
+                LocalDateTime in = LocalDateTime.of(d, tIn);
+                if (!out.isAfter(in)) {
+                    out = LocalDateTime.of(d.plusDays(1), LocalTime.NOON);
+                }
+                txtWalkinCheckoutDateTime.setText(out.format(DTF_DATETIME_UI));
+                refreshModalPriceSummary();
+                return;
+            }
             int hours = 12;
             try {
                 if (txtWalkinDurationHours != null && !txtWalkinDurationHours.getText().isBlank()) {
-                    hours = Math.max(1, Integer.parseInt(txtWalkinDurationHours.getText().trim()));
+                    hours = Integer.parseInt(txtWalkinDurationHours.getText().trim());
                 }
             } catch (NumberFormatException ignored) {
-                hours = 12;
+                hours = 2;
+            }
+            if (hours < 2) {
+                hours = 2;
+                if (txtWalkinDurationHours != null) {
+                    txtWalkinDurationHours.setText("2");
+                }
             }
             LocalDateTime out = LocalDateTime.of(d, tIn).plusHours(hours);
             txtWalkinCheckoutDateTime.setText(out.format(DTF_DATETIME_UI));
@@ -2275,10 +3184,11 @@ public class BookingController {
                 LocalDate from = datePickerSearch.getValue();
                 LocalDate to = datePickerEndSearch != null && datePickerEndSearch.getValue() != null
                         ? datePickerEndSearch.getValue() : from;
-                if (to.isBefore(from)) {
-                    LocalDate tmp = from;
-                    from = to;
-                    to = tmp;
+                if (!to.isAfter(from)) {
+                    to = from.plusDays(1);
+                    if (datePickerEndSearch != null && !to.equals(datePickerEndSearch.getValue())) {
+                        datePickerEndSearch.setValue(to);
+                    }
                 }
                 if (!rowOverlapsDateRange(r, from, to)) {
                     continue;
@@ -2357,8 +3267,6 @@ public class BookingController {
             return;
         }
         fpAvailableRooms.getChildren().clear();
-        modalSelectedRoomIds.clear();
-        updateSelectedRoomCountLabel();
         try {
             List<String> roomIds = bookingService.getActiveRoomIdsOrdered();
             Map<String, String> statuses = bookingService.getRoomStatusesForIds(roomIds);
@@ -2386,6 +3294,8 @@ public class BookingController {
         } catch (ServiceException ex) {
             ModalUtils.showError("Phòng trống", ex.getMessage());
         }
+        refreshAvailableRoomTilesHighlight();
+        updateSelectedRoomCountLabel();
         refreshModalPriceSummary();
     }
 
@@ -2461,6 +3371,52 @@ public class BookingController {
         if (lblSelectedCount != null) {
             lblSelectedCount.setText("Đã chọn: " + modalSelectedRoomIds.size() + " phòng");
         }
+        refreshSelectedRoomsPanel();
+    }
+
+    private void refreshSelectedRoomsPanel() {
+        if (fpSelectedRooms == null) {
+            return;
+        }
+        fpSelectedRooms.getChildren().clear();
+        boolean empty = modalSelectedRoomIds.isEmpty();
+        if (boxSelectedRooms != null) {
+            boxSelectedRooms.setManaged(!empty);
+            boxSelectedRooms.setVisible(!empty);
+        }
+        if (lblSelectedRoomsHint != null) {
+            lblSelectedRoomsHint.setText(empty ? "Chưa chọn phòng" : modalSelectedRoomIds.size() + " phòng");
+        }
+        if (empty) {
+            return;
+        }
+        for (String roomId : modalSelectedRoomIds) {
+            fpSelectedRooms.getChildren().add(buildSelectedRoomChip(roomId));
+        }
+    }
+
+    private HBox buildSelectedRoomChip(String roomId) {
+        HBox chip = new HBox(8);
+        chip.setAlignment(Pos.CENTER_LEFT);
+        chip.getStyleClass().add("selected-room-chip");
+
+        VBox textBox = new VBox(2);
+        Label roomName = new Label(displayRoomNameForId(roomId));
+        roomName.getStyleClass().add("selected-room-name");
+        Label roomType = new Label(resolveRoomTypeNameForAvailableCard(roomId));
+        roomType.getStyleClass().add("selected-room-type");
+        textBox.getChildren().addAll(roomName, roomType);
+
+        Button remove = new Button("x");
+        remove.getStyleClass().add("selected-room-remove-btn");
+        remove.setOnAction(e -> {
+            modalSelectedRoomIds.remove(roomId);
+            refreshAvailableRoomTilesHighlight();
+            updateSelectedRoomCountLabel();
+            refreshModalPriceSummary();
+        });
+        chip.getChildren().addAll(textBox, remove);
+        return chip;
     }
 
     /** Cập nhật “Tóm tắt chi phí dự kiến” qua IBookingService.estimateStayForRooms (main.md B/J; implemented_plan §6). */
@@ -2563,11 +3519,12 @@ public class BookingController {
             return;
         }
         int n = Math.min(10, fpAvailableRooms.getChildren().size());
-        modalSelectedRoomIds.clear();
         for (int i = 0; i < n; i++) {
             javafx.scene.Node node = fpAvailableRooms.getChildren().get(i);
             if (node instanceof HBox h && h.getProperties().get("roomId") instanceof String rid) {
-                modalSelectedRoomIds.add(rid);
+                if (!modalSelectedRoomIds.contains(rid)) {
+                    modalSelectedRoomIds.add(rid);
+                }
             }
         }
         refreshAvailableRoomTilesHighlight();
@@ -3148,7 +4105,9 @@ public class BookingController {
                 if (row != null) {
                     m.getItems().add(menu("Thêm dịch vụ", () -> openServiceOrderModal(row)));
                     m.getItems().add(menu("Xem chi tiết", () -> showBookingDetail(row)));
-                    m.getItems().add(menu("Đổi phòng", () -> promptChangeRoom(row)));
+                    if (!isShortHourlyWalkin(row)) {
+                        m.getItems().add(menu("Đổi phòng", () -> promptChangeRoom(row)));
+                    }
                     m.getItems().add(menu("Gia hạn lưu trú", () -> openStayExtensionModal(row)));
                     m.getItems().add(menu("Kiểm tra phòng", () -> performStartInspection(row)));
                 }
@@ -3491,7 +4450,9 @@ public class BookingController {
             }
             case "DangLuuTru" -> {
                 m.getItems().add(menu("Thêm dịch vụ", () -> openServiceOrderModal(row)));
-                m.getItems().add(menu("Đổi phòng", () -> promptChangeRoom(row)));
+                if (!isShortHourlyWalkin(row)) {
+                    m.getItems().add(menu("Đổi phòng", () -> promptChangeRoom(row)));
+                }
                 m.getItems().add(menu("Kiểm tra phòng", () -> performStartInspection(row)));
                 m.getItems().add(menu("Xem chi tiết", () -> showBookingDetail(row)));
             }
@@ -3932,7 +4893,7 @@ public class BookingController {
         }
     }
 
-    private void populateReceiptRoomTable() {
+    private void populateReceiptRoomTable(BookingStayEstimate est, List<String> roomIdsSnap) {
         if (vboxReceiptRoomRows == null) {
             return;
         }
@@ -3940,6 +4901,12 @@ public class BookingController {
         HBox header = new HBox(10);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(0, 0, 6, 0));
+        Label hRoom = new Label("PHÒNG");
+        hRoom.setMinWidth(115);
+        hRoom.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 11px;");
+        Label hType = new Label("LOẠI PHÒNG");
+        hType.setMinWidth(130);
+        hType.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 11px;");
         Label hReceipt = new Label("MÃ PHIẾU THU");
         hReceipt.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(hReceipt, Priority.ALWAYS);
@@ -3947,21 +4914,34 @@ public class BookingController {
         Label hAmt = new Label("TIỀN CỌC THU");
         hAmt.setMinWidth(130);
         hAmt.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 11px;");
-        header.getChildren().addAll(hReceipt, hAmt);
+        header.getChildren().addAll(hRoom, hType, hReceipt, hAmt);
         vboxReceiptRoomRows.getChildren().add(header);
-        for (PendingDepositSplit split : pendingDepositSplits) {
+        for (int i = 0; i < pendingDepositSplits.size(); i++) {
+            PendingDepositSplit split = pendingDepositSplits.get(i);
             HBox row = new HBox(10);
             row.setAlignment(Pos.CENTER_LEFT);
             row.setPadding(new Insets(2, 0, 2, 0));
+            String roomId = roomIdsSnap != null && i < roomIdsSnap.size() ? roomIdsSnap.get(i) : "";
+            BookingStayEstimateLine line = est != null && i < est.lines().size() ? est.lines().get(i) : null;
+            Label room = new Label(line != null && line.roomDisplayName() != null && !line.roomDisplayName().isBlank()
+                    ? line.roomDisplayName()
+                    : displayRoomNameForId(roomId));
+            room.setMinWidth(115);
+            Label type = new Label(line != null && line.roomTypeName() != null && !line.roomTypeName().isBlank()
+                    ? line.roomTypeName()
+                    : resolveRoomTypeNameForAvailableCard(roomId));
+            type.setMinWidth(130);
             Label receipt = new Label(split.receiptId());
             receipt.setMaxWidth(Double.MAX_VALUE);
             HBox.setHgrow(receipt, Priority.ALWAYS);
             Label amt = new Label(vndFormat.format(split.amount()) + "đ");
             amt.setMinWidth(130);
             amt.setAlignment(Pos.CENTER_RIGHT);
+            applyReceiptValueStyle(room);
+            applyReceiptValueStyle(type);
             applyReceiptValueStyle(receipt);
             applyReceiptValueStyle(amt);
-            row.getChildren().addAll(receipt, amt);
+            row.getChildren().addAll(room, type, receipt, amt);
             vboxReceiptRoomRows.getChildren().add(row);
         }
     }
@@ -4170,7 +5150,7 @@ public class BookingController {
     @FXML
     public void perfectDepositCash(ActionEvent event) {
         if (txtDepositCashReceived != null && pendingDepositTotal != null) {
-            txtDepositCashReceived.setText(pendingDepositTotal.toPlainString());
+            txtDepositCashReceived.setText(toWholeVndInput(pendingDepositTotal));
         }
         updateDepositCashChangeDisplay();
         updateDepositConfirmButtonState();
@@ -4184,9 +5164,11 @@ public class BookingController {
         try {
             BigDecimal add = new BigDecimal(b.getUserData().toString());
             BigDecimal cur = parseMoneyVnd(txtDepositCashReceived.getText());
-            txtDepositCashReceived.setText(cur.add(add).toPlainString());
+            txtDepositCashReceived.setText(toWholeVndInput(cur.add(add)));
         } catch (NumberFormatException ignored) {
         }
+        updateDepositCashChangeDisplay();
+        updateDepositConfirmButtonState();
     }
 
     @FXML
@@ -4194,7 +5176,7 @@ public class BookingController {
         if (!(event.getSource() instanceof Button b) || txtDepositCashReceived == null) {
             return;
         }
-        txtDepositCashReceived.setText(parseMoneyVnd(b.getText()).toPlainString());
+        txtDepositCashReceived.setText(toWholeVndInput(parseMoneyVnd(b.getText())));
         updateDepositCashChangeDisplay();
         updateDepositConfirmButtonState();
     }

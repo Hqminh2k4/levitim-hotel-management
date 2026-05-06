@@ -88,8 +88,9 @@ public interface IBookingService {
     void completeCheckout(String reservationDetailId);
 
     /**
-     * Hủy một chi tiết đặt trước đang Pending: hoàn cọc theo % cấu hình, giữ phần còn lại;
-     * khi toàn bộ chi tiết phiếu đều đã hủy, lập một hóa đơn tổng hợp phần giữ cọc (theo {@code final.sql}, một {@code Invoice} / {@code reservationId}).
+     * Hủy một chi tiết đặt trước đang Pending: hoàn cọc theo tỷ lệ thời gian còn lại trước check-in,
+     * khi toàn bộ chi tiết phiếu đều đã hủy, lập một hóa đơn tổng hợp phần giữ cọc
+     * (theo {@code final.sql}, một {@code Invoice} / {@code reservationId}).
      */
     void cancelPendingDetail(String reservationDetailId, String staffId);
 
@@ -116,6 +117,28 @@ public interface IBookingService {
                                        LocalDateTime expectedCheckOut,
                                        String remarks,
                                        Integer adultCount);
+
+    /**
+     * Tạo phiếu nhiều phòng với mã đã được hiển thị sẵn trên form; chỉ persist khi user xác nhận.
+     */
+    String createReservationMultiRoom(String reservationId,
+                                       String staffId,
+                                       String bookingType,
+                                       List<String> roomIds,
+                                       LocalDateTime expectedCheckIn,
+                                       LocalDateTime expectedCheckOut,
+                                       String remarks,
+                                       Integer adultCount);
+
+    String createReservationMultiRoom(String reservationId,
+                                       String staffId,
+                                       String bookingType,
+                                       List<String> roomIds,
+                                       LocalDateTime expectedCheckIn,
+                                       LocalDateTime expectedCheckOut,
+                                       String remarks,
+                                       Integer adultCount,
+                                       boolean useHourlyRentalUnits);
 
     /**
      * Ghi {@code GuestDetail} theo {@code final.sql}: mỗi khách một dòng, gắn {@code reservationId}

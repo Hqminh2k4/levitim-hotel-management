@@ -151,6 +151,32 @@
     -fx-effect: dropshadow(three-pass-box, rgba(79, 70, 229, 0.15), 15, 0, 0, 0);
 }
 
+.booking-date-icon-picker {
+    -fx-background-color: transparent;
+    -fx-cursor: hand;
+}
+
+.booking-date-icon-picker > .text-field {
+    -fx-opacity: 0;
+    -fx-padding: 0;
+    -fx-pref-width: 0;
+    -fx-max-width: 0;
+}
+
+.booking-date-icon-picker > .arrow-button {
+    -fx-background-color: #eef2ff;
+    -fx-border-color: #c7d2fe;
+    -fx-border-radius: 10px;
+    -fx-background-radius: 10px;
+    -fx-pref-width: 42px;
+    -fx-pref-height: 42px;
+}
+
+.booking-date-icon-picker > .arrow-button:hover {
+    -fx-background-color: #e0e7ff;
+    -fx-border-color: #818cf8;
+}
+
 .eye-icon {
     -fx-font-size: 14px;
     -fx-text-fill: #94a3b8;
@@ -843,6 +869,238 @@
     -fx-font-size: 12px;
     -fx-font-weight: 600;
     -fx-text-fill: #475569;
+}
+
+.selected-room-panel {
+    -fx-background-color: #f8fafc;
+    -fx-border-color: #dbe4f0;
+    -fx-border-radius: 8px;
+    -fx-background-radius: 8px;
+    -fx-padding: 12px;
+}
+
+.selected-room-title {
+    -fx-font-size: 13px;
+    -fx-font-weight: 800;
+    -fx-text-fill: #334155;
+}
+
+.selected-room-hint {
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #6366f1;
+}
+
+.selected-room-chip {
+    -fx-background-color: white;
+    -fx-border-color: #c7d2fe;
+    -fx-border-radius: 8px;
+    -fx-background-radius: 8px;
+    -fx-padding: 8 10;
+}
+
+.selected-room-name {
+    -fx-font-size: 13px;
+    -fx-font-weight: 800;
+    -fx-text-fill: #1e293b;
+}
+
+.selected-room-type {
+    -fx-font-size: 11px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #64748b;
+}
+
+.selected-room-remove-btn {
+    -fx-background-color: #fee2e2;
+    -fx-text-fill: #b91c1c;
+    -fx-font-size: 13px;
+    -fx-font-weight: 900;
+    -fx-background-radius: 999px;
+    -fx-border-radius: 999px;
+    -fx-min-width: 24px;
+    -fx-min-height: 24px;
+    -fx-pref-width: 24px;
+    -fx-pref-height: 24px;
+    -fx-padding: 0;
+    -fx-cursor: hand;
+}
+
+.selected-room-remove-btn:hover {
+    -fx-background-color: #fecaca;
+}
+
+.refund-voucher-dialog {
+    -fx-padding: 0;
+}
+
+.refund-voucher-root {
+    -fx-background-color: white;
+}
+
+.refund-voucher-scroll {
+    -fx-background-color: white;
+    -fx-background: white;
+}
+
+.refund-voucher-scroll > .viewport {
+    -fx-background-color: white;
+}
+
+.refund-voucher-header {
+    -fx-background-color: #1e293b;
+    -fx-padding: 32 38;
+}
+
+.refund-voucher-brand {
+    -fx-font-size: 23px;
+    -fx-font-weight: 900;
+    -fx-text-fill: white;
+}
+
+.refund-voucher-muted {
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #cbd5e1;
+}
+
+.refund-voucher-title {
+    -fx-font-size: 30px;
+    -fx-font-weight: 900;
+    -fx-text-fill: white;
+}
+
+.refund-voucher-badge-ok,
+.refund-voucher-badge-warning {
+    -fx-font-size: 13px;
+    -fx-font-weight: 800;
+    -fx-text-fill: white;
+    -fx-padding: 8 20;
+    -fx-background-radius: 999px;
+}
+
+.refund-voucher-badge-ok {
+    -fx-background-color: #10b981;
+}
+
+.refund-voucher-badge-warning {
+    -fx-background-color: #f97316;
+}
+
+.refund-voucher-body {
+    -fx-padding: 34 38 28 38;
+}
+
+.refund-voucher-section-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: 900;
+    -fx-text-fill: #5b74ff;
+}
+
+.refund-voucher-field-label {
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #94a3b8;
+}
+
+.refund-voucher-field-value {
+    -fx-font-size: 16px;
+    -fx-font-weight: 500;
+    -fx-text-fill: #0f172a;
+}
+
+.refund-voucher-table {
+    -fx-background-color: #f8fafc;
+    -fx-border-color: #dbe4f0;
+    -fx-border-radius: 8px;
+    -fx-background-radius: 8px;
+    -fx-padding: 8 14;
+}
+
+.refund-voucher-table-header,
+.refund-voucher-table-row {
+    -fx-padding: 8 0;
+}
+
+.refund-voucher-table-head-cell {
+    -fx-font-size: 12px;
+    -fx-font-weight: 800;
+    -fx-text-fill: #94a3b8;
+}
+
+.refund-voucher-table-cell {
+    -fx-font-size: 14px;
+    -fx-font-weight: 500;
+    -fx-text-fill: #0f172a;
+}
+
+.refund-date-card {
+    -fx-background-color: #f1f5f9;
+    -fx-background-radius: 8px;
+    -fx-padding: 26 20;
+    -fx-min-width: 142px;
+}
+
+.refund-date-main {
+    -fx-font-size: 18px;
+    -fx-font-weight: 900;
+    -fx-text-fill: #0f172a;
+}
+
+.refund-date-caption {
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #94a3b8;
+}
+
+.refund-voucher-total-box {
+    -fx-background-color: white;
+    -fx-border-color: #dbe4f0;
+    -fx-border-radius: 8px;
+    -fx-background-radius: 8px;
+}
+
+.refund-money-row {
+    -fx-padding: 16 18;
+}
+
+.refund-total-refund {
+    -fx-background-color: #ecfdf5;
+}
+
+.refund-total-retention {
+    -fx-background-color: #fff7ed;
+}
+
+.refund-money-label {
+    -fx-font-size: 15px;
+    -fx-font-weight: 800;
+    -fx-text-fill: #475569;
+}
+
+.refund-money-value {
+    -fx-font-size: 17px;
+    -fx-font-weight: 900;
+    -fx-text-fill: #5b74ff;
+}
+
+.refund-total-refund .refund-money-label,
+.refund-total-refund .refund-money-value {
+    -fx-text-fill: #059669;
+}
+
+.refund-total-retention .refund-money-label,
+.refund-total-retention .refund-money-value {
+    -fx-text-fill: #ea580c;
+}
+
+.refund-voucher-note {
+    -fx-background-color: #eff6ff;
+    -fx-background-radius: 8px;
+    -fx-padding: 12 14;
+    -fx-font-size: 13px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #3b62d8;
 }
 
 .status-dat-truoc {

@@ -36,7 +36,7 @@
                                     <Label text="Bộ Lọc Lịch Phòng" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #4338ca;"/>
                                     <Region HBox.hgrow="ALWAYS"/>
                                     <HBox alignment="CENTER" spacing="15">
-                                        <TextField fx:id="txtSearchBookingCode" promptText="Mã phiếu..." styleClass="modern-filter-input" prefWidth="150"/>
+                                        <TextField fx:id="txtSearchBookingCode" promptText="Mã/SĐT..." styleClass="modern-filter-input" prefWidth="150"/>
                                         <Button text="Lọc" onAction="#handleApplyReservationFilter"
                                                 styleClass="primary-btn" style="-fx-padding: 8 14; -fx-background-radius: 8; -fx-font-size: 12px;"/>
                                         <TextField fx:id="txtSearchRoomNumber" promptText="Số phòng..." styleClass="modern-filter-input" prefWidth="120"/>
@@ -236,7 +236,7 @@
                             <Label text="📅" style="-fx-text-fill: #5c7cfa; -fx-font-size: 16px; -fx-background-color: #f1f5f9; -fx-padding: 5 8; -fx-background-radius: 6;"/>
                             <Label text="THÔNG TIN ĐẶT PHÒNG" style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #5c7cfa;"/>
                         </HBox>
-                        
+
                         <GridPane vgap="25" hgap="25">
                             <columnConstraints><ColumnConstraints percentWidth="50"/><ColumnConstraints percentWidth="50"/></columnConstraints>
                             <!-- Row 0: Mã phiếu + Ngày đặt -->
@@ -254,14 +254,20 @@
                                     <Label text="Ngày giờ nhận phòng dự kiến" styleClass="section-caption"/>
                                     <Label text="*" style="-fx-text-fill: -danger-color;"/>
                                 </HBox>
-                                <TextField fx:id="txtCheckinTime" promptText="dd/MM/yyyy HH:mm" styleClass="modern-input"/>
+                                <HBox spacing="8" alignment="CENTER_LEFT">
+                                    <TextField fx:id="txtCheckinTime" promptText="dd/MM/yyyy HH:mm" editable="false" styleClass="modern-input" HBox.hgrow="ALWAYS"/>
+                                    <DatePicker fx:id="dpPrebookCheckinDate" prefWidth="44" maxWidth="44" editable="false" promptText=" " styleClass="booking-date-icon-picker"/>
+                                </HBox>
                             </VBox>
                             <VBox fx:id="boxCheckoutDateTime" spacing="10" GridPane.columnIndex="1" GridPane.rowIndex="1">
                                 <HBox alignment="CENTER_LEFT" spacing="5">
                                     <Label text="Ngày giờ trả phòng dự kiến" styleClass="section-caption"/>
                                     <Label text="*" style="-fx-text-fill: -danger-color;"/>
                                 </HBox>
-                                <TextField fx:id="txtCheckoutTime" promptText="dd/MM/yyyy HH:mm" styleClass="modern-input"/>
+                                <HBox spacing="8" alignment="CENTER_LEFT">
+                                    <TextField fx:id="txtCheckoutTime" promptText="dd/MM/yyyy HH:mm" editable="false" styleClass="modern-input" HBox.hgrow="ALWAYS"/>
+                                    <DatePicker fx:id="dpPrebookCheckoutDate" prefWidth="44" maxWidth="44" editable="false" promptText=" " styleClass="booking-date-icon-picker"/>
+                                </HBox>
                             </VBox>
                             <!-- Row 2: Loại thuê + Loại phòng -->
                             <VBox spacing="10" GridPane.columnIndex="0" GridPane.rowIndex="2">
@@ -323,12 +329,20 @@
                             <Region HBox.hgrow="ALWAYS"/>
                             <Label fx:id="lblSelectedCount" text="Đã chọn: 0 phòng" style="-fx-font-weight: bold; -fx-text-fill: #5c7cfa; -fx-font-size: 13px;"/>
                         </HBox>
-                        
+
                         <!-- FlowPane danh sách phòng trống (multi-select) -->
                         <ScrollPane fitToWidth="true" maxHeight="200" style="-fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-radius: 8; -fx-background-radius: 8;">
                             <FlowPane fx:id="fpAvailableRooms" hgap="10" vgap="10" style="-fx-padding: 15;"/>
                         </ScrollPane>
 
+                        <VBox fx:id="boxSelectedRooms" spacing="10" styleClass="selected-room-panel">
+                            <HBox alignment="CENTER_LEFT" spacing="8">
+                                <Label text="Phòng đã chọn" styleClass="selected-room-title"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <Label fx:id="lblSelectedRoomsHint" text="Chưa chọn phòng" styleClass="selected-room-hint"/>
+                            </HBox>
+                            <FlowPane fx:id="fpSelectedRooms" hgap="8" vgap="8"/>
+                        </VBox>
                         <!-- Row khách + ghi chú -->
                         <GridPane vgap="25" hgap="25">
                             <columnConstraints><ColumnConstraints percentWidth="50"/><ColumnConstraints percentWidth="50"/></columnConstraints>
@@ -532,13 +546,13 @@
                                 <Region HBox.hgrow="ALWAYS"/>
                                 <Label fx:id="lblReceiptTienPhong" text="0đ" style="-fx-text-fill: #334155;"/>
                             </HBox>
-                            <HBox style="-fx-padding: 15; -fx-background-color: #eff6ff;">
+                            <HBox fx:id="boxReceiptTotalRow" style="-fx-padding: 15; -fx-background-color: #eff6ff;">
                                 <Label text="Tổng giá trị đặt phòng: " style="-fx-font-weight: bold; -fx-font-size: 15px; -fx-text-fill: #1e293b;"/>
                                 <Region HBox.hgrow="ALWAYS"/>
                                 <Label fx:id="lblReceiptTong" text="0đ" style="-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: #5c7cfa;"/>
                             </HBox>
                             <HBox style="-fx-padding: 15; -fx-background-color: #fef2f2;">
-                                <Label text="Tiền cọc thu (50% tổng): " style="-fx-font-weight: bold; -fx-font-size: 15px; -fx-text-fill: #ef4444;"/>
+                                <Label fx:id="lblReceiptCocDesc" text="Tiền cọc thu (50% tổng): " style="-fx-font-weight: bold; -fx-font-size: 15px; -fx-text-fill: #ef4444;"/>
                                 <Region HBox.hgrow="ALWAYS"/>
                                 <Label fx:id="lblReceiptCoc" text="0đ" style="-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: #ef4444;"/>
                             </HBox>

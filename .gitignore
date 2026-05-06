@@ -17,7 +17,7 @@ Thumbs.db
 *.log
 
 # Local config / secrets
-src/main/resources/.env
+*.env
 
 # Optional local workspace
 /scratch/

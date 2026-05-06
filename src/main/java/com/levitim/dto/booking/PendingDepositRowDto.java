@@ -10,13 +10,17 @@ public class PendingDepositRowDto {
     private final String bookingType;
     private final String statusReservationDetail;
     private final BigDecimal actualRentalPrice;
+    private final Boolean rentalType;
     private final BigDecimal totalDepositCollected;
+    private final LocalDateTime bookingDate;
     private final LocalDateTime expectedCheckIn;
     private final LocalDateTime expectedCheckOut;
     /** From {@code Room.roomName}; may be null if join missing. */
     private final String roomName;
     /** Representative guest full name for this reservation detail (leader first). */
     private final String representativeGuestName;
+    /** Representative guest phone for lookup; may be null if join missing. */
+    private final String representativeGuestPhone;
 
     public PendingDepositRowDto(String reservationDetailId,
                                 String reservationId,
@@ -24,22 +28,28 @@ public class PendingDepositRowDto {
                                 String bookingType,
                                 String statusReservationDetail,
                                 BigDecimal actualRentalPrice,
+                                Boolean rentalType,
                                 BigDecimal totalDepositCollected,
+                                LocalDateTime bookingDate,
                                 LocalDateTime expectedCheckIn,
                                 LocalDateTime expectedCheckOut,
                                 String roomName,
-                                String representativeGuestName) {
+                                String representativeGuestName,
+                                String representativeGuestPhone) {
         this.reservationDetailId = reservationDetailId;
         this.reservationId = reservationId;
         this.roomId = roomId;
         this.bookingType = bookingType;
         this.statusReservationDetail = statusReservationDetail;
         this.actualRentalPrice = actualRentalPrice;
+        this.rentalType = rentalType;
         this.totalDepositCollected = totalDepositCollected;
+        this.bookingDate = bookingDate;
         this.expectedCheckIn = expectedCheckIn;
         this.expectedCheckOut = expectedCheckOut;
         this.roomName = roomName;
         this.representativeGuestName = representativeGuestName;
+        this.representativeGuestPhone = representativeGuestPhone;
     }
 
     public String getReservationDetailId() {
@@ -66,8 +76,16 @@ public class PendingDepositRowDto {
         return actualRentalPrice;
     }
 
+    public Boolean getRentalType() {
+        return rentalType;
+    }
+
     public BigDecimal getTotalDepositCollected() {
         return totalDepositCollected;
+    }
+
+    public LocalDateTime getBookingDate() {
+        return bookingDate;
     }
 
     public LocalDateTime getExpectedCheckIn() {
@@ -84,5 +102,9 @@ public class PendingDepositRowDto {
 
     public String getRepresentativeGuestName() {
         return representativeGuestName;
+    }
+
+    public String getRepresentativeGuestPhone() {
+        return representativeGuestPhone;
     }
 }

@@ -1,0 +1,28 @@
+Ngày nhận ngày trả đã có chức năng chọn ngày từ lịch, không còn nhập tay.
+
+Mã phiếu đặt phòng được sinh nháp, không còn tình trạng sinh khi lưu phiếu
+
+Được chọn nhiều phòng khác loại và các phòng đã chọn được lưu lại
+
+Đã xong phần đặt phòng
+
+Ở giao diện phàn đặt phòng, cải tiến tra cứu theo ngày, ngày kết thúc không bao giờ bé hơn ngày bắt đầu nữa.
+
+Đã xong nghiệp vụ hủy phòng, cũng như hoàn tiền và xuất hóa đơn nếu thỏa điều kiện. Cách tính có sự thay đổi vì mâu thuẫn nghiệp vụ: 
+
+Vì hệ thống cho phép khách hàng đặt trước tối thiếu 1 ngày, nhưng điều kiện hoàn tiền phải là ≥ 72 giờ mới được hoàn 100%, hủy dưới 3 ngày chắc chắn mất cọc, gây mâu thuẫn khách hàng. Vì vậy đổi theo tỉ lệ thời gian là hủy ≥ 70% thời gian trước check-in → hoàn 100%, 30–70% → mất 50%, < 30% → mất 100% (Đã test và test case đúng).
+
+Đã xử lý xong nghiệp vụ đổi phòng trước checkin, bao gồm tạo phiếu thu mới nếu có cao giá hơn. Sau checkin (đang lưu trú), bao gồm tách dòng tiền của phòng mới ra thành 1 dòng tiền mới cho chi tiết hóa đơn. Nâng cấp UI phiếu đổi phòng, Siết lọc UI để khi lọc phòng không có trường hợp nào phòng thấp hạng hơn lọt qua bộ lọc.
+
+CẦN ĐẶC BIỆT CHÚ Ý:
+######Đã xử lý xong đặt phòng cho khách vãng lai, nhưng có một điều bất cập: Khách đến quá sớm nhưng đặt theo đêm, theo quy định thì vẫn phụ thu như khách theo đêm nhưng điều này dẫn đến việc lợi dụng hàng loạt để ở nhiều hơn nhưng giá ít hơn, gây bất lợi cho khách sạn và mâu thuẫn với nhóm khách đặt trước. Vậy có nên thêm cấu hình gói nghỉ ngày (8h-14h) để xử lý trường hợp này, và có thể đa dạng giá hơn?
+
+Đổi phòng ko được áp dụng cho khách vãng đặt theo giờ với số giờ thuê <6 tiếng
+
+Đã xử lý xong trường hợp gia hạn cho khách vãng lai. Phiếu gia hạn hiển thị thêm loại thuê, tổng giờ hiện tại và mô tả quy tắc chuyển giá.
+Nếu tổng thời gian sau gia hạn <= 8 tiếng: chỉ cập nhật giờ trả phòng dự kiến, giá chi tiết giữ nguyên.
+Nếu tổng thời gian > 8 tiếng: chuyển sang thuê đêm, cập nhật giá chi tiết thành giá đêm, giờ trả thành 12:00 ngày hôm sau, và cộng phụ thu nhận sớm theo EarlyCheckIn nếu giờ nhận trước chuẩn.
+
+
+
+
