@@ -4,10 +4,12 @@ import com.levitim.entities.CashFloatConfig;
 import com.levitim.entities.Shift;
 import com.levitim.entities.ShiftRecord;
 import com.levitim.entities.Staff;
+import com.levitim.entities.UserAccount;
 import com.levitim.services.ServiceException;
 import com.levitim.services.impl.AdministrationService;
 import com.levitim.utils.AdminUiGuard;
 import com.levitim.utils.ModalUtils;
+import com.levitim.utils.SessionManager;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
@@ -22,6 +24,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -39,6 +42,7 @@ public class ShiftCatalogController {
     @FXML private TableColumn<Shift, String> colStart;
     @FXML private TableColumn<Shift, String> colEnd;
     @FXML private TableColumn<Shift, String> colActive;
+    @FXML private ComboBox<String> cbShiftStatusFilter;
     @FXML private TextField txtId;
     @FXML private TextField txtStart;
     @FXML private TextField txtEnd;
@@ -53,19 +57,15 @@ public class ShiftCatalogController {
     @FXML private TableColumn<ShiftRecord, String> colRecordDate;
     @FXML private TableColumn<ShiftRecord, String> colRecordShift;
     @FXML private TableColumn<ShiftRecord, String> colRecordStaff;
-    @FXML private TableColumn<ShiftRecord, String> colRecordOpen;
-    @FXML private TableColumn<ShiftRecord, String> colRecordClose;
-    @FXML private TableColumn<ShiftRecord, String> colRecordStatus;
     @FXML private TableColumn<ShiftRecord, String> colRecordVaulted;
+    @FXML private DatePicker dpRecordDateFilter;
+    @FXML private TextField txtRecordStaffFilter;
+    @FXML private ComboBox<String> cbRecordVaultFilter;
     @FXML private TextField txtRecordId;
     @FXML private ComboBox<Shift> cboRecordShift;
     @FXML private ComboBox<Staff> cboRecordStaff;
     @FXML private ComboBox<CashFloatConfig> cboFloatConfig;
     @FXML private DatePicker dpWorkingDate;
-    @FXML private TextField txtActualOpenTime;
-    @FXML private TextField txtActualCloseTime;
-    @FXML private TextArea txtRecordRemarks;
-    @FXML private CheckBox chkVaulted;
     @FXML private Button btnRecordNew;
     @FXML private Button btnRecordSave;
     @FXML private Label lblRecordHint;
@@ -75,6 +75,7 @@ public class ShiftCatalogController {
     @FXML private TableColumn<CashFloatConfig, String> colFloatAmount;
     @FXML private TableColumn<CashFloatConfig, String> colFloatFrom;
     @FXML private TableColumn<CashFloatConfig, String> colFloatTo;
+    @FXML private DatePicker dpFloatEffectiveFilter;
     @FXML private TextField txtFloatId;
     @FXML private TextField txtFloatAmount;
     @FXML private DatePicker dpFloatFrom;
@@ -89,6 +90,9 @@ public class ShiftCatalogController {
     private boolean isNewFloat;
     private Map<String, Shift> shiftById = Map.of();
     private Map<String, Staff> staffById = Map.of();
+    private final List<Shift> allShifts = new ArrayList<>();
+    private final List<ShiftRecord> allShiftRecords = new ArrayList<>();
+    private final List<CashFloatConfig> allFloatConfigs = new ArrayList<>();
 
     @FXML
     public void initialize() {
@@ -96,7 +100,9 @@ public class ShiftCatalogController {
         setupRecordTable();
         setupFloatTable();
         setupConverters();
+        setupFilters();
         boolean ed = AdminUiGuard.isAdmin();
+        boolean canVault = canManageVault();
         btnNew.setDisable(!ed);
         btnSave.setDisable(!ed);
         btnDel.setDisable(!ed);
@@ -105,7 +111,7 @@ public class ShiftCatalogController {
         btnFloatNew.setDisable(!ed);
         btnFloatSave.setDisable(!ed);
         lblHint.setText(ed ? "Ngưng hoạt động sẽ tắt isActive, không xóa dữ liệu." : "Chỉ xem.");
-        lblRecordHint.setText(ed ? "Chỉ thêm phân công mới, không sửa hoặc xóa phân công đã tạo." : "Chỉ xem.");
+        lblRecordHint.setText(canVault ? "Nhấn vào dòng chưa nộp két để chốt đã nộp két." : "Chỉ xem.");
         lblFloatHint.setText(ed ? "Không có chức năng xóa tiền định mức ca trên màn hình này." : "Chỉ xem.");
         refresh();
         refreshFloatConfigs();
@@ -113,6 +119,7 @@ public class ShiftCatalogController {
     }
 
     private void setupShiftTable() {
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
         colId.setCellValueFactory(new PropertyValueFactory<>("shiftId"));
         colStart.setCellValueFactory(c -> new SimpleStringProperty(formatTime(c.getValue().getStartTime())));
         colEnd.setCellValueFactory(c -> new SimpleStringProperty(formatTime(c.getValue().getEndTime())));
@@ -123,17 +130,25 @@ public class ShiftCatalogController {
     }
 
     private void setupRecordTable() {
+        tblRecord.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
         colRecordId.setCellValueFactory(new PropertyValueFactory<>("recordId"));
         colRecordDate.setCellValueFactory(c -> new SimpleStringProperty(formatDate(c.getValue().getWorkingDate())));
         colRecordShift.setCellValueFactory(c -> new SimpleStringProperty(shiftLabel(c.getValue().getShiftId())));
         colRecordStaff.setCellValueFactory(c -> new SimpleStringProperty(staffLabel(c.getValue().getStaffId())));
-        colRecordOpen.setCellValueFactory(c -> new SimpleStringProperty(formatDateTime(c.getValue().getActualOpenTime())));
-        colRecordClose.setCellValueFactory(c -> new SimpleStringProperty(formatDateTime(c.getValue().getActualCloseTime())));
-        colRecordStatus.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getActualCloseTime() == null ? "Đang mở" : "Đã đóng"));
         colRecordVaulted.setCellValueFactory(c -> new SimpleStringProperty(Boolean.TRUE.equals(c.getValue().getIsVaulted()) ? "Đã nộp" : "Chưa nộp"));
+        tblRecord.setRowFactory(tv -> {
+            TableRow<ShiftRecord> row = new TableRow<>();
+            row.setOnMouseClicked(event -> {
+                if (!row.isEmpty() && event.getClickCount() == 1) {
+                    handleVaultRow(row.getItem());
+                }
+            });
+            return row;
+        });
     }
 
     private void setupFloatTable() {
+        tblFloat.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
         colFloatId.setCellValueFactory(new PropertyValueFactory<>("configId"));
         colFloatAmount.setCellValueFactory(c -> new SimpleStringProperty(MONEY.format(c.getValue().getFloatAmount() != null ? c.getValue().getFloatAmount() : BigDecimal.ZERO)));
         colFloatFrom.setCellValueFactory(c -> new SimpleStringProperty(formatDate(c.getValue().getValidFrom())));
@@ -141,6 +156,20 @@ public class ShiftCatalogController {
         tblFloat.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> {
             if (b != null) loadFloat(b, false);
         });
+    }
+
+    private void setupFilters() {
+        cbShiftStatusFilter.getItems().setAll("Tất cả", "Hoạt động", "Ngưng dùng");
+        cbShiftStatusFilter.getSelectionModel().selectFirst();
+        cbShiftStatusFilter.valueProperty().addListener((obs, old, value) -> applyShiftFilter());
+
+        cbRecordVaultFilter.getItems().setAll("Tất cả", "Đã nộp", "Chưa nộp");
+        cbRecordVaultFilter.getSelectionModel().selectFirst();
+        dpRecordDateFilter.valueProperty().addListener((obs, old, value) -> applyRecordFilter());
+        txtRecordStaffFilter.textProperty().addListener((obs, old, value) -> applyRecordFilter());
+        cbRecordVaultFilter.valueProperty().addListener((obs, old, value) -> applyRecordFilter());
+
+        dpFloatEffectiveFilter.valueProperty().addListener((obs, old, value) -> applyFloatFilter());
     }
 
     private void setupConverters() {
@@ -161,8 +190,10 @@ public class ShiftCatalogController {
     public void refresh() {
         try {
             List<Shift> shifts = admin.listShifts();
+            allShifts.clear();
+            allShifts.addAll(shifts);
             shiftById = shifts.stream().collect(Collectors.toMap(Shift::getShiftId, Function.identity(), (a, b) -> a));
-            table.setItems(FXCollections.observableArrayList(shifts));
+            applyShiftFilter();
             cboRecordShift.setItems(FXCollections.observableArrayList(shifts.stream().filter(s -> !Boolean.FALSE.equals(s.getIsActive())).toList()));
             if (!table.getItems().isEmpty()) table.getSelectionModel().selectFirst();
         } catch (ServiceException ex) {
@@ -174,7 +205,9 @@ public class ShiftCatalogController {
     public void refreshRecords() {
         try {
             refreshLookups();
-            tblRecord.setItems(FXCollections.observableArrayList(admin.listShiftRecords()));
+            allShiftRecords.clear();
+            allShiftRecords.addAll(admin.listShiftRecords());
+            applyRecordFilter();
             onRecordNew();
         } catch (ServiceException ex) {
             ModalUtils.showError("Phân công ca", ex.getMessage());
@@ -185,7 +218,9 @@ public class ShiftCatalogController {
     public void refreshFloatConfigs() {
         try {
             List<CashFloatConfig> configs = admin.listCashFloatConfigs();
-            tblFloat.setItems(FXCollections.observableArrayList(configs));
+            allFloatConfigs.clear();
+            allFloatConfigs.addAll(configs);
+            applyFloatFilter();
             cboFloatConfig.setItems(FXCollections.observableArrayList(configs));
             if (!tblFloat.getItems().isEmpty()) tblFloat.getSelectionModel().selectFirst();
         } catch (ServiceException ex) {
@@ -199,6 +234,52 @@ public class ShiftCatalogController {
         cboRecordStaff.setItems(FXCollections.observableArrayList(staff));
         if (cboFloatConfig.getItems() == null || cboFloatConfig.getItems().isEmpty()) refreshFloatConfigs();
         if (cboRecordShift.getItems() == null || cboRecordShift.getItems().isEmpty()) refresh();
+    }
+
+    private void applyShiftFilter() {
+        String filter = cbShiftStatusFilter != null ? cbShiftStatusFilter.getValue() : "Tất cả";
+        List<Shift> rows = allShifts.stream()
+                .filter(s -> {
+                    boolean active = !Boolean.FALSE.equals(s.getIsActive());
+                    if ("Hoạt động".equals(filter)) return active;
+                    if ("Ngưng dùng".equals(filter)) return !active;
+                    return true;
+                })
+                .toList();
+        table.setItems(FXCollections.observableArrayList(rows));
+    }
+
+    private void applyRecordFilter() {
+        LocalDate date = dpRecordDateFilter != null ? dpRecordDateFilter.getValue() : null;
+        String staffKeyword = txtRecordStaffFilter != null && txtRecordStaffFilter.getText() != null
+                ? txtRecordStaffFilter.getText().trim().toLowerCase(Locale.ROOT)
+                : "";
+        String vaultFilter = cbRecordVaultFilter != null ? cbRecordVaultFilter.getValue() : "Tất cả";
+        List<ShiftRecord> rows = allShiftRecords.stream()
+                .filter(r -> date == null || (r.getWorkingDate() != null && r.getWorkingDate().toLocalDate().equals(date)))
+                .filter(r -> staffKeyword.isBlank() || staffLabel(r.getStaffId()).toLowerCase(Locale.ROOT).contains(staffKeyword))
+                .filter(r -> {
+                    boolean vaulted = Boolean.TRUE.equals(r.getIsVaulted());
+                    if ("Đã nộp".equals(vaultFilter)) return vaulted;
+                    if ("Chưa nộp".equals(vaultFilter)) return !vaulted;
+                    return true;
+                })
+                .toList();
+        tblRecord.setItems(FXCollections.observableArrayList(rows));
+    }
+
+    private void applyFloatFilter() {
+        LocalDate effectiveDate = dpFloatEffectiveFilter != null ? dpFloatEffectiveFilter.getValue() : null;
+        List<CashFloatConfig> rows = allFloatConfigs.stream()
+                .filter(c -> effectiveDate == null || isConfigEffectiveOn(c, effectiveDate))
+                .toList();
+        tblFloat.setItems(FXCollections.observableArrayList(rows));
+    }
+
+    private static boolean isConfigEffectiveOn(CashFloatConfig c, LocalDate date) {
+        LocalDate from = c.getValidFrom() != null ? c.getValidFrom().toLocalDate() : null;
+        LocalDate to = c.getValidTo() != null ? c.getValidTo().toLocalDate() : null;
+        return (from == null || !from.isAfter(date)) && (to == null || !to.isBefore(date));
     }
 
     @FXML private void onNew() {
@@ -255,10 +336,6 @@ public class ShiftCatalogController {
         selectFirst(cboRecordStaff);
         selectFirst(cboFloatConfig);
         dpWorkingDate.setValue(LocalDate.now());
-        txtActualOpenTime.clear();
-        txtActualCloseTime.clear();
-        txtRecordRemarks.clear();
-        chkVaulted.setSelected(false);
     }
 
     @FXML private void onRecordSave() {
@@ -272,20 +349,37 @@ public class ShiftCatalogController {
             r.setStaffId(staff != null ? staff.getStaffId() : null);
             r.setFloatConfigId(config != null ? config.getConfigId() : null);
             r.setWorkingDate(date != null ? date.atStartOfDay() : null);
-            r.setActualOpenTime(parseOptionalTime(date, txtActualOpenTime.getText()));
-            r.setActualCloseTime(parseOptionalTime(date, txtActualCloseTime.getText()));
-            r.setRemarks(txtRecordRemarks.getText());
-            r.setIsVaulted(chkVaulted.isSelected());
+            r.setActualOpenTime(null);
+            r.setActualCloseTime(null);
+            r.setRemarks(null);
+            r.setIsVaulted(false);
             r.setCashCollected(BigDecimal.ZERO);
             r.setTransferCollected(BigDecimal.ZERO);
             r.setTransferPaidOut(BigDecimal.ZERO);
             admin.saveShiftRecord(r, true);
             ModalUtils.showInfo("Phân công ca", "Đã thêm phân công.");
             refreshRecords();
-        } catch (DateTimeParseException e) {
-            ModalUtils.showError("Phân công ca", "Định dạng giờ HH:mm (VD 06:30).");
         } catch (ServiceException ex) {
             ModalUtils.showError("Phân công ca", ex.getMessage());
+        }
+    }
+
+    private void handleVaultRow(ShiftRecord record) {
+        if (record == null || Boolean.TRUE.equals(record.getIsVaulted())) {
+            return;
+        }
+        if (!canManageVault()) {
+            ModalUtils.showError("Nộp két", "Bạn không có quyền cập nhật trạng thái nộp két.");
+            return;
+        }
+        if (!ModalUtils.showConfirmation("Nộp két", "Chuyển phân công " + record.getRecordId() + " sang trạng thái đã nộp két?")) {
+            return;
+        }
+        try {
+            admin.markShiftRecordVaulted(record.getRecordId());
+            refreshRecords();
+        } catch (ServiceException ex) {
+            ModalUtils.showError("Nộp két", ex.getMessage());
         }
     }
 
@@ -324,6 +418,15 @@ public class ShiftCatalogController {
         dpFloatFrom.setValue(c.getValidFrom() != null ? c.getValidFrom().toLocalDate() : null);
         dpFloatTo.setValue(c.getValidTo() != null ? c.getValidTo().toLocalDate() : null);
         txtFloatRemarks.setText(c.getRemarks() != null ? c.getRemarks() : "");
+    }
+
+    private static boolean canManageVault() {
+        if (AdminUiGuard.isAdmin()) {
+            return true;
+        }
+        UserAccount user = SessionManager.getInstance().getCurrentUser();
+        String role = user != null ? user.getRoleName() : "";
+        return "Manager".equalsIgnoreCase(role) || "Quản lý".equalsIgnoreCase(role);
     }
 
     private static <T> void selectFirst(ComboBox<T> comboBox) {

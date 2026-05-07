@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<StackPane xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="com.levitim.controller.reception.ReceptionistRoomController"
+           stylesheets="@../../css/app.css">
+    <VBox spacing="14" style="-fx-padding: 16;">
+        <HBox alignment="CENTER_LEFT" spacing="12">
+            <VBox spacing="4">
+                <Label text="Phòng" styleClass="title-text"/>
+                <Label text="Theo dõi tình trạng phòng hiện tại theo dạng card." styleClass="sub-text"/>
+            </VBox>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="Tải lại" onAction="#handleReload" styleClass="secondary-btn"/>
+        </HBox>
+
+        <VBox spacing="10" styleClass="chart-card">
+            <HBox alignment="CENTER_LEFT" spacing="10" styleClass="filter-toolbar">
+                <TextField fx:id="txtKeyword" promptText="Mã phòng / tên phòng" prefWidth="210" styleClass="modern-filter-input"/>
+                <Label text="Từ" styleClass="sub-text"/>
+                <DatePicker fx:id="dpFrom" prefWidth="150" styleClass="modern-input"/>
+                <Label text="Đến" styleClass="sub-text"/>
+                <DatePicker fx:id="dpTo" prefWidth="150" styleClass="modern-input"/>
+                <Label text="Trạng thái" styleClass="sub-text"/>
+                <ComboBox fx:id="cbStatus" prefWidth="145" styleClass="modern-input"/>
+                <Label text="Loại phòng" styleClass="sub-text"/>
+                <ComboBox fx:id="cbType" prefWidth="185" styleClass="modern-input"/>
+                <Region HBox.hgrow="ALWAYS"/>
+            </HBox>
+
+            <HBox fx:id="boxLegend" spacing="16" alignment="CENTER_LEFT"/>
+
+            <ScrollPane fitToWidth="true" styleClass="room-grid-scroll" VBox.vgrow="ALWAYS">
+                <FlowPane fx:id="flowRooms" hgap="12" vgap="12" prefWrapLength="1000" style="-fx-padding: 4;"/>
+            </ScrollPane>
+        </VBox>
+    </VBox>
+</StackPane>

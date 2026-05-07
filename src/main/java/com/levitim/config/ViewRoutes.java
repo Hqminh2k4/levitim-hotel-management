@@ -14,6 +14,9 @@ public final class ViewRoutes {
     public static final String LOGIN_LOADING = "/fxml/auth/LoginLoadingView.fxml";
     public static final String MAIN_SHELL = "/fxml/shell/MainShellView.fxml";
     public static final String DASHBOARD_HOME = "/fxml/dashboard/DashboardHomeView.fxml";
+    public static final String RECEPTION_DASHBOARD = "/fxml/reception/ReceptionistDashboardView.fxml";
+    public static final String RECEPTION_SCHEDULE = "/fxml/reception/ReceptionistScheduleView.fxml";
+    public static final String RECEPTION_ROOM = "/fxml/reception/ReceptionistRoomView.fxml";
     public static final String BOOKING_HUB = "/fxml/booking/BookingView.fxml";
     public static final String ROOM_LIST = "/fxml/room/RoomListView.fxml";
     public static final String CUSTOMER_LIST = "/fxml/customer/CustomerListView.fxml";
@@ -34,6 +37,9 @@ public final class ViewRoutes {
         return List.of(
                 MAIN_SHELL,
                 DASHBOARD_HOME,
+                RECEPTION_DASHBOARD,
+                RECEPTION_SCHEDULE,
+                RECEPTION_ROOM,
                 BOOKING_HUB,
                 ROOM_LIST,
                 CUSTOMER_LIST,

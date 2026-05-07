@@ -228,4 +228,42 @@ public final class EmailUtils {
         message.setContent(htmlContent, "text/html; charset=utf-8");
         Transport.send(message);
     }
+
+    public static void sendShiftHandoverOtpEmail(String recipientEmail, String otpCode) throws MessagingException {
+        configureFromEnvironment();
+        if (username == null || username.trim().isEmpty() || password == null || password.trim().isEmpty()) {
+            throw new MessagingException("Configure mail.username and mail.password (or MAIL_USERNAME / MAIL_PASSWORD in .env).");
+        }
+
+        Properties prop = new Properties();
+        prop.put("mail.smtp.host", SMTP_HOST);
+        prop.put("mail.smtp.port", SMTP_PORT);
+        prop.put("mail.smtp.auth", "true");
+        prop.put("mail.smtp.starttls.enable", "true");
+
+        Session session = Session.getInstance(prop, new javax.mail.Authenticator() {
+            @Override
+            protected PasswordAuthentication getPasswordAuthentication() {
+                return new PasswordAuthentication(username, password);
+            }
+        });
+
+        Message message = new MimeMessage(session);
+        message.setFrom(new InternetAddress(username));
+        message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(recipientEmail));
+        message.setSubject("[LeViTiM Hotel] Shift handover verification code");
+
+        String htmlContent = "<div style='font-family: Arial, sans-serif; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 10px; padding: 20px;'>"
+                + "<h2 style='color: #0066FF; text-align: center;'>LeViTiM Hotel Management</h2>"
+                + "<p>Xin chào,</p>"
+                + "<p>Bạn là lễ tân ca sau. Vui lòng dùng mã OTP dưới đây để xác nhận bàn giao ca.</p>"
+                + "<h1 style='background: #f1f5f9; padding: 15px; text-align: center; border-radius: 5px; color: #4e32d6; letter-spacing: 5px;'><b>" + otpCode + "</b></h1>"
+                + "<p style='color: red;'><i>Mã chỉ có hiệu lực trong 1 phút. Không chia sẻ mã này cho người khác.</i></p>"
+                + "<hr>"
+                + "<p style='font-size: 12px; color: #94a3b8; text-align: center;'>&copy; LeViTiM Hotel</p>"
+                + "</div>";
+
+        message.setContent(htmlContent, "text/html; charset=utf-8");
+        Transport.send(message);
+    }
 }

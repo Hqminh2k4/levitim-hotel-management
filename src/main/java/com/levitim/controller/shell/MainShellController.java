@@ -80,6 +80,10 @@ public class MainShellController {
     @FXML
     private Button btnDashboard;
     @FXML
+    private Button btnReceptionShiftSchedule;
+    @FXML
+    private Button btnReceptionRoom;
+    @FXML
     private Button btnBooking;
     @FXML
     private VBox bookingSubMenu;
@@ -141,6 +145,7 @@ public class MainShellController {
     private final AuthService authService = new AuthService();
     private final AdministrationService adminService = new AdministrationService();
     private boolean sidebarCollapsed = false;
+    private boolean currentUserReceptionist = false;
 
     @FXML
     public void initialize() {
@@ -160,7 +165,7 @@ public class MainShellController {
         currentActiveBtn = btnDashboard;
         setupProfileMenu();
         startRealtimeClock();
-        loadContent(ViewRoutes.DASHBOARD_HOME);
+        loadContent(currentUserReceptionist ? ViewRoutes.RECEPTION_DASHBOARD : ViewRoutes.DASHBOARD_HOME);
         // LoginLoadingController already preloads module views before opening main shell.
         // Running a second warmup here reloads the same heavy screens and causes UI jank.
     }
@@ -189,6 +194,7 @@ public class MainShellController {
     private void applyRoleBasedMenuVisibility(UserAccount user) {
         try {
             if (user.getStaffId() == null || user.getStaffId().isBlank()) {
+                hideMenuButtons(btnReceptionShiftSchedule, btnReceptionRoom);
                 return;
             }
             Staff staff = adminService.findStaffById(user.getStaffId());
@@ -204,10 +210,14 @@ public class MainShellController {
                     || "Manager".equalsIgnoreCase(roleName)
                     || "Quản lý".equalsIgnoreCase(roleName);
             if (receptionist) {
+                currentUserReceptionist = true;
                 hideMenuGroup(btnHotelManagement, hotelSubMenu);
                 hideMenuButtons(btnStaff, btnAccount, btnShift, btnService, btnSurcharge, btnPromo, btnStat);
+            } else {
+                hideMenuButtons(btnReceptionShiftSchedule, btnReceptionRoom);
             }
             if (manager) {
+                hideMenuButtons(btnReceptionShiftSchedule, btnReceptionRoom);
                 hideMenuGroup(btnBooking, bookingSubMenu);
                 hideMenuGroup(btnStayManagement, staySubMenu);
             }
@@ -376,7 +386,11 @@ public class MainShellController {
         currentActiveBtn = clickedBtn;
 
         if (clickedBtn == btnDashboard) {
-            loadContent(ViewRoutes.DASHBOARD_HOME);
+            loadContent(currentUserReceptionist ? ViewRoutes.RECEPTION_DASHBOARD : ViewRoutes.DASHBOARD_HOME);
+        } else if (clickedBtn == btnReceptionShiftSchedule) {
+            loadContent(ViewRoutes.RECEPTION_SCHEDULE);
+        } else if (clickedBtn == btnReceptionRoom) {
+            loadContent(ViewRoutes.RECEPTION_ROOM);
         } else if (clickedBtn == btnBookingCreate) {
             loadContent(ViewRoutes.BOOKING_HUB);
             showBookingSection("create");
