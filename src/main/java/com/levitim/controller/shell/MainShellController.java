@@ -195,12 +195,35 @@ public class MainShellController {
             if (staff == null) {
                 return;
             }
-            boolean receptionist = "Receptionist".equalsIgnoreCase(staff.getStaffPosition());
+            String staffPosition = staff.getStaffPosition();
+            String roleName = user.getRoleName();
+            boolean receptionist = "Receptionist".equalsIgnoreCase(staffPosition)
+                    || "Receptionist".equalsIgnoreCase(roleName)
+                    || "Lễ tân".equalsIgnoreCase(roleName);
+            boolean manager = "Manager".equalsIgnoreCase(staffPosition)
+                    || "Manager".equalsIgnoreCase(roleName)
+                    || "Quản lý".equalsIgnoreCase(roleName);
             if (receptionist) {
+                hideMenuGroup(btnHotelManagement, hotelSubMenu);
                 hideMenuButtons(btnStaff, btnAccount, btnShift, btnService, btnSurcharge, btnPromo, btnStat);
+            }
+            if (manager) {
+                hideMenuGroup(btnBooking, bookingSubMenu);
+                hideMenuGroup(btnStayManagement, staySubMenu);
             }
         } catch (Exception ignored) {
             // non-fatal
+        }
+    }
+
+    private void hideMenuGroup(Button parent, VBox submenu) {
+        if (parent != null) {
+            parent.setVisible(false);
+            parent.setManaged(false);
+        }
+        if (submenu != null) {
+            submenu.setVisible(false);
+            submenu.setManaged(false);
         }
     }
 
