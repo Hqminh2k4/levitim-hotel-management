@@ -16,5 +16,5 @@ public interface IShiftDAO {
 
     int update(Shift shift) throws SQLException;
 
-    int deleteById(String shiftId) throws SQLException;
+    int deactivateById(String shiftId) throws SQLException;
 }

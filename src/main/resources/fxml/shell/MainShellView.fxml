@@ -69,7 +69,7 @@
                                     maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="10"/>
                             <Button fx:id="btnService" onAction="#handleNav" text="Dịch vụ" styleClass="menu-item, submenu-item"
                                     maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="10"/>
-                            <Button fx:id="btnSurcharge" onAction="#handleNav" text="Cấu hình" styleClass="menu-item, submenu-item"
+                            <Button fx:id="btnSurcharge" onAction="#handleNav" text="Phụ thu" styleClass="menu-item, submenu-item"
                                     maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="10"/>
                             <Button fx:id="btnStaff" onAction="#handleNav" text="Nhân viên" styleClass="menu-item, submenu-item"
                                     maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="10"/>

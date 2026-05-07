@@ -14,7 +14,7 @@
     <center>
         <SplitPane dividerPositions="0.45">
             <VBox spacing="8" style="-fx-padding: 0 12 0 0;">
-                <TableView fx:id="table" prefHeight="500" styleClass="surface-panel">
+                <TableView fx:id="table" prefHeight="500" styleClass="guest-master-table">
                     <columns>
                         <TableColumn fx:id="colCode" text="Mã" prefWidth="100"/>
                         <TableColumn fx:id="colName" text="Tên CT" prefWidth="200"/>
@@ -22,10 +22,10 @@
                     </columns>
                 </TableView>
                 <HBox spacing="8">
-                    <Button fx:id="btnNew" text="Thêm" onAction="#onNew" styleClass="primary-btn"/>
-                    <Button fx:id="btnDel" text="Xóa" onAction="#onDelete" styleClass="danger-btn"/>
+                    <Button fx:id="btnNew" text="Thêm" onAction="#onNew" styleClass="guest-toolbar-btn-emerald"/>
+                    <Button fx:id="btnDel" text="Xóa" onAction="#onDelete" styleClass="booking-danger-btn"/>
                     <Region HBox.hgrow="ALWAYS"/>
-                    <Button text="Tải lại" onAction="#refresh" styleClass="secondary-btn"/>
+                    <Button text="Tải lại" onAction="#refresh" styleClass="guest-toolbar-btn-slate"/>
                 </HBox>
             </VBox>
             <ScrollPane fitToWidth="true" style="-fx-background: transparent;">
@@ -48,7 +48,7 @@
                         <TextArea fx:id="txtCond" prefRowCount="3" wrapText="true" GridPane.rowIndex="6" GridPane.columnIndex="1"
                                   style="-fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-radius: 10; -fx-background-radius: 10;"/>
                     </GridPane>
-                    <HBox alignment="CENTER_RIGHT"><Button fx:id="btnSave" text="Lưu" onAction="#onSave" styleClass="primary-btn"/></HBox>
+                    <HBox alignment="CENTER_RIGHT"><Button fx:id="btnSave" text="Lưu" onAction="#onSave" styleClass="guest-toolbar-btn-emerald"/></HBox>
                     <Label fx:id="lblHint" styleClass="footer-text" wrapText="true"/>
                 </VBox>
             </ScrollPane>

@@ -7,25 +7,18 @@
             fx:controller="com.levitim.controller.admin.SurchargeHubController"
             styleClass="page-root" stylesheets="@../../css/app.css">
     <top>
-        <VBox spacing="8" style="-fx-padding: 0 0 12 0;">
-            <Label text="Cấu hình" styleClass="title-text"/>
+        <VBox spacing="6" styleClass="page-header">
+            <Label text="Phụ thu" styleClass="page-title"/>
+            <Label text="Quản lý phụ thu theo thời gian và tài sản phát sinh" styleClass="page-subtitle"/>
         </VBox>
     </top>
     <center>
-        <TabPane tabClosingPolicy="UNAVAILABLE" styleClass="modern-tab-pane">
-            <Tab text="Cấu hình giá">
-                <content>
-                    <VBox spacing="10" styleClass="surface-panel">
-                        <Label text="Cấu hình giá" style="-fx-font-size: 16px; -fx-font-weight: 800; -fx-text-fill: #4338ca;"/>
-                        <Label text="Khu vực cấu hình giá sẽ được bổ sung ở bước sau." styleClass="sub-text"/>
-                    </VBox>
-                </content>
-            </Tab>
-            <Tab text="Cấu hình phụ thu thời gian">
+        <TabPane tabClosingPolicy="UNAVAILABLE" styleClass="document-tab-pane">
+            <Tab text="Phụ thu theo thời gian">
                 <content>
                     <SplitPane dividerPositions="0.46" styleClass="surface-panel">
                         <VBox spacing="8" style="-fx-padding: 0 12 0 0;">
-                            <TableView fx:id="tblPolicy" prefHeight="480" minHeight="200">
+                            <TableView fx:id="tblPolicy" prefHeight="480" minHeight="200" styleClass="guest-master-table">
                                 <columns>
                                     <TableColumn fx:id="colPolId" text="Mã" prefWidth="100"/>
                                     <TableColumn fx:id="colPolRt" text="Loại phòng" prefWidth="90"/>
@@ -34,10 +27,10 @@
                                 </columns>
                             </TableView>
                             <HBox spacing="8">
-                                <Button fx:id="btnPolNew" text="Thêm" onAction="#onPolicyNew" styleClass="primary-btn"/>
-                                <Button fx:id="btnPolDel" text="Xóa" onAction="#onPolicyDelete" styleClass="danger-btn"/>
+                                <Button fx:id="btnPolNew" text="Thêm" onAction="#onPolicyNew" styleClass="guest-toolbar-btn-emerald"/>
+                                <Button fx:id="btnPolDel" text="Xóa" onAction="#onPolicyDelete" styleClass="booking-danger-btn"/>
                                 <Region HBox.hgrow="ALWAYS"/>
-                                <Button text="Tải lại" onAction="#refreshPolicies" styleClass="secondary-btn"/>
+                                <Button text="Tải lại" onAction="#refreshPolicies" styleClass="guest-toolbar-btn-slate"/>
                             </HBox>
                         </VBox>
                         <ScrollPane fitToWidth="true" style="-fx-background: transparent;">
@@ -67,7 +60,7 @@
                                     <DatePicker fx:id="dpValidTo" GridPane.rowIndex="8" GridPane.columnIndex="1" maxWidth="Infinity"/>
                                 </GridPane>
                                 <HBox alignment="CENTER_RIGHT">
-                                    <Button fx:id="btnPolSave" text="Lưu" onAction="#onPolicySave" styleClass="primary-btn"/>
+                                    <Button fx:id="btnPolSave" text="Lưu" onAction="#onPolicySave" styleClass="guest-toolbar-btn-emerald"/>
                                 </HBox>
                                 <Label fx:id="lblPolHint" styleClass="footer-text" wrapText="true"/>
                             </VBox>
@@ -75,11 +68,11 @@
                     </SplitPane>
                 </content>
             </Tab>
-            <Tab text="Tài sản">
+            <Tab text="Phụ thu tài sản">
                 <content>
                     <SplitPane dividerPositions="0.46" styleClass="surface-panel">
                         <VBox spacing="8" style="-fx-padding: 0 12 0 0;">
-                            <TableView fx:id="tblAsset" prefHeight="480" minHeight="200">
+                            <TableView fx:id="tblAsset" prefHeight="480" minHeight="200" styleClass="guest-master-table">
                                 <columns>
                                     <TableColumn fx:id="colAstId" text="Mã" prefWidth="90"/>
                                     <TableColumn fx:id="colAstName" text="Tên" prefWidth="200"/>
@@ -89,10 +82,10 @@
                                 </columns>
                             </TableView>
                             <HBox spacing="8">
-                                <Button fx:id="btnAstNew" text="Thêm" onAction="#onAssetNew" styleClass="primary-btn"/>
-                                <Button fx:id="btnAstDel" text="Xóa" onAction="#onAssetDelete" styleClass="danger-btn"/>
+                                <Button fx:id="btnAstNew" text="Thêm" onAction="#onAssetNew" styleClass="guest-toolbar-btn-emerald"/>
+                                <Button fx:id="btnAstDel" text="Xóa" onAction="#onAssetDelete" styleClass="booking-danger-btn"/>
                                 <Region HBox.hgrow="ALWAYS"/>
-                                <Button text="Tải lại" onAction="#refreshAssets" styleClass="secondary-btn"/>
+                                <Button text="Tải lại" onAction="#refreshAssets" styleClass="guest-toolbar-btn-slate"/>
                             </HBox>
                         </VBox>
                         <ScrollPane fitToWidth="true" style="-fx-background: transparent;">
@@ -118,20 +111,12 @@
                                     <CheckBox fx:id="chkAstActive" selected="true" GridPane.rowIndex="6" GridPane.columnIndex="1"/>
                                 </GridPane>
                                 <HBox alignment="CENTER_RIGHT">
-                                    <Button fx:id="btnAstSave" text="Lưu" onAction="#onAssetSave" styleClass="primary-btn"/>
+                                    <Button fx:id="btnAstSave" text="Lưu" onAction="#onAssetSave" styleClass="guest-toolbar-btn-emerald"/>
                                 </HBox>
                                 <Label fx:id="lblAstHint" styleClass="footer-text" wrapText="true"/>
                             </VBox>
                         </ScrollPane>
                     </SplitPane>
-                </content>
-            </Tab>
-            <Tab text="Cấu hình tiền định mức ca">
-                <content>
-                    <VBox spacing="10" styleClass="surface-panel">
-                        <Label text="Cấu hình tiền định mức ca" style="-fx-font-size: 16px; -fx-font-weight: 800; -fx-text-fill: #4338ca;"/>
-                        <Label text="Khu vực cấu hình định mức ca sẽ được bổ sung ở bước sau." styleClass="sub-text"/>
-                    </VBox>
                 </content>
             </Tab>
         </TabPane>

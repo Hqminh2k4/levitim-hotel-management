@@ -15,9 +15,9 @@
                 <Label text="Đến" styleClass="form-label"/>
                 <DatePicker fx:id="dpTo" prefWidth="140"/>
                 <ComboBox fx:id="cbPreset" promptText="Nhanh" prefWidth="160"/>
-                <Button text="Áp dụng" onAction="#onApplyRange" styleClass="primary-btn"/>
+                <Button text="Áp dụng" onAction="#onApplyRange" styleClass="guest-toolbar-btn-indigo"/>
                 <Region HBox.hgrow="ALWAYS"/>
-                <Button text="Làm mới tab" onAction="#refreshCurrentTab" styleClass="secondary-btn"/>
+                <Button text="Làm mới tab" onAction="#refreshCurrentTab" styleClass="guest-toolbar-btn-slate"/>
             </HBox>
         </VBox>
     </top>
@@ -33,7 +33,7 @@
                                 <VBox fx:id="revenueBarsBox" spacing="6" style="-fx-padding: 4 8 12 8;"/>
                             </ScrollPane>
                         </VBox>
-                        <TableView fx:id="tblDay" minHeight="200">
+                        <TableView fx:id="tblDay" minHeight="200" styleClass="guest-master-table">
                             <columns>
                                 <TableColumn fx:id="colDay" text="Ngày" prefWidth="120"/>
                                 <TableColumn fx:id="colDayAmt" text="Net thanh toán" prefWidth="220"/>
@@ -49,7 +49,7 @@
                             <Label text="Cách nhóm:" styleClass="form-label"/>
                             <ComboBox fx:id="cbStaffMode" prefWidth="280"/>
                         </HBox>
-                        <TableView fx:id="tblStaff" VBox.vgrow="ALWAYS" minHeight="400" styleClass="surface-panel">
+                        <TableView fx:id="tblStaff" VBox.vgrow="ALWAYS" minHeight="400" styleClass="guest-master-table">
                             <columns>
                                 <TableColumn fx:id="colStaffName" text="Nhân viên / Ca" prefWidth="420"/>
                                 <TableColumn fx:id="colStaffAmt" text="Tổng net" prefWidth="200"/>
@@ -60,7 +60,7 @@
             </Tab>
             <Tab text="Theo dịch vụ (dòng HĐ)">
                 <content>
-                    <TableView fx:id="tblSvc" prefHeight="520" styleClass="surface-panel">
+                    <TableView fx:id="tblSvc" prefHeight="520" styleClass="guest-master-table">
                         <columns>
                             <TableColumn fx:id="colSvcLabel" text="Mô tả" prefWidth="320"/>
                             <TableColumn fx:id="colSvcAmt" text="Tổng" prefWidth="160"/>
@@ -70,7 +70,7 @@
             </Tab>
             <Tab text="Theo loại phòng">
                 <content>
-                    <TableView fx:id="tblRt" prefHeight="520" styleClass="surface-panel">
+                    <TableView fx:id="tblRt" prefHeight="520" styleClass="guest-master-table">
                         <columns>
                             <TableColumn fx:id="colRtName" text="Loại phòng" prefWidth="220"/>
                             <TableColumn fx:id="colRtAmt" text="Tiền phòng (dòng HĐ)" prefWidth="200"/>
