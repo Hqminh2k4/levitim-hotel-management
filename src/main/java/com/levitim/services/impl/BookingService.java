@@ -786,28 +786,16 @@ public class BookingService implements IBookingService {
             BigDecimal currentRefund = currentDeposit
                     .multiply(rule.refundPercent())
                     .divide(HUNDRED, 2, RoundingMode.HALF_UP);
-            List<ReservationDetail> detailsBeforeCancel = reservationDetailDAO.findByReservationId(r.getReservationId());
-            boolean allCancelledAfterThis = detailsBeforeCancel.stream()
-                    .allMatch(x -> detailId.equals(x.getDetailId()) || "Cancelled".equals(x.getStatusRD()));
             String cancellationInvoiceShiftId = null;
-            if (allCancelledAfterThis) {
-                BigDecimal retentionAfterCancel = currentDeposit.subtract(currentRefund).setScale(2, RoundingMode.HALF_UP);
-                for (ReservationDetail det : detailsBeforeCancel) {
-                    if (detailId.equals(det.getDetailId()) || !"Cancelled".equals(det.getStatusRD())) {
-                        continue;
-                    }
-                    BigDecimal dep = depositReceiptDAO.sumDepositAmountForDetail(det.getDetailId());
-                    BigDecimal ref = refundReceiptDAO.sumRefundedForReservationDetail(det.getDetailId());
-                    retentionAfterCancel = retentionAfterCancel.add(dep.subtract(ref).setScale(2, RoundingMode.HALF_UP));
-                }
-                if (retentionAfterCancel.compareTo(BigDecimal.ZERO) > 0 && !invoiceDAO.existsForReservation(r.getReservationId())) {
-                    BigDecimal requiredRetention = retentionAfterCancel.setScale(0, RoundingMode.HALF_UP);
-                    cancellationInvoiceShiftId = shiftRecordDAO.findOpenRecordIdForStaff(sid)
-                            .orElseThrow(() -> new ServiceException(
-                                    "Không có ca làm đang mở cho nhân viên. Trường hợp hủy này có doanh thu giữ cọc "
-                                            + requiredRetention
-                                            + "đ nên cần mở ca trước khi xác nhận hoàn tiền."));
-                }
+            BigDecimal retentionAfterCancel = currentDeposit.subtract(currentRefund).setScale(2, RoundingMode.HALF_UP);
+            boolean hasRetentionAfterCancel = retentionAfterCancel.compareTo(BigDecimal.ZERO) > 0;
+            if (hasRetentionAfterCancel && !invoiceDAO.existsForReservation(r.getReservationId())) {
+                BigDecimal requiredRetention = retentionAfterCancel.setScale(0, RoundingMode.HALF_UP);
+                cancellationInvoiceShiftId = resolveOpenShiftIdForRevenue(sid)
+                        .orElseThrow(() -> new ServiceException(
+                                "Không có ca làm đang mở. Trường hợp hủy này có doanh thu giữ cọc "
+                                        + requiredRetention
+                                        + "đ nên cần mở ca trước khi xác nhận hoàn tiền."));
             }
             for (DepositReceiptSlice s : slices) {
                 BigDecimal refundAmt = s.depositAmount()
@@ -833,6 +821,8 @@ public class BookingService implements IBookingService {
             boolean allCancelled = fresh.stream().allMatch(x -> "Cancelled".equals(x.getStatusRD()));
             if (allCancelled) {
                 reservationDAO.updateStatusReservation(resId, "Cancelled");
+            }
+            if (hasRetentionAfterCancel || allCancelled) {
                 issueCancellationRetentionInvoiceIfNeeded(resId, sid, fresh, r, cancellationInvoiceShiftId);
             }
         } catch (ServiceException e) {
@@ -1587,22 +1577,24 @@ public class BookingService implements IBookingService {
     }
 
     /**
-     * Một {@code Invoice} duy nhất / {@code reservationId}: chỉ tạo khi mọi chi tiết đã Cancelled và chưa có hóa đơn.
+     * Một {@code Invoice} duy nhất / {@code reservationId}: lập khi phát sinh doanh thu giữ cọc và chưa có hóa đơn.
      */
     private void issueCancellationRetentionInvoiceIfNeeded(String reservationId,
                                                           String staffId,
                                                           List<ReservationDetail> detailsAfterCancel,
                                                           Reservation reservation,
                                                           String prevalidatedShiftId) throws SQLException {
-        if (invoiceDAO.existsForReservation(reservationId)) {
-            return;
-        }
         BigDecimal totalRetention = BigDecimal.ZERO;
         BigDecimal totalDeposits = BigDecimal.ZERO;
         BigDecimal totalRefunded = BigDecimal.ZERO;
         List<ReservationDetail> lines = new ArrayList<>();
+        Optional<String> existingInvoiceId = invoiceDAO.findInvoiceIdByReservation(reservationId);
         for (ReservationDetail det : detailsAfterCancel) {
             if (!"Cancelled".equals(det.getStatusRD())) {
+                continue;
+            }
+            if (existingInvoiceId.isPresent()
+                    && invoiceDetailDAO.existsLine(existingInvoiceId.get(), det.getDetailId(), "RoomCharge", det.getDetailId())) {
                 continue;
             }
             BigDecimal dep = depositReceiptDAO.sumDepositAmountForDetail(det.getDetailId());
@@ -1618,27 +1610,34 @@ public class BookingService implements IBookingService {
         if (totalRetention.compareTo(BigDecimal.ZERO) <= 0) {
             return;
         }
-        String shiftId = prevalidatedShiftId != null && !prevalidatedShiftId.isBlank()
-                ? prevalidatedShiftId
-                : shiftRecordDAO.findOpenRecordIdForStaff(staffId)
-                        .orElseThrow(() -> new ServiceException(
-                                "Không có ca làm đang mở cho nhân viên. Cần mở ca trước khi lập hóa đơn giữ cọc sau hủy."));
-        String invId = BookingIds.prefixed("INV");
-        invoiceDAO.insertInvoice(
-                invId,
-                shiftId,
-                reservationId,
-                null,
-                null,
-                totalRetention,
-                BigDecimal.ZERO,
-                BigDecimal.ZERO,
-                BigDecimal.ZERO,
-                totalDeposits,
-                totalRefunded,
-                BigDecimal.ZERO,
-                false,
-                "Hóa đơn giữ cọc sau hủy toàn bộ phiếu đặt trước (doanh thu phần không hoàn).");
+        LocalDateTime invoiceTime = LocalDateTime.now();
+        String invId;
+        if (existingInvoiceId.isPresent()) {
+            invId = existingInvoiceId.get();
+            invoiceDAO.addCancellationRetentionTotals(invId, totalRetention, totalDeposits, totalRefunded, totalRetention);
+        } else {
+            String shiftId = prevalidatedShiftId != null && !prevalidatedShiftId.isBlank()
+                    ? prevalidatedShiftId
+                    : resolveOpenShiftIdForRevenue(staffId)
+                            .orElseThrow(() -> new ServiceException(
+                                    "Không có ca làm đang mở. Cần mở ca trước khi lập hóa đơn giữ cọc sau hủy."));
+            invId = BookingIds.prefixed("INV");
+            invoiceDAO.insertInvoice(
+                    invId,
+                    shiftId,
+                    reservationId,
+                    invoiceTime,
+                    null,
+                    totalRetention,
+                    BigDecimal.ZERO,
+                    BigDecimal.ZERO,
+                    BigDecimal.ZERO,
+                    totalDeposits,
+                    totalRefunded,
+                    totalRetention,
+                    false,
+                    "Hóa đơn giữ cọc sau hủy phòng đặt trước (doanh thu phần không hoàn).");
+        }
         LocalDateTime in = reservation.getExpectedCheckIn();
         LocalDateTime out = reservation.getExpectedCheckOut();
         for (ReservationDetail det : lines) {
@@ -1661,6 +1660,18 @@ public class BookingService implements IBookingService {
                     out,
                     null);
         }
+    }
+
+    private Optional<String> resolveOpenShiftIdForRevenue(String staffId) throws SQLException {
+        Optional<String> own = shiftRecordDAO.findOpenRecordIdForStaff(staffId);
+        if (own.isPresent()) {
+            return own;
+        }
+        Optional<String> latest = shiftRecordDAO.findLatestOpenRecordId();
+        if (latest.isPresent()) {
+            return latest;
+        }
+        return Optional.empty();
     }
 
     private void issueNoShowDepositInvoiceIfNeeded(String reservationId,

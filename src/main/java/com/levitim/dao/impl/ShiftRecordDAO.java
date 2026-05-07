@@ -64,6 +64,14 @@ public class ShiftRecordDAO implements IShiftRecordDAO {
             ORDER BY workingDate DESC, recordId DESC
             """;
 
+    private static final String SELECT_LATEST_OPEN = """
+            SELECT TOP 1 recordId
+            FROM ShiftRecord
+            WHERE actualOpenTime IS NOT NULL
+              AND actualCloseTime IS NULL
+            ORDER BY actualOpenTime DESC, workingDate DESC, recordId DESC
+            """;
+
     @Override
     public List<ShiftRecord> findAllOrdered() throws SQLException {
         try (Connection conn = DatabaseConnection.getConnection();
@@ -161,6 +169,18 @@ public class ShiftRecordDAO implements IShiftRecordDAO {
                 }
                 return Optional.empty();
             }
+        }
+    }
+
+    @Override
+    public Optional<String> findLatestOpenRecordId() throws SQLException {
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(SELECT_LATEST_OPEN);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                return Optional.of(rs.getString("recordId"));
+            }
+            return Optional.empty();
         }
     }
 

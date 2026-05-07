@@ -1109,6 +1109,20 @@
     -fx-text-fill: #3b62d8;
 }
 
+.refund-retention-invoice {
+    -fx-background-color: #fffaf2;
+    -fx-border-color: #fed7aa;
+    -fx-border-radius: 8px;
+    -fx-background-radius: 8px;
+    -fx-padding: 18;
+}
+
+.refund-invoice-amount {
+    -fx-font-size: 22px;
+    -fx-font-weight: 900;
+    -fx-text-fill: #ea580c;
+}
+
 .status-dat-truoc {
     -fx-background-color: linear-gradient(to bottom right, #6366f1, #4f46e5);
 }

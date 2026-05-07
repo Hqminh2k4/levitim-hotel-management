@@ -25,4 +25,6 @@ public interface IShiftRecordDAO {
      * Ca đang mở: đã mở ca ({@code actualOpenTime} not null) và chưa đóng ({@code actualCloseTime} null).
      */
     Optional<String> findOpenRecordIdForStaff(String staffId) throws SQLException;
+
+    Optional<String> findLatestOpenRecordId() throws SQLException;
 }

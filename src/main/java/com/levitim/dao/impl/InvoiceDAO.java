@@ -317,6 +317,36 @@ public class InvoiceDAO implements IInvoiceDAO {
         return Optional.empty();
     }
 
+    private static final String ADD_CANCELLATION_RETENTION_TOTALS = """
+            UPDATE Invoice
+            SET totalRoomCharge = totalRoomCharge + ?,
+                totalDepositCollected = totalDepositCollected + ?,
+                totalRefunded = totalRefunded + ?,
+                netPayableAmount = netPayableAmount + ?,
+                paymentDate = COALESCE(paymentDate, CURRENT_TIMESTAMP)
+            WHERE invoiceId = ?
+            """;
+
+    @Override
+    public void addCancellationRetentionTotals(String invoiceId,
+                                               BigDecimal roomChargeDelta,
+                                               BigDecimal depositDelta,
+                                               BigDecimal refundedDelta,
+                                               BigDecimal netPayableDelta) throws SQLException {
+        if (invoiceId == null || invoiceId.isBlank()) {
+            return;
+        }
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(ADD_CANCELLATION_RETENTION_TOTALS)) {
+            ps.setBigDecimal(1, nz(roomChargeDelta));
+            ps.setBigDecimal(2, nz(depositDelta));
+            ps.setBigDecimal(3, nz(refundedDelta));
+            ps.setBigDecimal(4, nz(netPayableDelta));
+            ps.setString(5, invoiceId.trim());
+            ps.executeUpdate();
+        }
+    }
+
     private static final String SUM_NET_BY_DAY = """
             SELECT CAST(issueDate AS DATE) AS d, SUM(netPayableAmount) AS amt
             FROM Invoice

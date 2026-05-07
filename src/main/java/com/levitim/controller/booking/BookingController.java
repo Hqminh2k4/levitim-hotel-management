@@ -509,6 +509,12 @@ public class BookingController {
     @FXML
     private TextField txtCheckinIdentity;
     @FXML
+    private TextField txtCheckinGuestPhone;
+    @FXML
+    private VBox vboxCheckinGuestRows;
+    @FXML
+    private Label lblCheckinGuestStatus;
+    @FXML
     private Label lblCheckinValidation;
     @FXML
     private Label lblDetailReservationDetailId;
@@ -535,6 +541,7 @@ public class BookingController {
     /** Khách đại diện (LEADER) sau khi lưu — dùng cho phiếu thu cọc / hiển thị. */
     private Guest modalSelectedGuest;
     private final List<ModalGuestRow> modalGuestRows = new ArrayList<>();
+    private final List<Guest> checkinGuestRows = new ArrayList<>();
     private boolean suppressLeaderCascade;
     /** Khi true, lần mở modal kế tiếp chỉ hiện tab vãng lai (gọi từ lưới walk-in). */
     private boolean openNextBookingModalAsWalkInOnly;
@@ -595,6 +602,8 @@ public class BookingController {
     private String pendingDepositReservationId;
     private boolean depositPaymentBankTransfer = true;
     private boolean depositModeQr = true;
+    private boolean depositBankTransferConfirmed;
+    private boolean depositPaymentProcessing;
 
     /** Loại phòng trong bộ lọc Gantt (tab Đặt trước). */
     private final List<RoomTypeSummaryDto> ganttRoomTypeSummaries = new ArrayList<>();
@@ -1094,14 +1103,19 @@ public class BookingController {
         if (txtCheckinIdentity != null) {
             txtCheckinIdentity.clear();
         }
+        clearCheckinGuestRows();
+        if (txtCheckinGuestPhone != null) {
+            txtCheckinGuestPhone.clear();
+        }
+        setCheckinGuestStatus("", false);
         hideCheckinValidation();
         if (overlayCheckinForm != null) {
             overlayCheckinForm.setManaged(true);
             overlayCheckinForm.setVisible(true);
             overlayCheckinForm.toFront();
         }
-        if (txtCheckinIdentity != null) {
-            Platform.runLater(txtCheckinIdentity::requestFocus);
+        if (txtCheckinGuestPhone != null) {
+            Platform.runLater(txtCheckinGuestPhone::requestFocus);
         }
     }
 
@@ -1111,6 +1125,11 @@ public class BookingController {
         if (txtCheckinIdentity != null) {
             txtCheckinIdentity.clear();
         }
+        clearCheckinGuestRows();
+        if (txtCheckinGuestPhone != null) {
+            txtCheckinGuestPhone.clear();
+        }
+        setCheckinGuestStatus("", false);
         hideCheckinValidation();
         if (overlayCheckinForm != null) {
             overlayCheckinForm.setVisible(false);
@@ -1125,12 +1144,18 @@ public class BookingController {
             closeCheckinModal();
             return;
         }
-        String identity = txtCheckinIdentity != null ? nz(txtCheckinIdentity.getText()).trim() : "";
-        if (identity.isBlank()) {
-            showCheckinValidation("Vui lòng nhập CCCD / hộ chiếu.");
-            if (txtCheckinIdentity != null) {
-                Platform.runLater(txtCheckinIdentity::requestFocus);
+        if (checkinGuestRows.isEmpty()) {
+            showCheckinValidation("Vui lòng thêm ít nhất một khách nhận phòng.");
+            if (txtCheckinGuestPhone != null) {
+                Platform.runLater(txtCheckinGuestPhone::requestFocus);
             }
+            return;
+        }
+        Optional<Guest> invalidGuest = checkinGuestRows.stream()
+                .filter(g -> g.getGuestId() == null || g.getGuestId().isBlank())
+                .findFirst();
+        if (invalidGuest.isPresent()) {
+            showCheckinValidation("Khách nhận phòng phải được chọn từ hồ sơ khách hàng có mã hệ thống.");
             return;
         }
         hideCheckinValidation();
@@ -1140,15 +1165,149 @@ public class BookingController {
             return;
         }
         try {
-            bookingService.checkInPreBookedDetailByIdentity(
+            bookingService.checkInPreBookedDetail(
                     row.getReservationDetailId(),
-                    user.getStaffId(),
-                    identity);
+                    user.getStaffId());
+            for (Guest guest : checkinGuestRows) {
+                bookingService.addGuestToStayingDetail(
+                        row.getReservationId(),
+                        row.getReservationDetailId(),
+                        guest.getGuestId(),
+                        row.getBookingType());
+            }
             closeCheckinModal();
             reloadData();
         } catch (ServiceException ex) {
             ModalUtils.showError("Nhận phòng", ex.getMessage());
         }
+    }
+
+    @FXML
+    public void handleCheckinCustomer(ActionEvent event) {
+        String keyword = txtCheckinGuestPhone != null ? txtCheckinGuestPhone.getText() : null;
+        if (keyword == null || keyword.trim().isBlank()) {
+            showCheckinValidation("Nhập SĐT hoặc CCCD để tra cứu khách.");
+            return;
+        }
+        try {
+            List<Guest> guests = guestService.searchGuests(keyword.trim(), 20);
+            if (guests.isEmpty()) {
+                setCheckinGuestStatus("Không tìm thấy khách khớp SĐT/CCCD.", true);
+                return;
+            }
+            Guest best = guests.stream()
+                    .filter(g -> keyword.trim().equalsIgnoreCase(nz(g.getPhone()))
+                            || keyword.trim().equalsIgnoreCase(nz(g.getIdentityCard())))
+                    .findFirst()
+                    .orElse(guests.get(0));
+            if (best.getGuestId() == null || best.getGuestId().isBlank()) {
+                showCheckinValidation("Khách tìm được chưa có mã hệ thống.");
+                return;
+            }
+            if (isCheckinGuestAlreadyAdded(best)) {
+                setCheckinGuestStatus("Khách đã có trong danh sách nhận phòng.", true);
+                return;
+            }
+            addCheckinGuest(best);
+            hideCheckinValidation();
+            setCheckinGuestStatus("Đã thêm khách: " + nz(best.getFullName()), true);
+        } catch (ServiceException ex) {
+            ModalUtils.showError("Tra cứu khách", ex.getMessage());
+        }
+    }
+
+    @FXML
+    public void goToCustomerModuleForCheckin(ActionEvent event) {
+        MainShellController shell = MainShellController.getInstance();
+        if (shell == null) {
+            ModalUtils.showError("Điều hướng", "Không mở được màn hình khách hàng.");
+            return;
+        }
+        BookingGuestPickerContext.beginPick(this::applyCheckinGuestsFromCustomerPicker);
+        shell.showCustomerListFromBookingPicker();
+    }
+
+    private void applyCheckinGuestsFromCustomerPicker(List<Guest> guests) {
+        if (guests == null || guests.isEmpty()) {
+            return;
+        }
+        int added = 0;
+        for (Guest guest : guests) {
+            if (guest != null
+                    && guest.getGuestId() != null
+                    && !guest.getGuestId().isBlank()
+                    && !isCheckinGuestAlreadyAdded(guest)) {
+                addCheckinGuest(guest);
+                added++;
+            }
+        }
+        hideCheckinValidation();
+        setCheckinGuestStatus(added > 0
+                ? "Đã thêm " + added + " khách từ danh sách."
+                : "Các khách đã chọn đều có trong danh sách nhận phòng.", true);
+        if (overlayCheckinForm != null) {
+            overlayCheckinForm.setManaged(true);
+            overlayCheckinForm.setVisible(true);
+            overlayCheckinForm.toFront();
+        }
+    }
+
+    private void addCheckinGuest(Guest guest) {
+        if (guest == null) {
+            return;
+        }
+        checkinGuestRows.add(guest);
+        renderCheckinGuestRows();
+    }
+
+    private boolean isCheckinGuestAlreadyAdded(Guest guest) {
+        if (guest == null || guest.getGuestId() == null || guest.getGuestId().isBlank()) {
+            return false;
+        }
+        return checkinGuestRows.stream().anyMatch(g -> guest.getGuestId().equals(g.getGuestId()));
+    }
+
+    private void clearCheckinGuestRows() {
+        checkinGuestRows.clear();
+        renderCheckinGuestRows();
+    }
+
+    private void renderCheckinGuestRows() {
+        if (vboxCheckinGuestRows == null) {
+            return;
+        }
+        vboxCheckinGuestRows.getChildren().clear();
+        for (Guest guest : checkinGuestRows) {
+            HBox row = new HBox(10);
+            row.setAlignment(Pos.CENTER_LEFT);
+            row.getStyleClass().add("booking-modal-guest-row");
+
+            Label name = new Label(nz(guest.getFullName()).isBlank() ? "Khách hàng" : nz(guest.getFullName()));
+            name.setMinWidth(150);
+            name.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(name, Priority.ALWAYS);
+            Label phone = new Label(nz(guest.getPhone()).isBlank() ? "—" : nz(guest.getPhone()));
+            phone.setMinWidth(105);
+            Label identity = new Label(nz(guest.getIdentityCard()).isBlank() ? "—" : nz(guest.getIdentityCard()));
+            identity.setMinWidth(120);
+            Button remove = new Button("Xóa");
+            remove.getStyleClass().add("booking-danger-btn");
+            remove.setOnAction(e -> {
+                checkinGuestRows.remove(guest);
+                renderCheckinGuestRows();
+            });
+            row.getChildren().addAll(name, phone, identity, remove);
+            vboxCheckinGuestRows.getChildren().add(row);
+        }
+    }
+
+    private void setCheckinGuestStatus(String message, boolean visible) {
+        if (lblCheckinGuestStatus == null) {
+            return;
+        }
+        lblCheckinGuestStatus.setText(nz(message));
+        lblCheckinGuestStatus.setVisible(visible);
+        lblCheckinGuestStatus.setManaged(visible);
     }
 
     private void showCheckinValidation(String message) {
@@ -1772,10 +1931,11 @@ public class BookingController {
         }
         if (btnConfirmPayment != null) {
             btnConfirmPayment.setText("✓ Xác nhận đã thanh toán");
-            btnConfirmPayment.setStyle("-fx-background-color: #94a3b8; -fx-background-radius: 6px; -fx-border-radius: 6px; -fx-padding: 10 30; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 14px; -fx-opacity: 1;");
         }
         depositPaymentBankTransfer = true;
         depositModeQr = true;
+        depositBankTransferConfirmed = false;
+        depositPaymentProcessing = false;
         applyDepositPaneVisibility();
         refreshDepositTransferQr();
         updateDepositCashChangeDisplay();
@@ -2149,6 +2309,12 @@ public class BookingController {
         if (!ok) {
             return;
         }
+        for (PendingDepositRowDto line : pendingLines) {
+            CancellationRefundPreview preview = buildCancellationRefundPreview(line);
+            if (!showCancellationRefundDialog(line, preview)) {
+                return;
+            }
+        }
         String staffId = currentStaffIdOrNull();
         if (staffId == null) {
             return;
@@ -2290,10 +2456,18 @@ public class BookingController {
                 refundMoneyRow("Doanh thu giữ cọc", preview.retentionAmount(), "refund-total-retention")
         );
 
-        Label warning = new Label("Chỉ sau khi bấm Xác nhận hoàn tiền, hệ thống mới lưu phiếu hoàn, hủy chi tiết đặt phòng và chuyển phòng về trống.");
+        VBox retentionInvoice = buildCancellationRetentionInvoiceSection(row, preview);
+
+        Label warning = new Label(preview.retentionAmount().compareTo(BigDecimal.ZERO) > 0
+                ? "Phiếu này có phần cọc chuyển thành doanh thu. Khi bấm Xác nhận hoàn tiền, hệ thống sẽ lưu phiếu hoàn, lưu hóa đơn doanh thu giữ cọc vào chứng từ, hủy chi tiết đặt phòng và chuyển phòng về trống."
+                : "Chỉ sau khi bấm Xác nhận hoàn tiền, hệ thống mới lưu phiếu hoàn, hủy chi tiết đặt phòng và chuyển phòng về trống.");
         warning.setWrapText(true);
         warning.getStyleClass().add("refund-voucher-note");
-        body.getChildren().addAll(infoGrid, detailSection, stayLine, totals, warning);
+        body.getChildren().addAll(infoGrid, detailSection, stayLine, totals);
+        if (retentionInvoice != null) {
+            body.getChildren().add(retentionInvoice);
+        }
+        body.getChildren().add(warning);
         content.getChildren().addAll(header, body);
 
         ScrollPane scroll = new ScrollPane(content);
@@ -2322,6 +2496,48 @@ public class BookingController {
         });
         Optional<ButtonType> result = dialog.showAndWait();
         return result.isPresent() && result.get() == okType;
+    }
+
+    private VBox buildCancellationRetentionInvoiceSection(PendingDepositRowDto row, CancellationRefundPreview preview) {
+        if (preview == null || preview.retentionAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            return null;
+        }
+        VBox section = new VBox(14);
+        section.getStyleClass().add("refund-retention-invoice");
+
+        HBox head = new HBox(12);
+        head.setAlignment(Pos.CENTER_LEFT);
+        VBox text = new VBox(3);
+        Label title = refundSectionTitle("HÓA ĐƠN DOANH THU GIỮ CỌC");
+        Label subtitle = new Label("Hóa đơn được lập riêng cho phần tiền cọc không hoàn, không cần phương thức thanh toán.");
+        subtitle.setWrapText(true);
+        subtitle.getStyleClass().add("refund-voucher-muted");
+        text.getChildren().addAll(title, subtitle);
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        Label amount = new Label(vndFormat.format(preview.retentionAmount()) + "đ");
+        amount.getStyleClass().add("refund-invoice-amount");
+        head.getChildren().addAll(text, spacer, amount);
+
+        HBox infoGrid = new HBox(44);
+        infoGrid.getChildren().addAll(
+                buildRefundInfoColumn("THÔNG TIN PHIẾU ĐẶT",
+                        "Mã phiếu đặt phòng", nz(row.getReservationId()),
+                        "Mã chi tiết đặt phòng", nz(row.getReservationDetailId()),
+                        "Khách đại diện", nz(row.getRepresentativeGuestName()).isBlank() ? "—" : nz(row.getRepresentativeGuestName()),
+                        "Số điện thoại", nz(row.getRepresentativeGuestPhone()).isBlank() ? "—" : nz(row.getRepresentativeGuestPhone())),
+                buildRefundInfoColumn("THÔNG TIN HÓA ĐƠN",
+                        "Lý do", "Hủy phòng, chuyển phần cọc không hoàn thành doanh thu",
+                        "Thời điểm hủy", preview.hoursBeforeCheckIn() + " giờ trước nhận phòng",
+                        "Phòng", displayRoomNameForId(row.getRoomId()),
+                        "Loại phòng", resolveRoomTypeNameForAvailableCard(row.getRoomId()))
+        );
+
+        VBox total = new VBox(0);
+        total.getStyleClass().add("refund-voucher-total-box");
+        total.getChildren().add(refundMoneyRow("Số tiền ghi nhận doanh thu", preview.retentionAmount(), "refund-total-retention"));
+        section.getChildren().addAll(head, infoGrid, total);
+        return section;
     }
 
     private VBox buildRefundInfoColumn(String title, String... labelValuePairs) {
@@ -3323,15 +3539,16 @@ public class BookingController {
         }
         depositPaymentBankTransfer = true;
         depositModeQr = true;
+        depositBankTransferConfirmed = false;
+        depositPaymentProcessing = false;
         applyDepositPaneVisibility();
         refreshDepositTransferQr();
         if (lblPaymentStatus != null) {
-            lblPaymentStatus.setText("Chọn phương thức và xác nhận sau khi đã thu đủ cọc.");
+            lblPaymentStatus.setText("Chuyển khoản — chờ PayOS xác nhận tiền vào.");
             lblPaymentStatus.setStyle("-fx-text-fill: #f59e0b; -fx-font-weight: bold; -fx-font-size: 13px;");
         }
         if (btnConfirmPayment != null) {
             btnConfirmPayment.setText("✓ Xác nhận đã thanh toán");
-            btnConfirmPayment.setStyle("-fx-background-color: #94a3b8; -fx-background-radius: 6px; -fx-border-radius: 6px; -fx-padding: 10 30; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 14px; -fx-opacity: 1;");
         }
         updateDepositConfirmButtonState();
     }
@@ -3393,7 +3610,7 @@ public class BookingController {
         boolean ok;
         if (depositPaymentBankTransfer) {
             if (depositModeQr) {
-                ok = true;
+                ok = depositBankTransferConfirmed;
             } else {
                 ok = txtDepositTransferNote != null && !txtDepositTransferNote.getText().isBlank();
             }
@@ -3401,7 +3618,29 @@ public class BookingController {
             BigDecimal rec = parseMoneyVnd(txtDepositCashReceived != null ? txtDepositCashReceived.getText() : "");
             ok = pendingDepositTotal != null && rec.compareTo(pendingDepositTotal) >= 0;
         }
+        ok = ok && !depositPaymentProcessing;
         btnConfirmPayment.setDisable(!ok);
+        btnConfirmPayment.setStyle(ok
+                ? "-fx-background-color: #16a34a; -fx-background-radius: 6px; -fx-border-radius: 6px; -fx-padding: 10 30; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 14px; -fx-opacity: 1;"
+                : "-fx-background-color: #94a3b8; -fx-background-radius: 6px; -fx-border-radius: 6px; -fx-padding: 10 30; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 14px; -fx-opacity: 1;");
+    }
+
+    /**
+     * Điểm móc cho luồng PayOS: chỉ khi gateway báo đã thanh toán thì mới mở nút xác nhận.
+     */
+    public void markDepositBankTransferConfirmed(String reservationId) {
+        if (reservationId != null
+                && pendingDepositReservationId != null
+                && !reservationId.isBlank()
+                && !pendingDepositReservationId.equalsIgnoreCase(reservationId.trim())) {
+            return;
+        }
+        depositBankTransferConfirmed = true;
+        if (lblPaymentStatus != null) {
+            lblPaymentStatus.setText("✓ PayOS đã xác nhận tiền vào. Có thể xác nhận thanh toán.");
+            lblPaymentStatus.setStyle("-fx-text-fill: #16a34a; -fx-font-weight: bold; -fx-font-size: 13px;");
+        }
+        updateDepositConfirmButtonState();
     }
 
     private static BigDecimal parseMoneyVnd(String raw) {
@@ -3435,6 +3674,8 @@ public class BookingController {
         pendingDepositSplits.clear();
         pendingDepositTotal = BigDecimal.ZERO;
         pendingDepositReservationId = null;
+        depositBankTransferConfirmed = false;
+        depositPaymentProcessing = false;
     }
 
     private LocalDateTime[] resolveStayWindowFromModal(boolean walkinTab) {
@@ -5217,6 +5458,10 @@ public class BookingController {
             walkinActionsPopup.getStyleClass().add("walkin-action-popup");
         }
         fillWalkinContextMenu(walkinActionsPopup, ctx);
+        if (walkinActionsPopup.getItems().isEmpty()) {
+            walkinActionsPopup.hide();
+            return;
+        }
         walkinActionsPopup.show(box, e.getScreenX(), e.getScreenY());
     }
 
@@ -5273,14 +5518,7 @@ public class BookingController {
         }
         switch (ctx.mode()) {
             case EMPTY -> {
-                MenuItem book = new MenuItem("Đặt phòng");
-                boolean vacant = "Vacant".equalsIgnoreCase(ctx.roomStatus());
-                book.setDisable(!vacant);
-                book.setOnAction(ev -> performWalkInBook(ctx.roomId()));
-                if (!vacant) {
-                    book.setStyle("-fx-opacity: 0.6;");
-                }
-                m.getItems().add(book);
+                // Khách vãng lai dùng nút nhận phòng trên ô/phía trên màn hình, không mở menu nhỏ khi bấm phòng trống.
             }
             case IN_STAY -> {
                 PendingDepositRowDto row = ctx.walkInRow();
@@ -6446,6 +6684,12 @@ public class BookingController {
             reloadData();
             return;
         }
+        if (pendingCheckinRow != null && overlayCheckinForm != null) {
+            overlayCheckinForm.setManaged(true);
+            overlayCheckinForm.setVisible(true);
+            overlayCheckinForm.toFront();
+            return;
+        }
         if ("create".equals(currentBookingSection)) {
             attachBookingFormInline();
             if (overlayNewBooking != null) {
@@ -6463,10 +6707,11 @@ public class BookingController {
     @FXML
     public void selectDepositTransfer(ActionEvent event) {
         depositPaymentBankTransfer = true;
+        depositBankTransferConfirmed = false;
         applyDepositPaneVisibility();
         refreshDepositTransferQr();
         if (lblPaymentStatus != null) {
-            lblPaymentStatus.setText("Chuyển khoản — đối chiếu tài khoản rồi bấm xác nhận.");
+            lblPaymentStatus.setText("Chuyển khoản — chờ PayOS xác nhận tiền vào.");
         }
         updateDepositConfirmButtonState();
     }
@@ -6474,6 +6719,12 @@ public class BookingController {
     @FXML
     public void selectDepositCash(ActionEvent event) {
         depositPaymentBankTransfer = false;
+        depositBankTransferConfirmed = false;
+        if (txtDepositCashReceived != null
+                && (txtDepositCashReceived.getText() == null || txtDepositCashReceived.getText().isBlank())
+                && pendingDepositTotal != null) {
+            txtDepositCashReceived.setText(toWholeVndInput(pendingDepositTotal));
+        }
         applyDepositPaneVisibility();
         if (lblPaymentStatus != null) {
             lblPaymentStatus.setText("Tiền mặt — nhập số khách đưa (≥ cọc).");
@@ -6485,6 +6736,7 @@ public class BookingController {
     @FXML
     public void selectDepositModeQR(ActionEvent event) {
         depositModeQr = true;
+        depositBankTransferConfirmed = false;
         applyDepositPaneVisibility();
         refreshDepositTransferQr();
         updateDepositConfirmButtonState();
@@ -6536,12 +6788,16 @@ public class BookingController {
         if (overlayReceiptModal != null) {
             overlayReceiptModal.setVisible(false);
         }
+        depositPaymentProcessing = false;
         clearPendingDepositState();
         clearRoomChangePaymentState();
     }
 
     @FXML
     public void processPayment(ActionEvent event) {
+        if (depositPaymentProcessing) {
+            return;
+        }
         String staffId = currentStaffIdOrNull();
         if (staffId == null) {
             return;
@@ -6560,6 +6816,11 @@ public class BookingController {
                 return;
             }
         }
+        if (depositPaymentBankTransfer && depositModeQr && !depositBankTransferConfirmed) {
+            ModalUtils.showError("Phiếu thu", "Chưa nhận xác nhận tiền vào từ PayOS, không thể xác nhận thanh toán.");
+            updateDepositConfirmButtonState();
+            return;
+        }
         if (!depositPaymentBankTransfer) {
             BigDecimal rec = parseMoneyVnd(txtDepositCashReceived != null ? txtDepositCashReceived.getText() : "");
             if (rec.compareTo(pendingDepositTotal) < 0) {
@@ -6576,6 +6837,8 @@ public class BookingController {
             remarks = "Tiền mặt thu cọc";
         }
         try {
+            depositPaymentProcessing = true;
+            updateDepositConfirmButtonState();
             String receiptRemarks = isRoomChangePaymentFlow() ? roomChangePaymentRemarks() : remarks;
             for (PendingDepositSplit s : pendingDepositSplits) {
                 bookingService.collectDeposit(
@@ -6606,10 +6869,11 @@ public class BookingController {
                 btnConfirmPayment.setText("✓ Đã xác nhận thanh toán");
                 btnConfirmPayment.setStyle("-fx-background-color: #16a34a; -fx-background-radius: 6px; -fx-border-radius: 6px; -fx-padding: 10 30; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 14px; -fx-opacity: 1;");
             }
-            ModalUtils.showInfo("Hoàn tất", "Đã ghi nhận thu cọc cho phiếu " + pendingDepositReservationId + ".");
             cancelPayment(null);
             reloadData();
         } catch (ServiceException ex) {
+            depositPaymentProcessing = false;
+            updateDepositConfirmButtonState();
             ModalUtils.showError("Thu cọc", ex.getMessage());
         }
     }

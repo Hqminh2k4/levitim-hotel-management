@@ -303,7 +303,7 @@
                     <Button text="✕" onAction="#closeCheckinModal" styleClass="booking-detail-modal-close"/>
                 </HBox>
                 <VBox spacing="14" style="-fx-padding: 20 24;">
-                    <Label text="Nhập giấy tờ định danh của khách đang thực hiện check-in." styleClass="sub-text" wrapText="true"/>
+                    <Label text="Chọn khách nhận phòng bằng SĐT/CCCD hoặc thêm từ danh sách khách hàng." styleClass="sub-text" wrapText="true"/>
                     <GridPane hgap="14" vgap="10">
                         <columnConstraints>
                             <ColumnConstraints percentWidth="45"/>
@@ -314,9 +314,16 @@
                         <Label text="Mã chi tiết (dòng phòng)" GridPane.columnIndex="0" GridPane.rowIndex="1" styleClass="booking-detail-label"/>
                         <Label fx:id="lblCheckinReservationDetailId" text="—" GridPane.columnIndex="1" GridPane.rowIndex="1" styleClass="booking-detail-value"/>
                     </GridPane>
-                    <VBox spacing="6">
-                        <Label text="CCCD / Hộ chiếu của khách đang nhận phòng" styleClass="booking-detail-label"/>
-                        <TextField fx:id="txtCheckinIdentity" promptText="Nhập CCCD / hộ chiếu..." styleClass="modern-input"/>
+                    <VBox spacing="8">
+                        <Label text="Khách nhận phòng" styleClass="booking-detail-label"/>
+                        <HBox spacing="10" alignment="CENTER_LEFT">
+                            <TextField fx:id="txtCheckinGuestPhone" promptText="Nhập SĐT hoặc CCCD..." styleClass="modern-input" HBox.hgrow="ALWAYS"/>
+                            <Button text="Kiểm tra" onAction="#handleCheckinCustomer" styleClass="booking-soft-btn"/>
+                            <Button text="Thêm từ DS" onAction="#goToCustomerModuleForCheckin" styleClass="booking-neutral-btn"/>
+                        </HBox>
+                        <VBox fx:id="vboxCheckinGuestRows" spacing="8"/>
+                        <Label fx:id="lblCheckinGuestStatus" text="" visible="false" managed="false"
+                               style="-fx-text-fill: #64748b; -fx-font-size: 12px; -fx-font-weight: 600;"/>
                         <Label fx:id="lblCheckinValidation" text="Vui lòng nhập CCCD / hộ chiếu." visible="false" managed="false"
                                style="-fx-text-fill: #ef4444; -fx-font-size: 12px; -fx-font-weight: 600;"/>
                     </VBox>

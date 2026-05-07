@@ -58,6 +58,12 @@ public interface IInvoiceDAO {
 
     Optional<String> findInvoiceIdByReservation(String reservationId) throws SQLException;
 
+    void addCancellationRetentionTotals(String invoiceId,
+                                        BigDecimal roomChargeDelta,
+                                        BigDecimal depositDelta,
+                                        BigDecimal refundedDelta,
+                                        BigDecimal netPayableDelta) throws SQLException;
+
     /** Theo {@code Invoice.issueDate} (ngày lập HĐ). */
     List<DateAmountRow> sumNetPayableByIssueDate(LocalDate fromInclusive, LocalDate toInclusive) throws SQLException;
 

@@ -30,6 +30,11 @@ public interface IInvoiceDetailDAO {
 
     List<InvoiceDetail> findByInvoiceId(String invoiceId) throws SQLException;
 
+    boolean existsLine(String invoiceId,
+                       String reservationDetailId,
+                       String lineType,
+                       String referenceId) throws SQLException;
+
     /** Top mô tả dòng ServiceCharge theo tổng tiền (gần đây). Truyền số tháng lùi âm (ví dụ {@code -3}). */
     List<DashboardTopServiceRow> findTopServiceChargeByDescription(int lookbackMonths, int limit) throws SQLException;
 

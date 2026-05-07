@@ -34,6 +34,15 @@ public class InvoiceDetailDAO implements IInvoiceDetailDAO {
             ORDER BY lineItemId
             """;
 
+    private static final String EXISTS_LINE = """
+            SELECT TOP (1) 1
+            FROM InvoiceDetail
+            WHERE invoiceId = ?
+              AND reservationDetailId = ?
+              AND lineType = ?
+              AND referenceId = ?
+            """;
+
     private static final String TOP_SERVICE = """
             SELECT TOP (?)
               d.descriptionText AS label,
@@ -162,6 +171,27 @@ public class InvoiceDetailDAO implements IInvoiceDetailDAO {
             }
         }
         return list;
+    }
+
+    @Override
+    public boolean existsLine(String invoiceId,
+                              String reservationDetailId,
+                              String lineType,
+                              String referenceId) throws SQLException {
+        if (invoiceId == null || invoiceId.isBlank()
+                || reservationDetailId == null || reservationDetailId.isBlank()
+                || lineType == null || lineType.isBlank()
+                || referenceId == null || referenceId.isBlank()) {
+            return false;
+        }
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(EXISTS_LINE)) {
+            ps.setString(1, invoiceId.trim());
+            ps.setString(2, reservationDetailId.trim());
+            ps.setString(3, lineType.trim());
+            ps.setString(4, referenceId.trim());
+            return ps.executeQuery().next();
+        }
     }
 
     @Override
