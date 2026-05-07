@@ -16,13 +16,18 @@
         <TabPane tabClosingPolicy="UNAVAILABLE" styleClass="document-tab-pane">
             <Tab text="Ca làm">
                 <content>
-                    <SplitPane dividerPositions="0.58" styleClass="surface-panel">
+                    <SplitPane dividerPositions="0.56" styleClass="surface-panel">
                         <VBox spacing="14" style="-fx-padding: 18 12 18 18;">
                             <VBox spacing="3" style="-fx-background-color: linear-gradient(to right, #eef2ff, #f8fafc); -fx-background-radius: 18; -fx-padding: 16 18; -fx-border-color: #c7d2fe; -fx-border-radius: 18;">
                                 <Label text="Danh sách ca" style="-fx-font-size: 17px; -fx-font-weight: 900; -fx-text-fill: #4338ca;"/>
                                 <Label text="Quản lý các khung giờ ca đang áp dụng" styleClass="sub-text"/>
                             </VBox>
-                            <TableView fx:id="table" prefHeight="500" minHeight="260" styleClass="guest-master-table">
+                            <HBox alignment="CENTER_LEFT" spacing="10" styleClass="filter-toolbar">
+                                <Label text="Trạng thái" styleClass="sub-text"/>
+                                <ComboBox fx:id="cbShiftStatusFilter" prefWidth="150" styleClass="modern-input"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                            </HBox>
+                            <TableView fx:id="table" prefHeight="390" minHeight="240" styleClass="guest-master-table">
                                 <columns>
                                     <TableColumn fx:id="colId" text="Mã ca" prefWidth="100"/>
                                     <TableColumn fx:id="colStart" text="Bắt đầu" prefWidth="110"/>
@@ -67,21 +72,27 @@
             </Tab>
             <Tab text="Phân công nhân viên">
                 <content>
-                    <SplitPane dividerPositions="0.62" styleClass="surface-panel">
+                    <SplitPane dividerPositions="0.60" styleClass="surface-panel">
                         <VBox spacing="14" style="-fx-padding: 18 12 18 18;">
                             <VBox spacing="3" style="-fx-background-color: linear-gradient(to right, #ecfdf5, #f8fafc); -fx-background-radius: 18; -fx-padding: 16 18; -fx-border-color: #bbf7d0; -fx-border-radius: 18;">
                                 <Label text="Danh sách phân công" style="-fx-font-size: 17px; -fx-font-weight: 900; -fx-text-fill: #047857;"/>
-                                <Label text="Chỉ thêm mới phân công, không sửa hoặc xóa phân công đã tạo" styleClass="sub-text"/>
+                                <Label text="Thêm phân công và chốt nộp két cho ca đã hoàn tất" styleClass="sub-text"/>
                             </VBox>
-                            <TableView fx:id="tblRecord" prefHeight="500" minHeight="280" styleClass="guest-master-table">
+                            <HBox alignment="CENTER_LEFT" spacing="10" styleClass="filter-toolbar">
+                                <Label text="Ngày" styleClass="sub-text"/>
+                                <DatePicker fx:id="dpRecordDateFilter" prefWidth="145"/>
+                                <Label text="Nhân viên" styleClass="sub-text"/>
+                                <TextField fx:id="txtRecordStaffFilter" promptText="Mã / tên nhân viên" prefWidth="180" styleClass="modern-filter-input"/>
+                                <Label text="Nộp két" styleClass="sub-text"/>
+                                <ComboBox fx:id="cbRecordVaultFilter" prefWidth="135" styleClass="modern-input"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                            </HBox>
+                            <TableView fx:id="tblRecord" prefHeight="390" minHeight="260" styleClass="guest-master-table">
                                 <columns>
                                     <TableColumn fx:id="colRecordId" text="Mã" prefWidth="95"/>
                                     <TableColumn fx:id="colRecordDate" text="Ngày" prefWidth="95"/>
                                     <TableColumn fx:id="colRecordShift" text="Ca" prefWidth="145"/>
                                     <TableColumn fx:id="colRecordStaff" text="Nhân viên" prefWidth="190"/>
-                                    <TableColumn fx:id="colRecordOpen" text="Mở ca" prefWidth="130"/>
-                                    <TableColumn fx:id="colRecordClose" text="Đóng ca" prefWidth="130"/>
-                                    <TableColumn fx:id="colRecordStatus" text="Trạng thái" prefWidth="100"/>
                                     <TableColumn fx:id="colRecordVaulted" text="Nộp két" prefWidth="90"/>
                                 </columns>
                             </TableView>
@@ -110,14 +121,6 @@
                                         <ComboBox fx:id="cboFloatConfig" GridPane.rowIndex="3" GridPane.columnIndex="1" maxWidth="Infinity" styleClass="modern-input"/>
                                         <Label text="Ngày làm" styleClass="form-label" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
                                         <DatePicker fx:id="dpWorkingDate" GridPane.rowIndex="4" GridPane.columnIndex="1" maxWidth="Infinity"/>
-                                        <Label text="Mở ca thực tế" styleClass="form-label" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
-                                        <TextField fx:id="txtActualOpenTime" promptText="HH:mm - có thể để trống" GridPane.rowIndex="5" GridPane.columnIndex="1" styleClass="modern-input"/>
-                                        <Label text="Đóng ca thực tế" styleClass="form-label" GridPane.rowIndex="6" GridPane.columnIndex="0"/>
-                                        <TextField fx:id="txtActualCloseTime" promptText="HH:mm - có thể để trống" GridPane.rowIndex="6" GridPane.columnIndex="1" styleClass="modern-input"/>
-                                        <Label text="Đã nộp két" styleClass="form-label" GridPane.rowIndex="7" GridPane.columnIndex="0"/>
-                                        <CheckBox fx:id="chkVaulted" text="Đã chốt và nộp két" GridPane.rowIndex="7" GridPane.columnIndex="1"/>
-                                        <Label text="Ghi chú" styleClass="form-label" GridPane.rowIndex="8" GridPane.columnIndex="0"/>
-                                        <TextArea fx:id="txtRecordRemarks" prefRowCount="3" wrapText="true" promptText="Ghi chú ca làm nếu có" GridPane.rowIndex="8" GridPane.columnIndex="1" styleClass="modern-input"/>
                                     </GridPane>
                                     <HBox alignment="CENTER_RIGHT">
                                         <Button fx:id="btnRecordSave" text="Thêm phân công" onAction="#onRecordSave" styleClass="booking-primary-large-btn booking-primary-btn"/>
@@ -131,13 +134,18 @@
             </Tab>
             <Tab text="Tiền định mức ca">
                 <content>
-                    <SplitPane dividerPositions="0.58" styleClass="surface-panel">
+                    <SplitPane dividerPositions="0.56" styleClass="surface-panel">
                         <VBox spacing="14" style="-fx-padding: 18 12 18 18;">
                             <VBox spacing="3" style="-fx-background-color: linear-gradient(to right, #fff7ed, #ffffff); -fx-background-radius: 18; -fx-padding: 16 18; -fx-border-color: #fed7aa; -fx-border-radius: 18;">
                                 <Label text="Tiền định mức ca" style="-fx-font-size: 17px; -fx-font-weight: 900; -fx-text-fill: #c2410c;"/>
                                 <Label text="Cấu hình số tiền đầu ca để dùng khi phân công nhân viên" styleClass="sub-text"/>
                             </VBox>
-                            <TableView fx:id="tblFloat" prefHeight="500" minHeight="260" styleClass="guest-master-table">
+                            <HBox alignment="CENTER_LEFT" spacing="10" styleClass="filter-toolbar">
+                                <Label text="Ngày hiệu lực" styleClass="sub-text"/>
+                                <DatePicker fx:id="dpFloatEffectiveFilter" prefWidth="145"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                            </HBox>
+                            <TableView fx:id="tblFloat" prefHeight="390" minHeight="240" styleClass="guest-master-table">
                                 <columns>
                                     <TableColumn fx:id="colFloatId" text="Mã" prefWidth="100"/>
                                     <TableColumn fx:id="colFloatAmount" text="Số tiền" prefWidth="140"/>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<StackPane xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="com.levitim.controller.reception.ReceptionistScheduleController"
+           stylesheets="@../../css/app.css">
+    <VBox spacing="14" style="-fx-padding: 16;">
+        <HBox alignment="CENTER_LEFT" spacing="12">
+            <VBox spacing="4">
+                <Label text="Ca làm nhân viên" styleClass="title-text"/>
+                <Label text="Chỉ hiển thị thời khóa biểu của lễ tân đang đăng nhập." styleClass="sub-text"/>
+            </VBox>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="Tải lại" onAction="#handleReload" styleClass="secondary-btn"/>
+        </HBox>
+
+        <HBox alignment="CENTER_LEFT" spacing="10" styleClass="filter-toolbar">
+            <Label text="Từ ngày" styleClass="sub-text"/>
+            <DatePicker fx:id="dpFromDay" prefWidth="150" styleClass="modern-input"/>
+            <Label text="Đến ngày" styleClass="sub-text"/>
+            <DatePicker fx:id="dpToDay" prefWidth="150" styleClass="modern-input"/>
+            <Label text="Tháng" styleClass="sub-text"/>
+            <ComboBox fx:id="cbMonth" prefWidth="120" styleClass="modern-input"/>
+            <Label text="Năm" styleClass="sub-text"/>
+            <TextField fx:id="txtYear" prefWidth="90" styleClass="modern-filter-input"/>
+            <Region HBox.hgrow="ALWAYS"/>
+        </HBox>
+
+        <VBox styleClass="guest-table-panel" VBox.vgrow="ALWAYS">
+            <TableView fx:id="tableSchedule" styleClass="guest-master-table" VBox.vgrow="ALWAYS">
+                <columns>
+                    <TableColumn fx:id="colDate" text="Ngày" prefWidth="120"/>
+                    <TableColumn fx:id="colShift" text="Ca" prefWidth="100"/>
+                    <TableColumn fx:id="colScheduled" text="Nhận - trả dự kiến" prefWidth="220"/>
+                    <TableColumn fx:id="colOpen" text="Mở ca thực tế" prefWidth="170"/>
+                    <TableColumn fx:id="colClose" text="Kết ca thực tế" prefWidth="170"/>
+                    <TableColumn fx:id="colRevenue" text="Tổng doanh thu" prefWidth="150"/>
+                    <TableColumn fx:id="colStatus" text="Trạng thái" prefWidth="120"/>
+                    <TableColumn fx:id="colRemarks" text="Ghi chú" prefWidth="260"/>
+                </columns>
+            </TableView>
+        </VBox>
+    </VBox>
+</StackPane>

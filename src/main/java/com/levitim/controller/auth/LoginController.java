@@ -8,6 +8,7 @@ import com.levitim.entities.UserAccount;
 import com.levitim.services.AuthService;
 import com.levitim.services.AuthenticationException;
 import com.levitim.services.impl.AdministrationService;
+import com.levitim.services.impl.ReceptionistService;
 import com.levitim.utils.ModalUtils;
 import com.levitim.utils.EmailUtils;
 import com.levitim.utils.SessionManager;
@@ -100,6 +101,7 @@ public class LoginController {
 
     private final AuthService authService = new AuthService();
     private final AdministrationService adminService = new AdministrationService();
+    private final ReceptionistService receptionistService = new ReceptionistService();
 
     private String pendingResetEmail;
 
@@ -251,6 +253,7 @@ public class LoginController {
                 UserAccount account = authService.authenticate(username, password);
                 Platform.runLater(() -> {
                     SessionManager.getInstance().setCurrentUser(account);
+                    recordReceptionShiftOpen(account);
                     saveRememberCredentials(username, password);
                     showSuccessPopup(account);
                 });
@@ -333,6 +336,24 @@ public class LoginController {
         return account.getUsername() != null && !account.getUsername().isBlank()
                 ? account.getUsername()
                 : "Nhân viên";
+    }
+
+    private void recordReceptionShiftOpen(UserAccount account) {
+        if (account == null || account.getStaffId() == null || account.getStaffId().isBlank()) {
+            return;
+        }
+        try {
+            Staff staff = adminService.findStaffById(account.getStaffId());
+            String position = staff != null ? staff.getStaffPosition() : "";
+            boolean receptionist = "Receptionist".equalsIgnoreCase(position)
+                    || "Receptionist".equalsIgnoreCase(account.getRoleName())
+                    || "Lễ tân".equalsIgnoreCase(account.getRoleName());
+            if (receptionist) {
+                receptionistService.markOpenShiftOnLogin(account.getStaffId());
+            }
+        } catch (Exception ignored) {
+            // Không chặn đăng nhập nếu ca làm chưa được xếp lịch hoặc DB ca làm tạm lỗi.
+        }
     }
 
     private String toVietnameseRole(String roleName) {

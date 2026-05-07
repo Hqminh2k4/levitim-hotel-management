@@ -464,6 +464,22 @@ public class AdministrationService {
         }
     }
 
+    public void markShiftRecordVaulted(String recordId) {
+        if (recordId == null || recordId.isBlank()) {
+            throw new ServiceException("Thiếu mã phân công ca.");
+        }
+        try {
+            ShiftRecord record = shiftRecordDAO.findById(recordId.trim())
+                    .orElseThrow(() -> new ServiceException("Không tìm thấy phân công ca."));
+            record.setIsVaulted(true);
+            if (shiftRecordDAO.update(record) == 0) {
+                throw new ServiceException("Không cập nhật được trạng thái nộp két.");
+            }
+        } catch (SQLException e) {
+            throw new ServiceException("Lỗi cập nhật nộp két: " + e.getMessage(), e);
+        }
+    }
+
     private static void validateShiftRecord(ShiftRecord record) {
         if (record.getShiftId() == null || record.getShiftId().isBlank()) {
             throw new ServiceException("Chọn ca làm.");

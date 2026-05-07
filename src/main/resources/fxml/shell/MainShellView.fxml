@@ -34,6 +34,10 @@
                         <Button fx:id="btnDashboard" onAction="#handleNav" text="Tổng quan"
                                 styleClass="menu-item, active-menu-item" maxWidth="Infinity" alignment="CENTER_LEFT"
                                 graphicTextGap="15"/>
+                        <Button fx:id="btnReceptionShiftSchedule" onAction="#handleNav" text="Ca làm nhân viên" styleClass="menu-item"
+                                maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="15"/>
+                        <Button fx:id="btnReceptionRoom" onAction="#handleNav" text="Phòng" styleClass="menu-item"
+                                maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="15"/>
                         <Button fx:id="btnBooking" onAction="#handleNav" text="Quản lý đặt phòng" styleClass="menu-item"
                                 maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="15"/>
                         <VBox fx:id="bookingSubMenu" spacing="3" visible="false" managed="false" style="-fx-padding: 0 0 4 18;">
