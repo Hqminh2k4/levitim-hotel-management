@@ -10,6 +10,8 @@ public interface IRoomAssetDAO {
 
     List<RoomAsset> findCompensatableActive() throws SQLException;
 
+    List<RoomAsset> findCompensatableActiveByRoomId(String roomId) throws SQLException;
+
     Optional<RoomAsset> findById(String assetId) throws SQLException;
 
     List<RoomAsset> findAllOrdered() throws SQLException;

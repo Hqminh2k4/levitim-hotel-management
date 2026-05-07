@@ -13,7 +13,7 @@
         </VBox>
     </top>
     <center>
-        <SplitPane dividerPositions="0.45" style="-fx-background-color: transparent;">
+        <SplitPane dividerPositions="0.5" style="-fx-background-color: transparent;">
             <VBox spacing="10" style="-fx-padding: 0 12 0 0;">
                 <TableView fx:id="table" prefHeight="520" styleClass="guest-master-table">
                     <columns>
@@ -30,7 +30,7 @@
                     <Button text="Tải lại" onAction="#refresh" styleClass="guest-toolbar-btn-slate"/>
                 </HBox>
             </VBox>
-            <ScrollPane fitToWidth="true" style="-fx-background: transparent;">
+            <ScrollPane fitToWidth="true">
                 <VBox spacing="14" style="-fx-padding: 8 0 24 12;">
                     <Label text="Chi tiết / chỉnh sửa" styleClass="section-title"/>
                     <GridPane hgap="12" vgap="12">

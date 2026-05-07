@@ -8,6 +8,7 @@ import com.levitim.dto.booking.PendingDepositRowDto;
 import com.levitim.dto.booking.ReservationGuestRoleAssignment;
 import com.levitim.dto.booking.RoomTypeSummaryDto;
 import com.levitim.dto.booking.ServiceOrderLine;
+import com.levitim.dto.booking.ServiceUsageSummary;
 import com.levitim.entities.ExtraService;
 import com.levitim.entities.Guest;
 import com.levitim.entities.RoomAsset;
@@ -946,6 +947,7 @@ public class BookingController {
             detachBookingFormFromInline();
             if (overlayNewBooking != null) {
                 overlayNewBooking.setVisible(false);
+                overlayNewBooking.setManaged(false);
             }
         }
         refreshFilteredRowsAndVisuals();
@@ -2464,23 +2466,96 @@ public class BookingController {
             return;
         }
         try {
-            List<RoomAsset> assets = bookingService.listCompensatableRoomAssets();
+            List<RoomAsset> assets = bookingService.listCompensatableRoomAssets(row.getRoomId());
             if (assets.isEmpty()) {
-                ModalUtils.showInfo("Phụ thu tài sản", "Chưa có tài sản đang hoạt động với đơn giá đền bù.");
+                ModalUtils.showInfo("Phụ thu tài sản", "Phòng " + displayRoomNameForRow(row) + " chưa có tài sản đang hoạt động với đơn giá đền bù.");
                 return;
             }
-            String catalog = assets.stream()
-                    .map(a -> a.getAssetId() + " - " + a.getAssetName() + " (" + vndFormat.format(a.getCompensationPrice()) + "đ)")
-                    .collect(Collectors.joining("\n"));
-            TextInputDialog dialog = new TextInputDialog();
+
+            Dialog<List<DamageSurchargeOrderLine>> dialog = new Dialog<>();
             dialog.setTitle("Phụ thu tài sản");
-            dialog.setHeaderText("Nhập danh sách theo mẫu: assetId=số lượng, mỗi dòng một tài sản");
-            dialog.setContentText(catalog + "\n\nDòng phụ thu:");
-            Optional<String> raw = dialog.showAndWait();
-            if (raw.isEmpty() || raw.get().isBlank()) {
+            dialog.setHeaderText(null);
+
+            ButtonType confirmType = new ButtonType("Ghi phụ thu", ButtonBar.ButtonData.OK_DONE);
+            dialog.getDialogPane().getButtonTypes().addAll(confirmType, ButtonType.CANCEL);
+            dialog.getDialogPane().setPrefWidth(820);
+            dialog.getDialogPane().setPrefHeight(660);
+
+            VBox root = new VBox(16);
+            root.setStyle("-fx-background-color: #ffffff; -fx-padding: 18;");
+
+            VBox info = new VBox(10);
+            info.setStyle("-fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-radius: 14; -fx-background-radius: 14; -fx-padding: 14 16;");
+            Label title = new Label("THÔNG TIN CHI TIẾT PHIẾU ĐẶT PHÒNG");
+            title.setStyle("-fx-text-fill: #526dff; -fx-font-size: 14px; -fx-font-weight: 900;");
+            GridPane infoGrid = new GridPane();
+            infoGrid.setHgap(18);
+            infoGrid.setVgap(8);
+            infoGrid.add(damageInfoCell("Mã chi tiết", nz(row.getReservationDetailId())), 0, 0);
+            infoGrid.add(damageInfoCell("Phòng", displayRoomNameForRow(row)), 1, 0);
+            infoGrid.add(damageInfoCell("Khách", nz(row.getRepresentativeGuestName())), 0, 1);
+            infoGrid.add(damageInfoCell("Trạng thái", mapReservationStatusVi(row.getStatusReservationDetail())), 1, 1);
+            infoGrid.add(damageInfoCell("Nhận", formatDateTimeOrDash(row.getExpectedCheckIn())), 0, 2);
+            infoGrid.add(damageInfoCell("Trả", formatDateTimeOrDash(row.getExpectedCheckOut())), 1, 2);
+            info.getChildren().addAll(title, infoGrid);
+
+            HBox content = new HBox(14);
+            content.setAlignment(Pos.TOP_LEFT);
+            VBox assetList = new VBox(10);
+            assetList.setPrefWidth(400);
+            assetList.setMaxWidth(Double.MAX_VALUE);
+            Label assetTitle = new Label("Tài sản của phòng");
+            assetTitle.setStyle("-fx-text-fill: #0f172a; -fx-font-size: 13px; -fx-font-weight: 900;");
+            VBox assetRows = new VBox(8);
+            ScrollPane assetScroll = new ScrollPane(assetRows);
+            assetScroll.setFitToWidth(true);
+            assetScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+            assetScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+            assetScroll.setPrefHeight(360);
+            assetScroll.setStyle("-fx-background-color: transparent; -fx-border-color: transparent;");
+            assetList.getChildren().addAll(assetTitle, assetScroll);
+
+            VBox selectedPanel = new VBox(10);
+            selectedPanel.setPrefWidth(340);
+            selectedPanel.setMaxWidth(Double.MAX_VALUE);
+            Label selectedTitle = new Label("Tài sản đã chọn");
+            selectedTitle.setStyle("-fx-text-fill: #0f172a; -fx-font-size: 13px; -fx-font-weight: 900;");
+            VBox selectedRows = new VBox(8);
+            selectedRows.setStyle("-fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-radius: 14; -fx-background-radius: 14; -fx-padding: 12;");
+            Label totalLabel = new Label("Tổng phụ thu: 0đ");
+            totalLabel.setStyle("-fx-text-fill: #ef4444; -fx-font-size: 15px; -fx-font-weight: 900;");
+            selectedPanel.getChildren().addAll(selectedTitle, selectedRows, totalLabel);
+            HBox.setHgrow(assetList, Priority.ALWAYS);
+            HBox.setHgrow(selectedPanel, Priority.ALWAYS);
+            content.getChildren().addAll(assetList, selectedPanel);
+
+            Map<String, Integer> selected = new HashMap<>();
+            for (RoomAsset asset : assets) {
+                assetRows.getChildren().add(createDamageAssetOption(asset, selected, selectedRows, totalLabel, assets));
+            }
+            rebuildSelectedDamageAssets(selected, selectedRows, totalLabel, assets);
+
+            root.getChildren().addAll(info, content);
+            dialog.getDialogPane().setContent(root);
+            dialog.setResultConverter(type -> {
+                if (type != confirmType) {
+                    return null;
+                }
+                return selected.entrySet().stream()
+                        .filter(e -> e.getValue() != null && e.getValue() > 0)
+                        .map(e -> new DamageSurchargeOrderLine(e.getKey(), e.getValue()))
+                        .toList();
+            });
+
+            Optional<List<DamageSurchargeOrderLine>> raw = dialog.showAndWait();
+            if (raw.isEmpty()) {
                 return;
             }
-            List<DamageSurchargeOrderLine> lines = parseDamageSurchargeLines(raw.get());
+            List<DamageSurchargeOrderLine> lines = raw.get();
+            if (lines.isEmpty()) {
+                ModalUtils.showError("Phụ thu tài sản", "Chưa chọn tài sản hư hại.");
+                return;
+            }
             bookingService.recordDamageSurcharge(
                     row.getReservationDetailId(),
                     staffId,
@@ -2491,6 +2566,86 @@ public class BookingController {
         } catch (ServiceException | IllegalArgumentException ex) {
             ModalUtils.showError("Phụ thu tài sản", ex.getMessage());
         }
+    }
+
+    private Node damageInfoCell(String label, String value) {
+        VBox box = new VBox(2);
+        box.setMinWidth(260);
+        Label l = new Label(label);
+        l.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 11px; -fx-font-weight: 800;");
+        Label v = new Label(value == null || value.isBlank() ? "—" : value);
+        v.setWrapText(true);
+        v.setStyle("-fx-text-fill: #0f172a; -fx-font-size: 13px; -fx-font-weight: 800;");
+        box.getChildren().addAll(l, v);
+        return box;
+    }
+
+    private Node createDamageAssetOption(RoomAsset asset,
+                                         Map<String, Integer> selected,
+                                         VBox selectedRows,
+                                         Label totalLabel,
+                                         List<RoomAsset> allAssets) {
+        HBox row = new HBox(10);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setStyle("-fx-background-color: #ffffff; -fx-border-color: #e2e8f0; -fx-border-radius: 12; -fx-background-radius: 12; -fx-padding: 10 12;");
+        VBox text = new VBox(3);
+        Label name = new Label(nz(asset.getAssetName()));
+        name.setWrapText(true);
+        name.setStyle("-fx-text-fill: #0f172a; -fx-font-size: 13px; -fx-font-weight: 900;");
+        BigDecimal unit = asset.getCompensationPrice() != null ? asset.getCompensationPrice() : BigDecimal.ZERO;
+        Label meta = new Label(nz(asset.getAssetId()) + " • " + vndFormat.format(unit) + "đ");
+        meta.setStyle("-fx-text-fill: #64748b; -fx-font-size: 11px; -fx-font-weight: 700;");
+        text.getChildren().addAll(name, meta);
+        HBox.setHgrow(text, Priority.ALWAYS);
+
+        Spinner<Integer> qty = new Spinner<>(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 99, 0));
+        qty.setEditable(true);
+        qty.setPrefWidth(72);
+        qty.valueProperty().addListener((obs, oldValue, newValue) -> {
+            int n = newValue != null ? Math.max(0, newValue) : 0;
+            if (n > 0) {
+                selected.put(asset.getAssetId(), n);
+            } else {
+                selected.remove(asset.getAssetId());
+            }
+            rebuildSelectedDamageAssets(selected, selectedRows, totalLabel, allAssets);
+        });
+        row.getChildren().addAll(text, qty);
+        return row;
+    }
+
+    private void rebuildSelectedDamageAssets(Map<String, Integer> selected,
+                                             VBox selectedRows,
+                                             Label totalLabel,
+                                             List<RoomAsset> allAssets) {
+        selectedRows.getChildren().clear();
+        BigDecimal total = BigDecimal.ZERO;
+        if (selected.isEmpty()) {
+            Label empty = new Label("Chưa chọn tài sản.");
+            empty.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 12px; -fx-font-weight: 700;");
+            selectedRows.getChildren().add(empty);
+        } else {
+            for (RoomAsset asset : allAssets) {
+                Integer qty = selected.get(asset.getAssetId());
+                if (qty == null || qty <= 0) {
+                    continue;
+                }
+                BigDecimal unit = asset.getCompensationPrice() != null ? asset.getCompensationPrice() : BigDecimal.ZERO;
+                BigDecimal lineTotal = unit.multiply(BigDecimal.valueOf(qty));
+                total = total.add(lineTotal);
+                HBox row = new HBox(8);
+                row.setAlignment(Pos.CENTER_LEFT);
+                Label name = new Label(nz(asset.getAssetName()) + " x" + qty);
+                name.setWrapText(true);
+                name.setStyle("-fx-text-fill: #0f172a; -fx-font-size: 12px; -fx-font-weight: 800;");
+                HBox.setHgrow(name, Priority.ALWAYS);
+                Label amount = new Label(vndFormat.format(lineTotal) + "đ");
+                amount.setStyle("-fx-text-fill: #0f172a; -fx-font-size: 12px; -fx-font-weight: 900;");
+                row.getChildren().addAll(name, amount);
+                selectedRows.getChildren().add(row);
+            }
+        }
+        totalLabel.setText("Tổng phụ thu: " + vndFormat.format(total) + "đ");
     }
 
     private List<DamageSurchargeOrderLine> parseDamageSurchargeLines(String raw) {
@@ -2731,6 +2886,7 @@ public class BookingController {
         }
         attachBookingFormModal();
         prepareNewBookingForm(false);
+        overlayNewBooking.setManaged(true);
         overlayNewBooking.setVisible(true);
         overlayNewBooking.toFront();
     }
@@ -2819,6 +2975,7 @@ public class BookingController {
         }
         if (overlayNewBooking != null) {
             overlayNewBooking.setVisible(false);
+            overlayNewBooking.setManaged(false);
         }
     }
 
@@ -4560,9 +4717,14 @@ public class BookingController {
         VBox.setVgrow(sp, Priority.ALWAYS);
         HBox actions = new HBox(8);
         actions.setAlignment(Pos.CENTER_RIGHT);
+        Button detailBtn = actionButton("Chi tiết", () -> showBookingDetail(row), "booking-soft-btn");
         Button guestBtn = actionButton("Thêm khách", () -> openStayGuestDialog(row), "booking-neutral-btn");
-        Button svcBtn = actionButton("Thêm dịch vụ", () -> openServiceOrderModal(row), "primary-btn");
-        actions.getChildren().addAll(guestBtn, svcBtn);
+        Button svcBtn = actionButton("Dịch vụ", () -> openServiceOrderModal(row), "primary-btn");
+        for (Button b : List.of(detailBtn, guestBtn, svcBtn)) {
+            b.setStyle("-fx-font-size: 11px; -fx-padding: 7 9;");
+            b.setWrapText(true);
+        }
+        actions.getChildren().addAll(detailBtn, guestBtn, svcBtn);
         card.getChildren().addAll(room, guest, meta, sp, actions);
         return card;
     }
@@ -5694,8 +5856,51 @@ public class BookingController {
         change.setDisable(!canBeforeCheckin);
         cancel.setDisable(!canBeforeCheckin);
         actions.getChildren().addAll(change, cancel);
-        line.getChildren().addAll(top, meta, actions);
+        line.getChildren().addAll(top, meta, createServiceUsageList(row), actions);
         return line;
+    }
+
+    private Node createServiceUsageList(PendingDepositRowDto row) {
+        VBox box = new VBox(6);
+        box.setStyle("-fx-background-color: #ffffff; -fx-border-color: #e5e7eb; -fx-border-radius: 10; -fx-background-radius: 10; -fx-padding: 10 12;");
+
+        Label title = new Label("Dịch vụ đã gọi");
+        title.setStyle("-fx-text-fill: #526dff; -fx-font-size: 12px; -fx-font-weight: 900;");
+        box.getChildren().add(title);
+
+        List<ServiceUsageSummary> usages;
+        try {
+            usages = bookingService.listServiceUsagesForDetail(row.getReservationDetailId());
+        } catch (ServiceException e) {
+            Label err = new Label(e.getMessage());
+            err.setWrapText(true);
+            err.setStyle("-fx-text-fill: #ef4444; -fx-font-size: 11px; -fx-font-weight: 700;");
+            box.getChildren().add(err);
+            return box;
+        }
+
+        if (usages.isEmpty()) {
+            Label empty = new Label("Chưa ghi nhận dịch vụ.");
+            empty.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 11px; -fx-font-weight: 700;");
+            box.getChildren().add(empty);
+            return box;
+        }
+
+        for (ServiceUsageSummary usage : usages) {
+            HBox item = new HBox(10);
+            item.setAlignment(Pos.CENTER_LEFT);
+            Label name = new Label(nz(usage.serviceName()) + " x" + usage.quantity());
+            name.setWrapText(true);
+            name.setStyle("-fx-text-fill: #0f172a; -fx-font-size: 12px; -fx-font-weight: 800;");
+            HBox.setHgrow(name, Priority.ALWAYS);
+            Label time = new Label(formatDateTimeOrDash(usage.usageTime()));
+            time.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 11px; -fx-font-weight: 700;");
+            Label amount = new Label(formatMoneyOrDash(usage.totalAmount()));
+            amount.setStyle("-fx-text-fill: #0f172a; -fx-font-size: 12px; -fx-font-weight: 900;");
+            item.getChildren().addAll(name, time, amount);
+            box.getChildren().add(item);
+        }
+        return box;
     }
 
     @FXML
@@ -6241,7 +6446,15 @@ public class BookingController {
             reloadData();
             return;
         }
-        if (overlayNewBooking != null && !overlayNewBooking.isVisible()) {
+        if ("create".equals(currentBookingSection)) {
+            attachBookingFormInline();
+            if (overlayNewBooking != null) {
+                overlayNewBooking.setVisible(false);
+                overlayNewBooking.setManaged(false);
+                overlayNewBooking.toBack();
+            }
+        } else if (overlayNewBooking != null) {
+            overlayNewBooking.setManaged(true);
             overlayNewBooking.setVisible(true);
             overlayNewBooking.toFront();
         }
@@ -6520,14 +6733,15 @@ public class BookingController {
             nameCol.setPrefWidth(200);
             nameCol.setMaxWidth(220);
             nameCol.setWrapText(true);
+            nameCol.setStyle("-fx-text-fill: #0f172a; -fx-font-weight: 700; -fx-font-size: 13px;");
             BigDecimal unitPrice = svc.getPrice() != null ? svc.getPrice() : BigDecimal.ZERO;
             Label unitCol = new Label(vndFormat.format(unitPrice) + "đ / đơn vị");
-            unitCol.setStyle("-fx-text-fill: #64748b; -fx-min-width: 120;");
+            unitCol.setStyle("-fx-text-fill: #334155; -fx-min-width: 120; -fx-font-size: 12px; -fx-font-weight: 700;");
             Spinner<Integer> sp = new Spinner<>(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 999, 0));
             sp.setEditable(true);
             sp.setPrefWidth(76);
             Label lineTot = new Label("0đ");
-            lineTot.setStyle("-fx-font-weight: bold; -fx-min-width: 96; -fx-alignment: CENTER_RIGHT;");
+            lineTot.setStyle("-fx-text-fill: #0f172a; -fx-font-weight: bold; -fx-min-width: 96; -fx-alignment: CENTER_RIGHT;");
             Runnable updLine = () -> {
                 int q = sp.getValue() != null ? sp.getValue() : 0;
                 BigDecimal lt = unitPrice.multiply(BigDecimal.valueOf(q));

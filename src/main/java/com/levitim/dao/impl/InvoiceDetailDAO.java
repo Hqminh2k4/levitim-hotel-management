@@ -3,6 +3,7 @@ package com.levitim.dao.impl;
 import com.levitim.config.DatabaseConnection;
 import com.levitim.dao.interfaces.IInvoiceDetailDAO;
 import com.levitim.dto.dashboard.DashboardTopServiceRow;
+import com.levitim.dto.dashboard.RoomTypeShare;
 import com.levitim.dto.stats.NamedAmountRow;
 import com.levitim.entities.InvoiceDetail;
 
@@ -72,6 +73,21 @@ public class InvoiceDetailDAO implements IInvoiceDetailDAO {
               AND CAST(i.issueDate AS DATE) >= ? AND CAST(i.issueDate AS DATE) <= ?
             GROUP BY rt.roomTypeId, rt.typeName
             ORDER BY SUM(d.totalAmount) DESC
+            """;
+
+    private static final String PAID_ROOM_TYPE_SHARE = """
+            SELECT rt.typeName AS label, COUNT(DISTINCT d.reservationDetailId) AS paidRooms
+            FROM InvoiceDetail d
+            INNER JOIN Invoice i ON i.invoiceId = d.invoiceId
+            INNER JOIN ReservationDetail rd ON rd.detailId = d.reservationDetailId
+            INNER JOIN Room rm ON rm.roomId = rd.roomId
+            INNER JOIN RoomType rt ON rt.roomTypeId = rm.roomTypeId
+            WHERE d.lineType = 'RoomCharge'
+              AND d.reservationDetailId IS NOT NULL
+              AND i.paymentDate IS NOT NULL
+              AND YEAR(i.issueDate) = ?
+            GROUP BY rt.roomTypeId, rt.typeName
+            ORDER BY COUNT(DISTINCT d.reservationDetailId) DESC
             """;
 
     @Override
@@ -208,6 +224,32 @@ public class InvoiceDetailDAO implements IInvoiceDetailDAO {
                     out.add(new NamedAmountRow(rs.getString("label"), a != null ? a : BigDecimal.ZERO));
                 }
             }
+        }
+        return out;
+    }
+
+    @Override
+    public List<RoomTypeShare> findPaidRoomTypeShareByIssueYear(int year) throws SQLException {
+        List<RoomTypeShare> raw = new ArrayList<>();
+        int total = 0;
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(PAID_ROOM_TYPE_SHARE)) {
+            ps.setInt(1, year);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    int count = rs.getInt("paidRooms");
+                    total += count;
+                    raw.add(new RoomTypeShare(rs.getString("label"), count, 0.0));
+                }
+            }
+        }
+        if (total <= 0) {
+            return List.of();
+        }
+        List<RoomTypeShare> out = new ArrayList<>(raw.size());
+        for (RoomTypeShare row : raw) {
+            double pct = Math.round(row.roomCount() * 1000.0 / total) / 10.0;
+            out.add(new RoomTypeShare(row.typeName(), row.roomCount(), pct));
         }
         return out;
     }
