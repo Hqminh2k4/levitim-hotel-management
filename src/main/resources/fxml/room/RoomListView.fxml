@@ -14,7 +14,7 @@
             <Button text="Tải lại" onAction="#handleReload" styleClass="secondary-btn" style="-fx-padding: 8 14;"/>
         </HBox>
 
-        <TabPane styleClass="modern-tab-pane">
+        <TabPane styleClass="document-tab-pane" tabClosingPolicy="UNAVAILABLE">
             <tabs>
                 <Tab fx:id="tabRooms" text="Phòng" closable="false">
                     <content>
@@ -52,6 +52,29 @@
                                     <FlowPane fx:id="fpRoomTypeCards" hgap="12" vgap="12" prefWrapLength="1000" style="-fx-padding: 4;"/>
                                 </content>
                             </ScrollPane>
+                        </VBox>
+                    </content>
+                </Tab>
+
+                <Tab text="Bảng giá phòng" closable="false">
+                    <content>
+                        <VBox spacing="12" styleClass="guest-table-panel">
+                            <HBox alignment="CENTER_LEFT" spacing="10" styleClass="guest-toolbar">
+                                <Label text="Bảng giá theo loại phòng" styleClass="section-title"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <Button text="Thêm giá" styleClass="guest-toolbar-btn-emerald" style="-fx-padding: 8 14;"/>
+                                <Button text="Tải lại" styleClass="guest-toolbar-btn-slate" style="-fx-padding: 8 14;"/>
+                            </HBox>
+                            <TableView styleClass="guest-master-table" VBox.vgrow="ALWAYS" minHeight="320">
+                                <columns>
+                                    <TableColumn text="Mã giá" prefWidth="120"/>
+                                    <TableColumn text="Loại phòng" prefWidth="180"/>
+                                    <TableColumn text="Hình thức thuê" prefWidth="150"/>
+                                    <TableColumn text="Đơn giá" prefWidth="150"/>
+                                    <TableColumn text="Hiệu lực từ" prefWidth="140"/>
+                                    <TableColumn text="Hiệu lực đến" prefWidth="140"/>
+                                </columns>
+                            </TableView>
                         </VBox>
                     </content>
                 </Tab>

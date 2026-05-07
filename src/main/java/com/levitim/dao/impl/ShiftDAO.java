@@ -32,7 +32,7 @@ public class ShiftDAO implements IShiftDAO {
             UPDATE Shift SET startTime = ?, endTime = ?, isActive = ? WHERE shiftId = ?
             """;
 
-    private static final String DELETE = "DELETE FROM Shift WHERE shiftId = ?";
+    private static final String DEACTIVATE = "UPDATE Shift SET isActive = 0 WHERE shiftId = ?";
 
     @Override
     public List<Shift> findAllOrdered() throws SQLException {
@@ -89,12 +89,12 @@ public class ShiftDAO implements IShiftDAO {
     }
 
     @Override
-    public int deleteById(String shiftId) throws SQLException {
+    public int deactivateById(String shiftId) throws SQLException {
         if (shiftId == null || shiftId.isBlank()) {
             return 0;
         }
         try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(DELETE)) {
+             PreparedStatement ps = conn.prepareStatement(DEACTIVATE)) {
             ps.setString(1, shiftId.trim());
             return ps.executeUpdate();
         }

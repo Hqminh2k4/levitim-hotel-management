@@ -23,13 +23,13 @@
                 <DatePicker fx:id="dpFrom" prefWidth="140" styleClass="modern-input"/>
                 <Label text="đến" styleClass="sub-text"/>
                 <DatePicker fx:id="dpTo" prefWidth="140" styleClass="modern-input"/>
-                <Button text="Tra cứu" onAction="#handleSearch" styleClass="primary-btn" style="-fx-padding: 8 16;"/>
-                <Button text="Mới nhất" onAction="#handleRecent" styleClass="secondary-btn" style="-fx-padding: 8 16;"/>
+                <Button text="Tra cứu" onAction="#handleSearch" styleClass="guest-toolbar-btn-indigo" style="-fx-padding: 8 16;"/>
+                <Button text="Mới nhất" onAction="#handleRecent" styleClass="guest-toolbar-btn-slate" style="-fx-padding: 8 16;"/>
             </HBox>
         </VBox>
     </top>
     <center>
-        <TableView fx:id="tableInvoices" style="-fx-padding: 12 0 0 0;">
+        <TableView fx:id="tableInvoices" styleClass="guest-master-table" style="-fx-padding: 12 0 0 0;">
             <columns>
                 <TableColumn fx:id="colInvId" text="Mã HĐ" prefWidth="120"/>
                 <TableColumn fx:id="colResId" text="Mã phiếu" prefWidth="120"/>

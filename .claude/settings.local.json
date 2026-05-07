@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(mvn test *)",
+      "PowerShell(mvn clean *)",
+      "PowerShell(mvn *)"
+    ]
+  }
+}

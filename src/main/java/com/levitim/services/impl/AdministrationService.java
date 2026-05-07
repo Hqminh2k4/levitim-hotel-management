@@ -1,26 +1,32 @@
 package com.levitim.services.impl;
 
+import com.levitim.dao.interfaces.ICashFloatConfigDAO;
 import com.levitim.dao.interfaces.IExtraServiceDAO;
 import com.levitim.dao.interfaces.IPromotionDAO;
 import com.levitim.dao.interfaces.IRoomAssetDAO;
 import com.levitim.dao.interfaces.IRoomTypeDAO;
 import com.levitim.dao.interfaces.IShiftDAO;
+import com.levitim.dao.interfaces.IShiftRecordDAO;
 import com.levitim.dao.interfaces.IStaffDAO;
 import com.levitim.dao.interfaces.ISurchargePolicyDAO;
 import com.levitim.dao.interfaces.IUserAccountDAO;
+import com.levitim.dao.impl.CashFloatConfigDAO;
 import com.levitim.dao.impl.ExtraServiceDAO;
 import com.levitim.dao.impl.PromotionDAO;
 import com.levitim.dao.impl.RoomAssetDAO;
 import com.levitim.dao.impl.RoomTypeDAO;
 import com.levitim.dao.impl.ShiftDAO;
+import com.levitim.dao.impl.ShiftRecordDAO;
 import com.levitim.dao.impl.StaffDAO;
 import com.levitim.dao.impl.SurchargePolicyDAO;
 import com.levitim.dao.impl.UserAccountDAO;
 import com.levitim.dto.admin.UserAccountTableRow;
+import com.levitim.entities.CashFloatConfig;
 import com.levitim.entities.ExtraService;
 import com.levitim.entities.Promotion;
 import com.levitim.entities.RoomAsset;
 import com.levitim.entities.Shift;
+import com.levitim.entities.ShiftRecord;
 import com.levitim.entities.Staff;
 import com.levitim.entities.SurchargePolicy;
 import com.levitim.entities.UserAccount;
@@ -28,6 +34,7 @@ import com.levitim.services.ServiceException;
 import com.levitim.utils.BookingIds;
 import com.levitim.utils.PasswordUtils;
 
+import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.util.List;
 
@@ -41,13 +48,15 @@ public class AdministrationService {
     private final IPromotionDAO promotionDAO;
     private final IExtraServiceDAO extraServiceDAO;
     private final IShiftDAO shiftDAO;
+    private final IShiftRecordDAO shiftRecordDAO;
+    private final ICashFloatConfigDAO cashFloatConfigDAO;
     private final ISurchargePolicyDAO surchargePolicyDAO;
     private final IRoomAssetDAO roomAssetDAO;
     private final IRoomTypeDAO roomTypeDAO;
 
     public AdministrationService() {
         this(new StaffDAO(), new UserAccountDAO(), new PromotionDAO(), new ExtraServiceDAO(), new ShiftDAO(),
-                new SurchargePolicyDAO(), new RoomAssetDAO(), new RoomTypeDAO());
+                new ShiftRecordDAO(), new CashFloatConfigDAO(), new SurchargePolicyDAO(), new RoomAssetDAO(), new RoomTypeDAO());
     }
 
     public AdministrationService(IStaffDAO staffDAO,
@@ -55,6 +64,8 @@ public class AdministrationService {
                                  IPromotionDAO promotionDAO,
                                  IExtraServiceDAO extraServiceDAO,
                                  IShiftDAO shiftDAO,
+                                 IShiftRecordDAO shiftRecordDAO,
+                                 ICashFloatConfigDAO cashFloatConfigDAO,
                                  ISurchargePolicyDAO surchargePolicyDAO,
                                  IRoomAssetDAO roomAssetDAO,
                                  IRoomTypeDAO roomTypeDAO) {
@@ -63,6 +74,8 @@ public class AdministrationService {
         this.promotionDAO = promotionDAO;
         this.extraServiceDAO = extraServiceDAO;
         this.shiftDAO = shiftDAO;
+        this.shiftRecordDAO = shiftRecordDAO;
+        this.cashFloatConfigDAO = cashFloatConfigDAO;
         this.surchargePolicyDAO = surchargePolicyDAO;
         this.roomAssetDAO = roomAssetDAO;
         this.roomTypeDAO = roomTypeDAO;
@@ -355,11 +368,134 @@ public class AdministrationService {
 
     public void deleteShift(String shiftId) {
         try {
-            if (shiftDAO.deleteById(shiftId) == 0) {
-                throw new ServiceException("Không xóa được ca (có thể đang được dùng ở ShiftRecord).");
+            if (shiftDAO.deactivateById(shiftId) == 0) {
+                throw new ServiceException("Không ngưng hoạt động được ca.");
             }
         } catch (SQLException e) {
-            throw new ServiceException("Lỗi xóa ca: " + e.getMessage(), e);
+            throw new ServiceException("Lỗi ngưng hoạt động ca: " + e.getMessage(), e);
+        }
+    }
+
+    public List<CashFloatConfig> listCashFloatConfigs() {
+        try {
+            return cashFloatConfigDAO.findAllOrdered();
+        } catch (SQLException e) {
+            throw new ServiceException("Không tải cấu hình tiền đầu ca: " + e.getMessage(), e);
+        }
+    }
+
+    public void saveCashFloatConfig(CashFloatConfig config, boolean isNew) {
+        validateCashFloatConfig(config);
+        try {
+            if (isNew) {
+                if (config.getConfigId() == null || config.getConfigId().isBlank()) {
+                    config.setConfigId(BookingIds.prefixed("CF"));
+                }
+                cashFloatConfigDAO.insert(config);
+            } else {
+                if (cashFloatConfigDAO.update(config) == 0) {
+                    throw new ServiceException("Không cập nhật được cấu hình tiền định mức ca.");
+                }
+            }
+        } catch (SQLException e) {
+            throw new ServiceException("Lỗi lưu cấu hình tiền định mức ca: " + e.getMessage(), e);
+        }
+    }
+
+    public void deleteCashFloatConfig(String configId) {
+        try {
+            if (cashFloatConfigDAO.deleteById(configId) == 0) {
+                throw new ServiceException("Không xóa được cấu hình tiền định mức ca.");
+            }
+        } catch (SQLException e) {
+            throw new ServiceException("Lỗi xóa cấu hình tiền định mức ca: " + e.getMessage(), e);
+        }
+    }
+
+    private static void validateCashFloatConfig(CashFloatConfig config) {
+        if (config.getFloatAmount() == null || config.getFloatAmount().signum() < 0) {
+            throw new ServiceException("Số tiền định mức phải >= 0.");
+        }
+        if (config.getValidFrom() == null) {
+            throw new ServiceException("Chọn ngày hiệu lực từ.");
+        }
+        if (config.getValidTo() != null && !config.getValidTo().isAfter(config.getValidFrom())) {
+            throw new ServiceException("Ngày hiệu lực đến phải sau ngày hiệu lực từ.");
+        }
+    }
+
+    public List<ShiftRecord> listShiftRecords() {
+        try {
+            return shiftRecordDAO.findAllOrdered();
+        } catch (SQLException e) {
+            throw new ServiceException("Không tải phân công ca: " + e.getMessage(), e);
+        }
+    }
+
+    public void saveShiftRecord(ShiftRecord record, boolean isNew) {
+        validateShiftRecord(record);
+        try {
+            String excludingRecordId = isNew ? null : record.getRecordId();
+            if (shiftRecordDAO.existsAssignment(record.getStaffId(), record.getShiftId(), record.getWorkingDate(), excludingRecordId)) {
+                throw new ServiceException("Nhân viên đã được phân công vào ca này trong ngày đã chọn.");
+            }
+            if (isNew) {
+                if (record.getRecordId() == null || record.getRecordId().isBlank()) {
+                    record.setRecordId(BookingIds.prefixed("SR"));
+                }
+                shiftRecordDAO.insert(record);
+            } else {
+                if (shiftRecordDAO.update(record) == 0) {
+                    throw new ServiceException("Không cập nhật được phân công ca.");
+                }
+            }
+        } catch (SQLException e) {
+            throw new ServiceException("Lỗi lưu phân công ca: " + e.getMessage(), e);
+        }
+    }
+
+    public void deleteShiftRecord(String recordId) {
+        try {
+            if (shiftRecordDAO.deleteById(recordId) == 0) {
+                throw new ServiceException("Không xóa được phân công ca.");
+            }
+        } catch (SQLException e) {
+            throw new ServiceException("Lỗi xóa phân công ca: " + e.getMessage(), e);
+        }
+    }
+
+    private static void validateShiftRecord(ShiftRecord record) {
+        if (record.getShiftId() == null || record.getShiftId().isBlank()) {
+            throw new ServiceException("Chọn ca làm.");
+        }
+        if (record.getStaffId() == null || record.getStaffId().isBlank()) {
+            throw new ServiceException("Chọn nhân viên.");
+        }
+        if (record.getWorkingDate() == null) {
+            throw new ServiceException("Chọn ngày làm.");
+        }
+        if (record.getFloatConfigId() == null || record.getFloatConfigId().isBlank()) {
+            throw new ServiceException("Chọn cấu hình tiền đầu ca.");
+        }
+        if (record.getActualCloseTime() != null && record.getActualOpenTime() == null) {
+            throw new ServiceException("Có giờ đóng ca thì phải nhập giờ mở ca.");
+        }
+        if (record.getActualOpenTime() != null
+                && record.getActualCloseTime() != null
+                && !record.getActualCloseTime().isAfter(record.getActualOpenTime())) {
+            throw new ServiceException("Giờ đóng ca phải sau giờ mở ca.");
+        }
+        if (record.getCashCollected() == null) {
+            record.setCashCollected(BigDecimal.ZERO);
+        }
+        if (record.getTransferCollected() == null) {
+            record.setTransferCollected(BigDecimal.ZERO);
+        }
+        if (record.getTransferPaidOut() == null) {
+            record.setTransferPaidOut(BigDecimal.ZERO);
+        }
+        if (record.getIsVaulted() == null) {
+            record.setIsVaulted(false);
         }
     }
 
