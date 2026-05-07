@@ -25,6 +25,16 @@ public class RoomAssetDAO implements IRoomAssetDAO {
             ORDER BY assetName
             """;
 
+    private static final String SELECT_COMPENSATABLE_BY_ROOM = """
+            SELECT assetId, assetName, descriptionText, compensationPrice, roomId, conditionStatus, isActive
+            FROM RoomAsset
+            WHERE compensationPrice > 0
+              AND isActive = 1
+              AND conditionStatus IN ('Good', 'Damaged')
+              AND roomId = ?
+            ORDER BY assetName
+            """;
+
     private static final String SELECT_BY_ID = """
             SELECT assetId, assetName, descriptionText, compensationPrice, roomId, conditionStatus, isActive
             FROM RoomAsset
@@ -60,6 +70,24 @@ public class RoomAssetDAO implements IRoomAssetDAO {
                 out.add(map(rs));
             }
             return out;
+        }
+    }
+
+    @Override
+    public List<RoomAsset> findCompensatableActiveByRoomId(String roomId) throws SQLException {
+        if (roomId == null || roomId.isBlank()) {
+            return List.of();
+        }
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(SELECT_COMPENSATABLE_BY_ROOM)) {
+            ps.setString(1, roomId.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                List<RoomAsset> out = new ArrayList<>();
+                while (rs.next()) {
+                    out.add(map(rs));
+                }
+                return out;
+            }
         }
     }
 

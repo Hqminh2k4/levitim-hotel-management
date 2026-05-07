@@ -29,7 +29,6 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.effect.DropShadow;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
@@ -59,8 +58,6 @@ public class DashboardHomeController {
     private final IDashboardService dashboardService = new DashboardService();
     private final IBookingService bookingService = new BookingService();
     private final NumberFormat vnd = NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN"));
-    private final List<PieLabelBinding> pieLabelBindings = new ArrayList<>();
-    private boolean pieResizeBound;
 
     private int chartYear = LocalDate.now().getYear();
 
@@ -84,8 +81,6 @@ public class DashboardHomeController {
     private BarChart<String, Number> barChartRevenue;
     @FXML
     private PieChart pieChartRoom;
-    @FXML
-    private Pane panePieLabels;
     @FXML
     private HBox hboxYearFilter;
     @FXML
@@ -129,21 +124,7 @@ public class DashboardHomeController {
             btnYear2025.setText(String.valueOf(chartYear - 1));
         }
         syncYearChipStyles();
-        bindPieRelayout();
         Platform.runLater(this::reloadSafely);
-    }
-
-    private void bindPieRelayout() {
-        if (pieResizeBound || pieChartRoom == null) {
-            return;
-        }
-        pieResizeBound = true;
-        pieChartRoom.widthProperty().addListener((obs, o, n) -> schedulePieLabelRelayout());
-        pieChartRoom.heightProperty().addListener((obs, o, n) -> schedulePieLabelRelayout());
-    }
-
-    private void schedulePieLabelRelayout() {
-        Platform.runLater(this::positionPiePercentLabels);
     }
 
     @FXML
@@ -300,9 +281,6 @@ public class DashboardHomeController {
             if (pieChartRoom != null) {
                 pieChartRoom.getData().clear();
             }
-            if (panePieLabels != null) {
-                panePieLabels.getChildren().clear();
-            }
         }
     }
 
@@ -311,6 +289,7 @@ public class DashboardHomeController {
         BigDecimal prev = nz(s.revenuePrevYearTotal());
         if (lblKpiRevenue != null) {
             lblKpiRevenue.setText(vnd.format(cur) + "đ");
+            fitKpiValue(lblKpiRevenue);
         }
         applyPctBadge(lblBadgeRevenue, cur, prev);
     }
@@ -320,6 +299,7 @@ public class DashboardHomeController {
         long inPrevYear = s.reservationDetailsBookedInChartPrevYear();
         if (lblKpiBookings != null) {
             lblKpiBookings.setText(String.valueOf(inYear));
+            fitKpiValue(lblKpiBookings);
         }
         applyPctBadgeLong(lblBadgeBookings, inYear, inPrevYear);
     }
@@ -327,6 +307,7 @@ public class DashboardHomeController {
     private void bindOccupancyKpi(DashboardSnapshot s) {
         if (lblKpiOccupancy != null) {
             lblKpiOccupancy.setText("%.1f %%".formatted(s.occupancyPercent()));
+            fitKpiValue(lblKpiOccupancy);
         }
         applyPctBadgeLong(
                 lblBadgeOccupancy,
@@ -340,6 +321,7 @@ public class DashboardHomeController {
         BigDecimal prev = nz(s.serviceChargePrevYearTotal());
         if (lblKpiFb != null) {
             lblKpiFb.setText(vnd.format(cur) + "đ");
+            fitKpiValue(lblKpiFb);
         }
         applyPctBadge(lblBadgeFb, cur, prev);
     }
@@ -385,6 +367,13 @@ public class DashboardHomeController {
         lbl.getStyleClass().removeIf(c -> c.startsWith("badge-"));
         lbl.getStyleClass().add(styleClass);
         lbl.setText(text);
+    }
+
+    private static void fitKpiValue(Label lbl) {
+        String text = lbl.getText() == null ? "" : lbl.getText();
+        int len = text.length();
+        int size = len > 18 ? 14 : (len > 14 ? 16 : 20);
+        lbl.setStyle("-fx-font-size: " + size + "px;");
     }
 
     private void refreshBarChart(List<InvoiceMonthTotal> monthly) {
@@ -457,36 +446,31 @@ public class DashboardHomeController {
     }
 
     private void refreshPieChart(List<RoomTypeShare> shares) {
-        if (pieChartRoom == null || panePieLabels == null) {
+        if (pieChartRoom == null) {
             return;
         }
         pieChartRoom.setAnimated(false);
         pieChartRoom.getData().clear();
-        panePieLabels.getChildren().clear();
-        pieLabelBindings.clear();
         List<RoomTypeShare> safe = shares != null ? new ArrayList<>(shares) : new ArrayList<>();
         safe.sort(Comparator.comparing(RoomTypeShare::typeName, String.CASE_INSENSITIVE_ORDER));
         for (RoomTypeShare row : safe) {
-            pieChartRoom.getData().add(new PieChart.Data(row.typeName(), row.roomCount()));
+            double pct = Math.max(0.0, row.percentOfActiveRooms());
+            if (pct <= 0.0) {
+                continue;
+            }
+            pieChartRoom.getData().add(new PieChart.Data(row.typeName() + " " + String.format(Locale.ROOT, "%.1f%%", pct), pct));
         }
         pieChartRoom.setLegendVisible(true);
-        pieChartRoom.setLabelsVisible(false);
-        if (safe.isEmpty()) {
+        pieChartRoom.setLabelsVisible(true);
+        if (pieChartRoom.getData().isEmpty()) {
             return;
         }
         Platform.runLater(() -> {
-            double total = pieChartRoom.getData().stream().mapToDouble(PieChart.Data::getPieValue).sum();
-            if (total <= 0) {
-                return;
-            }
-            double cumulativeValue = 0;
             for (PieChart.Data data : pieChartRoom.getData()) {
-                final double currentValue = data.getPieValue();
                 final String pieSliceStyle = pieColorStyleForType(data.getName());
-                final double currentCumulative = cumulativeValue;
                 java.util.function.Consumer<Node> setupNode = n -> {
                     n.setStyle(pieSliceStyle);
-                    String tooltipText = data.getName() + ": " + (int) data.getPieValue() + " phòng";
+                    String tooltipText = data.getName() + "\nCông thức: số phòng đã thanh toán của loại này / tổng phòng đã thanh toán";
                     Tooltip tt = new Tooltip(tooltipText);
                     tt.setStyle("-fx-font-size: 13px; -fx-background-color: #1e293b; -fx-text-fill: white; -fx-padding: 8 12;");
                     tt.setShowDelay(Duration.millis(100));
@@ -503,13 +487,6 @@ public class DashboardHomeController {
                         n.setEffect(null);
                         n.setStyle(pieSliceStyle);
                     });
-                    Label lbl = new Label(String.format(Locale.ROOT, "%.1f%%", (currentValue / total) * 100));
-                    lbl.setMouseTransparent(true);
-                    lbl.setStyle("-fx-font-weight: 900; -fx-font-size: 14px; -fx-text-fill: white; "
-                            + "-fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.8), 4, 0, 0, 0);");
-                    panePieLabels.getChildren().add(lbl);
-                    double midRatio = (currentCumulative + currentValue / 2.0) / total;
-                    pieLabelBindings.add(new PieLabelBinding(lbl, midRatio));
                 };
                 Node node = data.getNode();
                 if (node != null) {
@@ -520,41 +497,8 @@ public class DashboardHomeController {
                         setupNode.accept(newNode);
                     }
                 });
-                cumulativeValue += currentValue;
             }
-            schedulePieLabelRelayout();
-            Platform.runLater(this::schedulePieLabelRelayout);
         });
-    }
-
-    private void positionPiePercentLabels() {
-        if (pieChartRoom == null || pieLabelBindings.isEmpty()) {
-            return;
-        }
-        double chartWidth = pieChartRoom.getWidth();
-        double chartHeight = pieChartRoom.getHeight();
-        if (chartWidth <= 0 || chartHeight <= 0) {
-            return;
-        }
-        double centerX = chartWidth / 2.0;
-        double centerY = chartHeight / 2.0 - 18;
-        double radius = Math.min(chartWidth, chartHeight) / 4.8;
-        double startAngle = pieChartRoom.getStartAngle();
-        for (PieLabelBinding binding : pieLabelBindings) {
-            Label lbl = binding.label();
-            if (lbl == null) {
-                continue;
-            }
-            double middleAngle = startAngle - (binding.midRatio() * 360.0);
-            double rad = Math.toRadians(middleAngle);
-            double labelW = lbl.prefWidth(-1);
-            double labelH = lbl.prefHeight(-1);
-            lbl.setLayoutX(centerX + radius * Math.cos(rad) - (labelW / 2.0));
-            lbl.setLayoutY(centerY - radius * Math.sin(rad) - (labelH / 2.0));
-        }
-    }
-
-    private record PieLabelBinding(Label label, double midRatio) {
     }
 
     private void fillRoomStatusList(DashboardSnapshot s) {
@@ -602,70 +546,50 @@ public class DashboardHomeController {
             boxTopServices.getChildren().add(empty);
             return;
         }
-        VBox table = new VBox(0);
-        table.setMaxWidth(Double.MAX_VALUE);
-        table.prefWidthProperty().bind(Bindings.max(0, boxTopServices.widthProperty().subtract(14)));
-        table.setStyle("-fx-background-color: #ffffff; -fx-border-color: #e2e8f0; -fx-border-width: 1; "
-                + "-fx-border-radius: 10; -fx-background-radius: 10;");
-
-        HBox header = new HBox(12);
-        header.setAlignment(Pos.CENTER_LEFT);
-        header.setPadding(new Insets(10, 14, 10, 14));
-        header.setStyle("-fx-background-color: #f1f5f9; "
-                + "-fx-background-radius: 9 9 0 0; "
-                + "-fx-border-color: transparent transparent #e2e8f0 transparent; -fx-border-width: 0 0 1 0;");
-        String headerLbl = "-fx-font-weight: 800; -fx-text-fill: #475569; -fx-font-size: 11px;";
-        Label hName = new Label("Tên dịch vụ");
-        Label hUnit = new Label("Đơn giá");
-        Label hRev = new Label("Doanh thu");
-        hName.setStyle(headerLbl);
-        hUnit.setStyle(headerLbl);
-        hRev.setStyle(headerLbl);
-        hName.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(hName, Priority.ALWAYS);
-        hUnit.setMinWidth(72);
-        hUnit.setPrefWidth(78);
-        hUnit.setAlignment(Pos.CENTER_RIGHT);
-        hRev.setMinWidth(86);
-        hRev.setPrefWidth(96);
-        hRev.setAlignment(Pos.CENTER_RIGHT);
-        header.getChildren().addAll(hName, hUnit, hRev);
-        table.getChildren().add(header);
-
+        VBox list = new VBox(8);
+        list.setMaxWidth(Double.MAX_VALUE);
+        list.prefWidthProperty().bind(Bindings.max(0, boxTopServices.widthProperty().subtract(2)));
+        list.setStyle("-fx-background-color: #ffffff; -fx-background-radius: 12; -fx-border-color: #e2e8f0; -fx-border-radius: 12; -fx-padding: 10;");
         int max = Math.min(rows.size(), 5);
+        BigDecimal top = rows.stream().limit(max)
+                .map(DashboardTopServiceRow::totalAmount)
+                .map(DashboardHomeController::nz)
+                .max(BigDecimal::compareTo)
+                .orElse(BigDecimal.ONE);
         for (int i = 0; i < max; i++) {
             DashboardTopServiceRow r = rows.get(i);
-            boolean last = i == max - 1;
-            HBox row = new HBox(12);
-            row.setAlignment(Pos.CENTER_LEFT);
-            row.setPadding(new Insets(9, 14, 9, 14));
-            String bg = (i % 2 == 0) ? "#ffffff" : "#f8fafc";
-            String bottom = last ? "" : "-fx-border-color: transparent transparent #eef2f6 transparent; -fx-border-width: 0 0 1 0;";
-            row.setStyle("-fx-background-color: " + bg + "; " + bottom
-                    + (last ? "-fx-background-radius: 0 0 9 9;" : ""));
-
+            VBox row = new VBox(6);
+            row.setPadding(new Insets(10, 12, 10, 12));
+            row.setStyle("-fx-background-color: #f8fafc; -fx-background-radius: 10; -fx-border-color: #e2e8f0; -fx-border-radius: 10;");
+            HBox topLine = new HBox(8);
+            topLine.setAlignment(Pos.CENTER_LEFT);
+            Label rank = new Label("#" + (i + 1));
+            rank.setStyle("-fx-font-size: 11px; -fx-font-weight: 900; -fx-text-fill: #4f46e5; -fx-background-color: #eef2ff; -fx-background-radius: 999; -fx-padding: 3 7;");
             Label name = new Label(r.descriptionText() != null ? r.descriptionText() : "—");
             name.setWrapText(true);
-            name.setStyle("-fx-text-fill: #334155; -fx-font-size: 13px;");
+            name.setStyle("-fx-text-fill: #334155; -fx-font-size: 12px; -fx-font-weight: 800;");
             name.setMaxWidth(Double.MAX_VALUE);
             HBox.setHgrow(name, Priority.ALWAYS);
-
-            Label unit = new Label(vnd.format(nz(r.unitPrice())) + "đ");
-            unit.setMinWidth(72);
-            unit.setPrefWidth(78);
-            unit.setAlignment(Pos.CENTER_RIGHT);
-            unit.setStyle("-fx-font-weight: 600; -fx-text-fill: #0f172a; -fx-font-size: 13px;");
-
             Label rev = new Label(vnd.format(nz(r.totalAmount())) + "đ");
-            rev.setMinWidth(86);
-            rev.setPrefWidth(96);
             rev.setAlignment(Pos.CENTER_RIGHT);
-            rev.setStyle("-fx-font-weight: 800; -fx-text-fill: #0f172a; -fx-font-size: 13px;");
-
-            row.getChildren().addAll(name, unit, rev);
-            table.getChildren().add(row);
+            rev.setStyle("-fx-font-weight: 900; -fx-text-fill: #0f172a; -fx-font-size: 12px;");
+            topLine.getChildren().addAll(rank, name, rev);
+            StackPane barTrack = new StackPane();
+            barTrack.setMinHeight(7);
+            barTrack.setMaxHeight(7);
+            barTrack.setStyle("-fx-background-color: #e2e8f0; -fx-background-radius: 999;");
+            Region bar = new Region();
+            bar.setStyle("-fx-background-color: #4f46e5; -fx-background-radius: 999;");
+            bar.maxWidthProperty().bind(barTrack.widthProperty().multiply(top.compareTo(BigDecimal.ZERO) <= 0
+                    ? 0.0
+                    : nz(r.totalAmount()).divide(top, 4, RoundingMode.HALF_UP).doubleValue()));
+            bar.setMinHeight(7);
+            StackPane.setAlignment(bar, Pos.CENTER_LEFT);
+            barTrack.getChildren().add(bar);
+            row.getChildren().addAll(topLine, barTrack);
+            list.getChildren().add(row);
         }
-        boxTopServices.getChildren().add(table);
+        boxTopServices.getChildren().add(list);
     }
 
     private void fillRoomTypeCards() {

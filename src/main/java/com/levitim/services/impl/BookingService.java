@@ -47,6 +47,7 @@ import com.levitim.dto.booking.PendingDepositRowDto;
 import com.levitim.dto.booking.ReservationGuestRoleAssignment;
 import com.levitim.dto.booking.RoomTypeSummaryDto;
 import com.levitim.dto.booking.ServiceOrderLine;
+import com.levitim.dto.booking.ServiceUsageSummary;
 import com.levitim.entities.ExtraService;
 import com.levitim.entities.GuestDetail;
 import com.levitim.entities.Reservation;
@@ -1318,6 +1319,18 @@ public class BookingService implements IBookingService {
     }
 
     @Override
+    public List<RoomAsset> listCompensatableRoomAssets(String roomId) {
+        if (roomId == null || roomId.isBlank()) {
+            return List.of();
+        }
+        try {
+            return roomAssetDAO.findCompensatableActiveByRoomId(roomId.trim());
+        } catch (SQLException e) {
+            throw new ServiceException("Không tải được tài sản của phòng " + roomId + ": " + e.getMessage());
+        }
+    }
+
+    @Override
     public void recordDamageSurcharge(String reservationDetailId,
                                       String staffId,
                                       List<DamageSurchargeOrderLine> lines,
@@ -1349,6 +1362,9 @@ public class BookingService implements IBookingService {
                 }
                 RoomAsset asset = roomAssetDAO.findById(line.assetId().trim())
                         .orElseThrow(() -> new ServiceException("Không tìm thấy tài sản: " + line.assetId()));
+                if (asset.getRoomId() == null || !asset.getRoomId().equalsIgnoreCase(d.getRoomId())) {
+                    throw new ServiceException("Tài sản «" + asset.getAssetName() + "» không thuộc phòng đang phụ thu.");
+                }
                 if (Boolean.FALSE.equals(asset.getIsActive())) {
                     throw new ServiceException("Tài sản «" + asset.getAssetName() + "» đã ngừng áp dụng.");
                 }
@@ -1419,6 +1435,16 @@ public class BookingService implements IBookingService {
             throw e;
         } catch (SQLException e) {
             throw new ServiceException("Không ghi được dịch vụ: " + e.getMessage());
+        }
+    }
+
+    @Override
+    public List<ServiceUsageSummary> listServiceUsagesForDetail(String reservationDetailId) {
+        String detId = requireDetailId(reservationDetailId);
+        try {
+            return serviceUsageDAO.findSummariesByReservationDetailId(detId);
+        } catch (SQLException e) {
+            throw new ServiceException("Không tải được danh sách dịch vụ đã gọi: " + e.getMessage());
         }
     }
 

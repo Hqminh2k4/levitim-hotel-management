@@ -7,6 +7,7 @@ import com.levitim.dto.booking.PendingDepositRowDto;
 import com.levitim.dto.booking.ReservationGuestRoleAssignment;
 import com.levitim.dto.booking.RoomTypeSummaryDto;
 import com.levitim.dto.booking.ServiceOrderLine;
+import com.levitim.dto.booking.ServiceUsageSummary;
 import com.levitim.entities.ExtraService;
 import com.levitim.entities.RoomAsset;
 
@@ -156,12 +157,16 @@ public interface IBookingService {
 
     List<RoomAsset> listCompensatableRoomAssets();
 
+    List<RoomAsset> listCompensatableRoomAssets(String roomId);
+
     void recordDamageSurcharge(String reservationDetailId, String staffId, List<DamageSurchargeOrderLine> lines, String remarks);
 
     /**
      * Ghi {@code ServiceUsage} cho một {@code ReservationDetail} đang lưu trú ({@code CheckedIn}).
      */
     void recordExtraServicesForStayingDetail(String reservationDetailId, List<ServiceOrderLine> lines);
+
+    List<ServiceUsageSummary> listServiceUsagesForDetail(String reservationDetailId);
 
     /**
      * Gia hạn Walk-in: ghi {@code StayExtension}, cập nhật {@code Reservation.expectedCheckOut} và giá/loại thuê chi tiết.

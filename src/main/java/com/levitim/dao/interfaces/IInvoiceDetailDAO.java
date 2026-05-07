@@ -1,6 +1,7 @@
 package com.levitim.dao.interfaces;
 
 import com.levitim.dto.dashboard.DashboardTopServiceRow;
+import com.levitim.dto.dashboard.RoomTypeShare;
 import com.levitim.dto.stats.NamedAmountRow;
 import com.levitim.entities.InvoiceDetail;
 
@@ -35,4 +36,6 @@ public interface IInvoiceDetailDAO {
     List<NamedAmountRow> sumServiceChargeByDescription(LocalDate fromInclusive, LocalDate toInclusive) throws SQLException;
 
     List<NamedAmountRow> sumRoomChargeByRoomType(LocalDate fromInclusive, LocalDate toInclusive) throws SQLException;
+
+    List<RoomTypeShare> findPaidRoomTypeShareByIssueYear(int year) throws SQLException;
 }

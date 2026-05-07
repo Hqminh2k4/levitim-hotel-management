@@ -28,9 +28,7 @@ import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Tổng quan: Room + Booking + Invoice + Guest + ReservationDetail + InvoiceDetail (không DAO thống kê tổng hợp ngoài bảng).
@@ -158,7 +156,7 @@ public class DashboardService implements IDashboardService {
             bookedPrevMonth = reservationDetailDAO.countActiveReservationDetailsBookedInMonth(py, pm);
             bookedChartYear = reservationDetailDAO.countActiveReservationDetailsBookedInYear(monthlySeriesYear);
             bookedChartPrevYear = reservationDetailDAO.countActiveReservationDetailsBookedInYear(monthlySeriesYear - 1);
-            roomMix = buildRoomTypeMix();
+            roomMix = invoiceDetailDAO.findPaidRoomTypeShareByIssueYear(monthlySeriesYear);
             checkInCount = reservationDetailDAO.countCheckInsOnDate(today);
             checkIns = reservationDetailDAO.findCheckInsOnDate(today, 12);
             topSvc = invoiceDetailDAO.findTopServiceChargeByDescription(-3, 5);
@@ -203,23 +201,4 @@ public class DashboardService implements IDashboardService {
         );
     }
 
-    private List<RoomTypeShare> buildRoomTypeMix() throws SQLException {
-        Map<String, IRoomDAO.RoomCountRow> byType = roomDAO.countByRoomType();
-        List<IRoomTypeDAO.RoomTypeRow> types = roomTypeDAO.findAllActive();
-        int sum = byType.values().stream().mapToInt(IRoomDAO.RoomCountRow::totalRooms).sum();
-        if (sum <= 0) {
-            return List.of();
-        }
-        List<RoomTypeShare> out = new ArrayList<>();
-        for (IRoomTypeDAO.RoomTypeRow rt : types) {
-            IRoomDAO.RoomCountRow rc = byType.get(rt.roomTypeId());
-            if (rc == null || rc.totalRooms() <= 0) {
-                continue;
-            }
-            double pct = Math.round(1000.0 * rc.totalRooms() / (double) sum) / 10.0;
-            out.add(new RoomTypeShare(rt.typeName(), rc.totalRooms(), pct));
-        }
-        out.sort(Comparator.comparingInt(RoomTypeShare::roomCount).reversed());
-        return out;
-    }
 }
