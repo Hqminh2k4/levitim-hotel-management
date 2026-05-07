@@ -147,6 +147,8 @@ public interface IBookingService {
      */
     void attachGuestsToReservation(String reservationId, String bookingType, List<ReservationGuestRoleAssignment> guests);
 
+    void addGuestToStayingDetail(String reservationId, String reservationDetailId, String guestId, String bookingType);
+
     void issueInvoiceAndPay(String reservationId, String staffId, boolean bankTransfer);
 
     /** Dịch vụ đang kinh doanh, đơn giá &gt; 0 (ExtraService). */

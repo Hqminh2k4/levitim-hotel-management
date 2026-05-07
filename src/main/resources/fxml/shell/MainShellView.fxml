@@ -34,27 +34,53 @@
                         <Button fx:id="btnDashboard" onAction="#handleNav" text="Tổng quan"
                                 styleClass="menu-item, active-menu-item" maxWidth="Infinity" alignment="CENTER_LEFT"
                                 graphicTextGap="15"/>
-                        <Button fx:id="btnBooking" onAction="#handleNav" text="Đặt phòng" styleClass="menu-item"
+                        <Button fx:id="btnBooking" onAction="#handleNav" text="Quản lý đặt phòng" styleClass="menu-item"
                                 maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="15"/>
-                        <Button fx:id="btnRoom" onAction="#handleNav" text="Phòng" styleClass="menu-item"
+                        <VBox fx:id="bookingSubMenu" spacing="3" visible="false" managed="false" style="-fx-padding: 0 0 4 18;">
+                            <Button fx:id="btnBookingCreate" onAction="#handleNav" text="Đặt phòng" styleClass="menu-item, submenu-item"
+                                    maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="10"/>
+                            <Button fx:id="btnBookingList" onAction="#handleNav" text="Danh sách đặt phòng" styleClass="menu-item, submenu-item"
+                                    maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="10"/>
+                            <Button fx:id="btnBookingCheckin" onAction="#handleNav" text="Nhận phòng" styleClass="menu-item, submenu-item"
+                                    maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="10"/>
+                            <Button fx:id="btnBookingCheckout" onAction="#handleNav" text="Trả phòng" styleClass="menu-item, submenu-item"
+                                    maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="10"/>
+                            <Button fx:id="btnBookingWalkin" onAction="#handleNav" text="Nhận phòng nhanh" styleClass="menu-item, submenu-item"
+                                    maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="10"/>
+                        </VBox>
+                        <Button fx:id="btnStayManagement" onAction="#handleNav" text="Quản lý lưu trú" styleClass="menu-item"
                                 maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="15"/>
-                        <Button fx:id="btnAccount" onAction="#handleNav" text="Tài khoản" styleClass="menu-item"
+                        <VBox fx:id="staySubMenu" spacing="3" visible="false" managed="false" style="-fx-padding: 0 0 4 18;">
+                            <Button fx:id="btnStayService" onAction="#handleNav" text="Lưu trú và dịch vụ" styleClass="menu-item, submenu-item"
+                                    maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="10"/>
+                            <Button fx:id="btnStayChangeRoom" onAction="#handleNav" text="Đổi phòng" styleClass="menu-item, submenu-item"
+                                    maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="10"/>
+                            <Button fx:id="btnStayExtension" onAction="#handleNav" text="Gia hạn" styleClass="menu-item, submenu-item"
+                                    maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="10"/>
+                        </VBox>
+                        <Button fx:id="btnHotelManagement" onAction="#handleNav" text="Quản lý khách sạn" styleClass="menu-item"
                                 maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="15"/>
+                        <VBox fx:id="hotelSubMenu" spacing="3" visible="false" managed="false" style="-fx-padding: 0 0 4 18;">
+                            <Button fx:id="btnRoom" onAction="#handleNav" text="Phòng" styleClass="menu-item, submenu-item"
+                                    maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="10"/>
+                            <Button fx:id="btnAccount" onAction="#handleNav" text="Tài khoản" styleClass="menu-item, submenu-item"
+                                    maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="10"/>
+                            <Button fx:id="btnInvoice" onAction="#handleNav" text="Hóa đơn" styleClass="menu-item, submenu-item"
+                                    maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="10"/>
+                            <Button fx:id="btnService" onAction="#handleNav" text="Dịch vụ" styleClass="menu-item, submenu-item"
+                                    maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="10"/>
+                            <Button fx:id="btnSurcharge" onAction="#handleNav" text="Cấu hình" styleClass="menu-item, submenu-item"
+                                    maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="10"/>
+                            <Button fx:id="btnStaff" onAction="#handleNav" text="Nhân viên" styleClass="menu-item, submenu-item"
+                                    maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="10"/>
+                            <Button fx:id="btnShift" onAction="#handleNav" text="Ca làm" styleClass="menu-item, submenu-item"
+                                    maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="10"/>
+                            <Button fx:id="btnPromo" onAction="#handleNav" text="Khuyến mãi" styleClass="menu-item, submenu-item"
+                                    maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="10"/>
+                        </VBox>
                         <Button fx:id="btnCustomer" onAction="#handleNav" text="Khách hàng" styleClass="menu-item"
                                 maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="15"/>
-                        <Button fx:id="btnInvoice" onAction="#handleNav" text="Hóa đơn" styleClass="menu-item"
-                                maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="15"/>
-                        <Button fx:id="btnService" onAction="#handleNav" text="Dịch vụ" styleClass="menu-item"
-                                maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="15"/>
-                        <Button fx:id="btnSurcharge" onAction="#handleNav" text="Phụ thu" styleClass="menu-item"
-                                maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="15"/>
-                        <Button fx:id="btnStaff" onAction="#handleNav" text="Nhân viên" styleClass="menu-item"
-                                maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="15"/>
-                        <Button fx:id="btnShift" onAction="#handleNav" text="Ca làm" styleClass="menu-item"
-                                maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="15"/>
                         <Button fx:id="btnDocument" onAction="#handleNav" text="Chứng từ" styleClass="menu-item"
-                                maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="15"/>
-                        <Button fx:id="btnPromo" onAction="#handleNav" text="Khuyến mãi" styleClass="menu-item"
                                 maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="15"/>
                         <Button fx:id="btnStat" onAction="#handleNav" text="Thống kê" styleClass="menu-item"
                                 maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="15"/>

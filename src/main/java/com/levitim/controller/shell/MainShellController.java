@@ -82,6 +82,32 @@ public class MainShellController {
     @FXML
     private Button btnBooking;
     @FXML
+    private VBox bookingSubMenu;
+    @FXML
+    private Button btnStayManagement;
+    @FXML
+    private VBox staySubMenu;
+    @FXML
+    private Button btnStayService;
+    @FXML
+    private Button btnStayChangeRoom;
+    @FXML
+    private Button btnStayExtension;
+    @FXML
+    private Button btnHotelManagement;
+    @FXML
+    private VBox hotelSubMenu;
+    @FXML
+    private Button btnBookingCreate;
+    @FXML
+    private Button btnBookingList;
+    @FXML
+    private Button btnBookingCheckin;
+    @FXML
+    private Button btnBookingCheckout;
+    @FXML
+    private Button btnBookingWalkin;
+    @FXML
     private Button btnRoom;
     @FXML
     private Button btnAccount;
@@ -304,6 +330,18 @@ public class MainShellController {
     @FXML
     public void handleNav(ActionEvent event) {
         Button clickedBtn = (Button) event.getSource();
+        if (clickedBtn == btnBooking) {
+            toggleBookingSubMenu();
+            return;
+        }
+        if (clickedBtn == btnStayManagement) {
+            toggleSubMenu(staySubMenu);
+            return;
+        }
+        if (clickedBtn == btnHotelManagement) {
+            toggleSubMenu(hotelSubMenu);
+            return;
+        }
         if (clickedBtn != btnCustomer) {
             BookingGuestPickerContext.cancelPick();
         }
@@ -316,8 +354,30 @@ public class MainShellController {
 
         if (clickedBtn == btnDashboard) {
             loadContent(ViewRoutes.DASHBOARD_HOME);
-        } else if (clickedBtn == btnBooking) {
+        } else if (clickedBtn == btnBookingCreate) {
             loadContent(ViewRoutes.BOOKING_HUB);
+            showBookingSection("create");
+        } else if (clickedBtn == btnBookingList) {
+            loadContent(ViewRoutes.BOOKING_HUB);
+            showBookingSection("list");
+        } else if (clickedBtn == btnBookingCheckin) {
+            loadContent(ViewRoutes.BOOKING_HUB);
+            showBookingSection("checkin");
+        } else if (clickedBtn == btnBookingCheckout) {
+            loadContent(ViewRoutes.BOOKING_HUB);
+            showBookingSection("checkout");
+        } else if (clickedBtn == btnBookingWalkin) {
+            loadContent(ViewRoutes.BOOKING_HUB);
+            showBookingSection("walkin");
+        } else if (clickedBtn == btnStayService) {
+            loadContent(ViewRoutes.BOOKING_HUB);
+            showBookingSection("stay");
+        } else if (clickedBtn == btnStayChangeRoom) {
+            loadContent(ViewRoutes.BOOKING_HUB);
+            showBookingSection("staychange");
+        } else if (clickedBtn == btnStayExtension) {
+            loadContent(ViewRoutes.BOOKING_HUB);
+            showBookingSection("stayextend");
         } else if (clickedBtn == btnRoom) {
             loadContent(ViewRoutes.ROOM_LIST);
         } else if (clickedBtn == btnCustomer) {
@@ -372,6 +432,26 @@ public class MainShellController {
         } else if (clickedBtn == btnChatbot
                 || clickedBtn == btnHelp) {
             showFeaturePlaceholder(clickedBtn.getText());
+        }
+    }
+
+    private void toggleBookingSubMenu() {
+        toggleSubMenu(bookingSubMenu);
+    }
+
+    private void toggleSubMenu(VBox menu) {
+        if (menu == null) {
+            return;
+        }
+        boolean show = !menu.isVisible();
+        menu.setVisible(show);
+        menu.setManaged(show);
+    }
+
+    private void showBookingSection(String section) {
+        Object c = controllerCache.get(ViewRoutes.BOOKING_HUB);
+        if (c instanceof BookingController bookingController) {
+            bookingController.showBookingSection(section);
         }
     }
 

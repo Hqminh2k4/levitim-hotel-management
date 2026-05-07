@@ -1187,6 +1187,34 @@ public class BookingService implements IBookingService {
     }
 
     @Override
+    public void addGuestToStayingDetail(String reservationId, String reservationDetailId, String guestId, String bookingType) {
+        if (reservationId == null || reservationId.isBlank()) {
+            throw new ServiceException("Thiếu mã phiếu đặt phòng.");
+        }
+        if (reservationDetailId == null || reservationDetailId.isBlank()) {
+            throw new ServiceException("Thiếu mã chi tiết đặt phòng.");
+        }
+        if (guestId == null || guestId.isBlank()) {
+            throw new ServiceException("Thiếu mã khách.");
+        }
+        try {
+            GuestDetail gd = new GuestDetail();
+            String gdid = BookingIds.prefixed("GD");
+            if (gdid.length() > 20) {
+                gdid = gdid.substring(0, 20);
+            }
+            gd.setGuestDetailId(gdid);
+            gd.setReservationId(reservationId.trim());
+            gd.setDetailId(reservationDetailId.trim());
+            gd.setGuestId(guestId.trim());
+            gd.setGuestRole("PreBooked".equalsIgnoreCase(bookingType) ? "MEMBER" : null);
+            guestDetailDAO.insertGuestDetail(gd);
+        } catch (SQLException e) {
+            throw new ServiceException("Không ghi được khách lưu trú: " + e.getMessage());
+        }
+    }
+
+    @Override
     public void issueInvoiceAndPay(String reservationId, String staffId, boolean bankTransfer) {
         if (staffId == null || staffId.isBlank()) {
             throw new ServiceException("Thiếu nhân viên.");
@@ -1419,8 +1447,8 @@ public class BookingService implements IBookingService {
             if (oldOut == null || !newExpectedCheckOut.isAfter(oldOut)) {
                 throw new ServiceException("Thời gian trả mới phải sau thời gian trả hiện tại của phiếu.");
             }
-            long addHours = ChronoUnit.HOURS.between(oldOut, newExpectedCheckOut);
-            if (addHours <= 0) {
+            long addMinutes = java.time.Duration.between(oldOut, newExpectedCheckOut).toMinutes();
+            if (addMinutes <= 0) {
                 throw new ServiceException("Thời lượng gia hạn không hợp lệ.");
             }
             Room room = roomDAO.findByRoomId(d.getRoomId())
@@ -1437,8 +1465,8 @@ public class BookingService implements IBookingService {
                 }
                 newPrice = oldPrice.add(nightly.multiply(BigDecimal.valueOf(extraNights))).setScale(2, RoundingMode.HALF_UP);
             } else {
-                long totalHours = ChronoUnit.HOURS.between(r.getExpectedCheckIn(), newExpectedCheckOut);
-                if (totalHours > 8) {
+                long totalMinutes = java.time.Duration.between(r.getExpectedCheckIn(), newExpectedCheckOut).toMinutes();
+                if (totalMinutes > 8 * 60L) {
                     newRentalType = false;
                     LocalDateTime normalizedOut = LocalDateTime.of(r.getExpectedCheckIn().toLocalDate().plusDays(1), LocalTime.NOON);
                     if (!normalizedOut.isAfter(oldOut)) {

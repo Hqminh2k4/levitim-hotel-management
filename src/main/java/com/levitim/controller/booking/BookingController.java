@@ -126,6 +126,66 @@ public class BookingController {
     @FXML
     private StackPane rootPane;
     @FXML
+    private StackPane bookingWorkspace;
+    @FXML
+    private ScrollPane pageBookingCreate;
+    @FXML
+    private ScrollPane pageReservationList;
+    @FXML
+    private ScrollPane pageTodayCheckin;
+    @FXML
+    private ScrollPane pageTodayCheckout;
+    @FXML
+    private ScrollPane pageWalkinRooms;
+    @FXML
+    private ScrollPane pageStayService;
+    @FXML
+    private ScrollPane pageStayChangeRoom;
+    @FXML
+    private ScrollPane pageStayExtension;
+    @FXML
+    private StackPane inlineBookingHost;
+    @FXML
+    private VBox boxReservationList;
+    @FXML
+    private FlowPane fpTodayCheckinRooms;
+    @FXML
+    private FlowPane fpTodayCheckoutRooms;
+    @FXML
+    private TextField txtCheckinTodaySearch;
+    @FXML
+    private ComboBox<String> cbCheckinTodayRoomType;
+    @FXML
+    private TextField txtCheckoutTodaySearch;
+    @FXML
+    private ComboBox<String> cbCheckoutTodayRoomType;
+    @FXML
+    private TextField txtWalkinRoomSearch;
+    @FXML
+    private ComboBox<String> cbWalkinRoomType;
+    @FXML
+    private TextField txtStaySearch;
+    @FXML
+    private ComboBox<String> cbStayRoomType;
+    @FXML
+    private ComboBox<String> cbStayBookingType;
+    @FXML
+    private FlowPane fpStayServiceRooms;
+    @FXML
+    private TextField txtStayChangeSearch;
+    @FXML
+    private ComboBox<String> cbStayChangeRoomType;
+    @FXML
+    private ComboBox<String> cbStayChangeBookingType;
+    @FXML
+    private VBox boxStayChangeRows;
+    @FXML
+    private TextField txtStayExtensionSearch;
+    @FXML
+    private ComboBox<String> cbStayExtensionRoomType;
+    @FXML
+    private VBox boxStayExtensionRows;
+    @FXML
     private Label lblSummary;
     @FXML
     private VBox roomColumnBox;
@@ -188,6 +248,12 @@ public class BookingController {
     @FXML
     private ScrollPane scrollNewBookingModal;
     @FXML
+    private Label lblNewBookingTitle;
+    @FXML
+    private Label lblNewBookingSubtitle;
+    @FXML
+    private Button btnCloseNewBooking;
+    @FXML
     private TabPane tabCustomerType;
     @FXML
     private Tab tabModalPreBooked;
@@ -205,6 +271,10 @@ public class BookingController {
     private TextField txtCheckinTime;
     @FXML
     private TextField txtCheckoutTime;
+    @FXML
+    private VBox boxCheckinDateTime;
+    @FXML
+    private VBox boxCheckoutDateTime;
     @FXML
     private DatePicker dpPrebookCheckinDate;
     @FXML
@@ -310,7 +380,13 @@ public class BookingController {
     @FXML
     private Label lblStayExtContext;
     @FXML
+    private Label lblStayExtOldCheckout;
+    @FXML
+    private TextField txtStayExtHours;
+    @FXML
     private TextField txtStayExtNewCheckout;
+    @FXML
+    private Label lblStayExtPreview;
     @FXML
     private TextArea txtStayExtRemarks;
     @FXML
@@ -420,6 +496,10 @@ public class BookingController {
     @FXML
     private StackPane overlayBookingDetail;
     @FXML
+    private Label lblBookingDetailOverlayTitle;
+    @FXML
+    private VBox boxBookingDetailRows;
+    @FXML
     private StackPane overlayCheckinForm;
     @FXML
     private Label lblCheckinReservationId;
@@ -468,6 +548,7 @@ public class BookingController {
     private final NumberFormat vndFormat = NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN"));
     private static final DateTimeFormatter DTF_DATETIME_UI = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final DateTimeFormatter DTF_DATE_UI = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter DTF_TIME_UI = DateTimeFormatter.ofPattern("HH:mm");
     /** Phòng đã chọn trong modal đặt phòng (mã phòng). */
     private final List<String> modalSelectedRoomIds = new ArrayList<>();
     private final List<RoomTypeSummaryDto> roomTypeSummariesCache = new ArrayList<>();
@@ -483,6 +564,11 @@ public class BookingController {
     private String pendingRoomChangeReceiptId;
     private final List<RoomChangeCandidate> roomChangeCandidates = new ArrayList<>();
     private PendingDepositRowDto pendingStayExtensionRow;
+    private PendingDepositRowDto pendingStayGuestRow;
+    private boolean stayExtensionSyncing;
+    private boolean suppressBookingOverlayOnGuestReturn;
+    private String currentBookingSection = "create";
+    private boolean modalWalkinMode;
 
     private record PendingDepositSplit(String receiptId, String reservationDetailId, BigDecimal amount) {
     }
@@ -812,8 +898,18 @@ public class BookingController {
                 refreshModalPriceSummary();
             });
         }
+        if (txtStayExtHours != null) {
+            txtStayExtHours.textProperty().addListener((o, a, b) -> handleStayExtensionHoursChanged());
+        }
+        if (txtStayExtNewCheckout != null) {
+            txtStayExtNewCheckout.textProperty().addListener((o, a, b) -> handleStayExtensionCheckoutChanged());
+        }
         populateRoomTypeFilterCombo();
         populateGanttFilterCombos();
+        populateTodayCheckinFilterCombos();
+        populateTodayCheckoutFilterCombos();
+        populateWalkinRoomFilterCombos();
+        populateStayManagementFilterCombos();
         updateModalTabDependentUi();
         if (txtDepositCashReceived != null) {
             txtDepositCashReceived.textProperty().addListener((o, a, b) -> {
@@ -825,15 +921,121 @@ public class BookingController {
             txtDepositTransferNote.textProperty().addListener((o, a, b) -> updateDepositConfirmButtonState());
         }
         reloadData();
+        showBookingSection("create");
         // Initial layout pass can happen before tab content gets stable bounds.
         // Force one extra refresh after first render so PreBooked tab shows full sections immediately.
         Platform.runLater(() -> Platform.runLater(this::refreshFilteredRowsAndVisuals));
         triggerInitialVisualSyncBurst();
     }
 
+    public void showBookingSection(String section) {
+        String target = section == null || section.isBlank() ? "create" : section.trim().toLowerCase(Locale.ROOT);
+        currentBookingSection = target;
+        setPageVisible(pageBookingCreate, "create".equals(target));
+        setPageVisible(pageReservationList, "list".equals(target));
+        setPageVisible(pageTodayCheckin, "checkin".equals(target));
+        setPageVisible(pageTodayCheckout, "checkout".equals(target));
+        setPageVisible(pageWalkinRooms, "walkin".equals(target));
+        setPageVisible(pageStayService, "stay".equals(target));
+        setPageVisible(pageStayChangeRoom, "staychange".equals(target));
+        setPageVisible(pageStayExtension, "stayextend".equals(target));
+        if ("create".equals(target)) {
+            attachBookingFormInline();
+            prepareNewBookingForm(false);
+        } else {
+            detachBookingFormFromInline();
+            if (overlayNewBooking != null) {
+                overlayNewBooking.setVisible(false);
+            }
+        }
+        refreshFilteredRowsAndVisuals();
+    }
+
+    private void setPageVisible(Node page, boolean visible) {
+        if (page != null) {
+            page.setVisible(visible);
+            page.setManaged(visible);
+        }
+    }
+
+    private void attachBookingFormInline() {
+        if (inlineBookingHost == null || scrollNewBookingModal == null) {
+            return;
+        }
+        Parent parent = scrollNewBookingModal.getParent();
+        if (parent instanceof VBox vbox) {
+            vbox.getChildren().remove(scrollNewBookingModal);
+        } else if (parent instanceof StackPane stack) {
+            stack.getChildren().remove(scrollNewBookingModal);
+        }
+        scrollNewBookingModal.setMaxWidth(Double.MAX_VALUE);
+        scrollNewBookingModal.setMaxHeight(Double.MAX_VALUE);
+        inlineBookingHost.getChildren().setAll(scrollNewBookingModal);
+    }
+
+    private void detachBookingFormFromInline() {
+        if (inlineBookingHost != null && scrollNewBookingModal != null) {
+            inlineBookingHost.getChildren().remove(scrollNewBookingModal);
+        }
+    }
+
+    private void attachBookingFormModal() {
+        if (overlayNewBooking == null || scrollNewBookingModal == null) {
+            return;
+        }
+        detachBookingFormFromInline();
+        Parent parent = scrollNewBookingModal.getParent();
+        if (parent instanceof VBox vbox) {
+            vbox.getChildren().remove(scrollNewBookingModal);
+        } else if (parent instanceof StackPane stack) {
+            stack.getChildren().remove(scrollNewBookingModal);
+        }
+        VBox wrapper;
+        if (overlayNewBooking.getChildren().isEmpty() || !(overlayNewBooking.getChildren().get(0) instanceof VBox existing)) {
+            wrapper = new VBox();
+            wrapper.setAlignment(Pos.CENTER);
+            overlayNewBooking.getChildren().setAll(wrapper);
+        } else {
+            wrapper = existing;
+        }
+        scrollNewBookingModal.setMaxWidth(950);
+        scrollNewBookingModal.setMaxHeight(750);
+        wrapper.getChildren().setAll(scrollNewBookingModal);
+    }
+
     @FXML
     public void handleApplyReservationFilter() {
         applyReservationFilterToUi();
+    }
+
+    @FXML
+    public void handleApplyTodayCheckinFilter() {
+        rebuildTodayCheckinRooms(loadedRowsCache);
+    }
+
+    @FXML
+    public void handleApplyTodayCheckoutFilter() {
+        rebuildTodayCheckoutRooms(loadedRowsCache);
+    }
+
+    @FXML
+    public void handleApplyWalkinRoomFilter() {
+        rebuildWalkinBoxes(rows);
+    }
+
+    @FXML
+    public void handleApplyStayFilter() {
+        rebuildStayServiceRooms(loadedRowsCache);
+    }
+
+    @FXML
+    public void handleApplyStayChangeFilter() {
+        rebuildStayChangeRows(loadedRowsCache);
+    }
+
+    @FXML
+    public void handleApplyStayExtensionFilter() {
+        rebuildStayExtensionRows(loadedRowsCache);
     }
 
     /**
@@ -1687,6 +1889,139 @@ public class BookingController {
         return Math.max(0, ChronoUnit.HOURS.between(row.getExpectedCheckIn(), row.getExpectedCheckOut()));
     }
 
+    private long totalStayMinutes(PendingDepositRowDto row, LocalDateTime checkout) {
+        if (row == null || row.getExpectedCheckIn() == null || checkout == null) {
+            return 0;
+        }
+        return Math.max(0, java.time.Duration.between(row.getExpectedCheckIn(), checkout).toMinutes());
+    }
+
+    private long parseStayExtensionHoursToMinutes(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw new IllegalArgumentException("Nhập số giờ gia hạn.");
+        }
+        try {
+            BigDecimal hours = new BigDecimal(raw.trim().replace(",", "."));
+            if (hours.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new IllegalArgumentException("Số giờ gia hạn phải lớn hơn 0.");
+            }
+            return hours.multiply(BigDecimal.valueOf(60)).setScale(0, RoundingMode.HALF_UP).longValueExact();
+        } catch (ArithmeticException | NumberFormatException ex) {
+            throw new IllegalArgumentException("Số giờ gia hạn không hợp lệ.");
+        }
+    }
+
+    private String formatHoursFromMinutes(long minutes) {
+        BigDecimal hours = BigDecimal.valueOf(minutes)
+                .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP)
+                .stripTrailingZeros();
+        return hours.toPlainString();
+    }
+
+    private String formatDurationLabel(long minutes) {
+        long safe = Math.max(0, minutes);
+        long h = safe / 60;
+        long m = safe % 60;
+        return m == 0 ? h + " giờ" : h + " giờ " + m + " phút";
+    }
+
+    private LocalTime parseStayExtensionTime(String raw) {
+        LocalTime parsed = parseFlexibleTime(raw, null);
+        if (parsed == null) {
+            throw new DateTimeParseException("Invalid stay extension time", raw == null ? "" : raw, 0);
+        }
+        return parsed;
+    }
+
+    private LocalDateTime stayExtensionCheckoutFromTime(LocalTime time) {
+        if (pendingStayExtensionRow == null || pendingStayExtensionRow.getExpectedCheckOut() == null || time == null) {
+            return null;
+        }
+        LocalDateTime oldOut = pendingStayExtensionRow.getExpectedCheckOut();
+        LocalDateTime candidate = LocalDateTime.of(oldOut.toLocalDate(), time);
+        if (!candidate.isAfter(oldOut)) {
+            candidate = candidate.plusDays(1);
+        }
+        return candidate;
+    }
+
+    private LocalDateTime resolveStayExtensionCheckoutFromUi() {
+        String raw = txtStayExtNewCheckout != null ? txtStayExtNewCheckout.getText() : null;
+        if (raw == null || raw.isBlank()) {
+            throw new IllegalArgumentException("Nhập giờ trả mới.");
+        }
+        LocalDateTime checkout = stayExtensionCheckoutFromTime(parseStayExtensionTime(raw.trim()));
+        LocalDateTime oldOut = pendingStayExtensionRow != null ? pendingStayExtensionRow.getExpectedCheckOut() : null;
+        if (checkout == null || oldOut == null || !checkout.isAfter(oldOut)) {
+            throw new IllegalArgumentException("Giờ trả mới phải sau giờ trả cũ.");
+        }
+        return checkout;
+    }
+
+    private void handleStayExtensionHoursChanged() {
+        if (stayExtensionSyncing || pendingStayExtensionRow == null) {
+            return;
+        }
+        try {
+            LocalDateTime oldOut = pendingStayExtensionRow.getExpectedCheckOut();
+            long minutes = parseStayExtensionHoursToMinutes(txtStayExtHours != null ? txtStayExtHours.getText() : null);
+            if (oldOut != null && txtStayExtNewCheckout != null) {
+                stayExtensionSyncing = true;
+                txtStayExtNewCheckout.setText(oldOut.plusMinutes(minutes).toLocalTime().format(DTF_TIME_UI));
+            }
+        } catch (IllegalArgumentException ignored) {
+            // Preview below will show the validation message.
+        } finally {
+            stayExtensionSyncing = false;
+            refreshStayExtensionPreview();
+        }
+    }
+
+    private void handleStayExtensionCheckoutChanged() {
+        if (stayExtensionSyncing || pendingStayExtensionRow == null) {
+            return;
+        }
+        try {
+            LocalDateTime oldOut = pendingStayExtensionRow.getExpectedCheckOut();
+            LocalDateTime newOut = resolveStayExtensionCheckoutFromUi();
+            long minutes = oldOut != null ? java.time.Duration.between(oldOut, newOut).toMinutes() : 0;
+            if (minutes > 0 && txtStayExtHours != null) {
+                stayExtensionSyncing = true;
+                txtStayExtHours.setText(formatHoursFromMinutes(minutes));
+            }
+        } catch (RuntimeException ignored) {
+            // Preview below will show the validation message.
+        } finally {
+            stayExtensionSyncing = false;
+            refreshStayExtensionPreview();
+        }
+    }
+
+    private void refreshStayExtensionPreview() {
+        if (lblStayExtPreview == null || pendingStayExtensionRow == null) {
+            return;
+        }
+        try {
+            LocalDateTime newOut = resolveStayExtensionCheckoutFromUi();
+            long addedMinutes = java.time.Duration.between(pendingStayExtensionRow.getExpectedCheckOut(), newOut).toMinutes();
+            long totalMinutes = totalStayMinutes(pendingStayExtensionRow, newOut);
+            boolean convertsToNight = Boolean.TRUE.equals(pendingStayExtensionRow.getRentalType()) && totalMinutes > 8 * 60L;
+            lblStayExtPreview.setStyle("-fx-background-color: #ecfdf5; -fx-background-radius: 12px; -fx-padding: 12 14; -fx-text-fill: #047857; -fx-font-size: 13px;");
+            if (convertsToNight) {
+                lblStayExtPreview.setText("Gia hạn " + formatDurationLabel(addedMinutes)
+                        + " · Tổng thời gian " + formatDurationLabel(totalMinutes)
+                        + ". Vượt 8 giờ nên hệ thống sẽ chuyển sang giá đêm, chốt giờ trả 12:00 ngày hôm sau và áp dụng phụ thu nhận sớm nếu có.");
+            } else {
+                lblStayExtPreview.setText("Gia hạn " + formatDurationLabel(addedMinutes)
+                        + " · Tổng thời gian " + formatDurationLabel(totalMinutes)
+                        + ". Hệ thống chỉ cập nhật giờ trả dự kiến, chưa chuyển sang giá đêm.");
+            }
+        } catch (RuntimeException ex) {
+            lblStayExtPreview.setStyle("-fx-background-color: #fef2f2; -fx-background-radius: 12px; -fx-padding: 12 14; -fx-text-fill: #dc2626; -fx-font-size: 13px;");
+            lblStayExtPreview.setText(ex.getMessage() != null ? ex.getMessage() : "Giờ trả mới không hợp lệ.");
+        }
+    }
+
     private void openStayExtensionModal(PendingDepositRowDto row) {
         if (row == null) {
             return;
@@ -1700,23 +2035,32 @@ public class BookingController {
             return;
         }
         pendingStayExtensionRow = row;
-        if (lblStayExtContext != null) {
-            LocalDateTime co = row.getExpectedCheckOut();
-            long currentHours = totalStayHours(row);
-            lblStayExtContext.setText("Chi tiết: " + row.getReservationDetailId()
-                    + " · Phòng " + displayRoomNameForId(row.getRoomId())
-                    + "\nLoại thuê: " + (Boolean.TRUE.equals(row.getRentalType()) ? "Theo giờ" : "Theo đêm")
-                    + " · Tổng giờ hiện tại: " + currentHours + " giờ"
-                    + "\nTrả dự kiến hiện tại: " + (co != null ? co.format(DTF_DATETIME_UI) : "—")
-                    + "\nNếu tổng thời gian sau gia hạn > 8 giờ, hệ thống chuyển sang giá đêm và trả 12:00 ngày hôm sau.");
+        LocalDateTime co = row.getExpectedCheckOut();
+        stayExtensionSyncing = true;
+        try {
+            if (lblStayExtContext != null) {
+                lblStayExtContext.setText("Mã phiếu: " + nz(row.getReservationId())
+                        + "\nMã chi tiết: " + nz(row.getReservationDetailId())
+                        + "\nPhòng: " + displayRoomNameForId(row.getRoomId())
+                        + "\nLoại thuê: " + (Boolean.TRUE.equals(row.getRentalType()) ? "Theo giờ" : "Theo đêm")
+                        + "\nTổng thời gian hiện tại: " + formatDurationLabel(totalStayMinutes(row, co)));
+            }
+            if (lblStayExtOldCheckout != null) {
+                lblStayExtOldCheckout.setText(co != null ? co.toLocalTime().format(DTF_TIME_UI) : "--:--");
+            }
+            if (txtStayExtHours != null) {
+                txtStayExtHours.setText("1");
+            }
+            if (txtStayExtNewCheckout != null) {
+                txtStayExtNewCheckout.setText(co != null ? co.plusHours(1).toLocalTime().format(DTF_TIME_UI) : "");
+            }
+            if (txtStayExtRemarks != null) {
+                txtStayExtRemarks.clear();
+            }
+        } finally {
+            stayExtensionSyncing = false;
         }
-        if (txtStayExtNewCheckout != null) {
-            LocalDateTime co = row.getExpectedCheckOut();
-            txtStayExtNewCheckout.setText(co != null ? co.plusHours(1).format(DTF_DATETIME_UI) : "");
-        }
-        if (txtStayExtRemarks != null) {
-            txtStayExtRemarks.clear();
-        }
+        refreshStayExtensionPreview();
         if (overlayStayExtension != null) {
             overlayStayExtension.setManaged(true);
             overlayStayExtension.setVisible(true);
@@ -1743,16 +2087,11 @@ public class BookingController {
             ModalUtils.showError("Thiếu phiên", "Không xác định được nhân viên đăng nhập.");
             return;
         }
-        String raw = txtStayExtNewCheckout != null ? txtStayExtNewCheckout.getText() : null;
-        if (raw == null || raw.isBlank()) {
-            ModalUtils.showError("Gia hạn", "Nhập ngày giờ trả mới.");
-            return;
-        }
         LocalDateTime newCo;
         try {
-            newCo = LocalDateTime.parse(raw.trim(), DTF_DATETIME_UI);
-        } catch (Exception e) {
-            ModalUtils.showError("Gia hạn", "Định dạng dd/MM/yyyy HH:mm không hợp lệ.");
+            newCo = resolveStayExtensionCheckoutFromUi();
+        } catch (RuntimeException e) {
+            ModalUtils.showError("Gia hạn", e.getMessage() != null ? e.getMessage() : "Giờ trả mới không hợp lệ. Vui lòng nhập HH:mm.");
             return;
         }
         String rem = txtStayExtRemarks != null ? txtStayExtRemarks.getText() : null;
@@ -1787,6 +2126,40 @@ public class BookingController {
             reloadData();
         } catch (ServiceException ex) {
             ModalUtils.showError("Hủy phòng", ex.getMessage());
+        }
+    }
+
+    private void performCancelReservation(String reservationId) {
+        if (reservationId == null || reservationId.isBlank()) {
+            return;
+        }
+        List<PendingDepositRowDto> pendingLines = loadedRowsCache.stream()
+                .filter(r -> reservationId.equalsIgnoreCase(nz(r.getReservationId())))
+                .filter(r -> "Pending".equalsIgnoreCase(nz(r.getStatusReservationDetail())))
+                .toList();
+        if (pendingLines.isEmpty()) {
+            ModalUtils.showError("Hủy đặt phòng", "Phiếu đặt phòng này không còn chi tiết nào ở trạng thái chờ nhận phòng.");
+            return;
+        }
+        boolean ok = ModalUtils.showConfirmation(
+                "Hủy đặt phòng",
+                "Xác nhận hủy toàn bộ " + pendingLines.size() + " phòng còn chờ nhận của phiếu " + reservationId + "?");
+        if (!ok) {
+            return;
+        }
+        String staffId = currentStaffIdOrNull();
+        if (staffId == null) {
+            return;
+        }
+        try {
+            for (PendingDepositRowDto line : pendingLines) {
+                bookingService.cancelPendingDetail(line.getReservationDetailId(), staffId);
+            }
+            ModalUtils.showInfo("Thành công", "Đã hủy toàn bộ các phòng còn chờ nhận của phiếu " + reservationId + ".");
+            reloadData();
+        } catch (ServiceException ex) {
+            ModalUtils.showError("Hủy đặt phòng", ex.getMessage());
+            reloadData();
         }
     }
 
@@ -2166,6 +2539,7 @@ public class BookingController {
     }
 
     private void rebuildNewBookingModalCustomerTabs(boolean walkinOnly) {
+        modalWalkinMode = walkinOnly;
         if (tabCustomerType == null || tabModalPreBooked == null || tabModalWalkin == null) {
             return;
         }
@@ -2194,10 +2568,10 @@ public class BookingController {
 
     private boolean isModalWalkinSelected() {
         if (tabCustomerType == null || tabModalWalkin == null) {
-            return false;
+            return modalWalkinMode;
         }
         Tab sel = tabCustomerType.getSelectionModel().getSelectedItem();
-        return sel == tabModalWalkin;
+        return sel == tabModalWalkin || modalWalkinMode;
     }
 
     /** Cuộn tới khối kết quả tra cứu khách (nằm dưới chọn phòng trong ScrollPane). */
@@ -2355,18 +2729,30 @@ public class BookingController {
         if (overlayNewBooking == null) {
             return;
         }
+        attachBookingFormModal();
+        prepareNewBookingForm(false);
+        overlayNewBooking.setVisible(true);
+        overlayNewBooking.toFront();
+    }
+
+    private void prepareNewBookingForm(boolean forceWalkInOnly) {
         // Nếu user đang đứng ở tab "Khách vãng lai" ngoài main và bấm "+ Đặt phòng"
         // thì mặc định mở modal theo walk-in (đúng với UI đang xem).
-        if (!openNextBookingModalAsWalkInOnly && tabBookingCustomers != null) {
-            int mainSel = tabBookingCustomers.getSelectionModel().getSelectedIndex();
-            openNextBookingModalAsWalkInOnly = (mainSel == 1);
-        }
-
-        if (openNextBookingModalAsWalkInOnly) {
+        boolean openWalkIn = forceWalkInOnly || openNextBookingModalAsWalkInOnly || "walkin".equals(currentBookingSection);
+        openNextBookingModalAsWalkInOnly = false;
+        if (openWalkIn) {
             openNextBookingModalAsWalkInOnly = false;
             rebuildNewBookingModalCustomerTabs(true);
         } else {
             rebuildNewBookingModalCustomerTabs(false);
+        }
+        if (lblNewBookingTitle != null) {
+            lblNewBookingTitle.setText(openWalkIn ? "PHIẾU NHẬN PHÒNG KHÁCH VÃNG LAI" : "ĐẶT PHÒNG MỚI");
+        }
+        if (lblNewBookingSubtitle != null) {
+            lblNewBookingSubtitle.setText(openWalkIn
+                    ? "Lập phiếu nhận phòng và ghi nhận đang ở cho các phòng đã chọn"
+                    : "Hệ thống quản lý đặt phòng thông minh");
         }
         modalSelectedGuest = null;
         modalSelectedRoomIds.clear();
@@ -2423,12 +2809,14 @@ public class BookingController {
             lblSearchStatus.setText("Tra cứu hoặc «Thêm mới KH» để thêm khách; chọn đúng một đại diện.");
         }
         refreshModalPriceSummary();
-        overlayNewBooking.setVisible(true);
-        overlayNewBooking.toFront();
     }
 
     @FXML
     public void closeNewBookingModal() {
+        if ("create".equals(currentBookingSection)) {
+            prepareNewBookingForm(false);
+            return;
+        }
         if (overlayNewBooking != null) {
             overlayNewBooking.setVisible(false);
         }
@@ -2974,6 +3362,19 @@ public class BookingController {
             vboxWalkinTimeInputs.setVisible(walkin);
             vboxWalkinTimeInputs.setManaged(walkin);
         }
+        if (boxCheckinDateTime != null) {
+            boxCheckinDateTime.setVisible(!walkin);
+            boxCheckinDateTime.setManaged(!walkin);
+        }
+        if (boxCheckoutDateTime != null) {
+            boxCheckoutDateTime.setVisible(!walkin);
+            boxCheckoutDateTime.setManaged(!walkin);
+        }
+        if (btnCloseNewBooking != null) {
+            boolean modalClose = walkin || !"create".equals(currentBookingSection);
+            btnCloseNewBooking.setVisible(modalClose);
+            btnCloseNewBooking.setManaged(modalClose);
+        }
         if (summaryDepositRow != null) {
             summaryDepositRow.setVisible(!walkin);
             summaryDepositRow.setManaged(!walkin);
@@ -2987,7 +3388,7 @@ public class BookingController {
      * Tab khách đặt trước: chỉ nghỉ đêm (ẩn thuê giờ). Tab vãng lai: giữ cả hai lựa chọn.
      */
     private void configureRentalTypeComboForModalTab() {
-        if (cbxLoaiThue == null || tabCustomerType == null) {
+        if (cbxLoaiThue == null) {
             return;
         }
         boolean walkin = isModalWalkinSelected();
@@ -3272,8 +3673,12 @@ public class BookingController {
             Map<String, String> statuses = bookingService.getRoomStatusesForIds(roomIds);
             String qRoom = txtSearchRoomNumber != null ? txtSearchRoomNumber.getText().trim().toLowerCase() : "";
             Optional<String> typeFilter = selectedRoomTypeFilterId();
+            LocalDateTime[] desiredWindow = resolveDesiredAvailableRoomWindow();
             for (String roomId : roomIds) {
                 if (!"Vacant".equals(statuses.getOrDefault(roomId, ""))) {
+                    continue;
+                }
+                if (desiredWindow != null && roomConflictsWithReservation(roomId, desiredWindow[0], desiredWindow[1])) {
                     continue;
                 }
                 if (!qRoom.isEmpty()) {
@@ -3299,6 +3704,44 @@ public class BookingController {
         refreshModalPriceSummary();
     }
 
+    private LocalDateTime[] resolveDesiredAvailableRoomWindow() {
+        try {
+            return resolveStayWindowFromModal(isModalWalkinSelected());
+        } catch (DateTimeParseException | IllegalArgumentException | NullPointerException ex) {
+            return null;
+        }
+    }
+
+    private boolean roomConflictsWithReservation(String roomId, LocalDateTime desiredStart, LocalDateTime desiredEnd) {
+        if (roomId == null || desiredStart == null || desiredEnd == null || !desiredStart.isBefore(desiredEnd)) {
+            return false;
+        }
+        for (PendingDepositRowDto row : loadedRowsCache) {
+            if (row == null || !roomId.equals(row.getRoomId())) {
+                continue;
+            }
+            if (!isBlockingReservationStatus(row.getStatusReservationDetail())) {
+                continue;
+            }
+            LocalDateTime start = row.getExpectedCheckIn();
+            LocalDateTime end = row.getExpectedCheckOut();
+            if (start != null && end != null && start.isBefore(desiredEnd) && desiredStart.isBefore(end)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isBlockingReservationStatus(String status) {
+        if (status == null || status.isBlank()) {
+            return false;
+        }
+        return switch (status.trim().toLowerCase(Locale.ROOT)) {
+            case "cancelled", "checkedout", "noshow" -> false;
+            default -> true;
+        };
+    }
+
     private HBox buildSelectableRoomCard(String roomId) {
         HBox card = new HBox(8);
         card.getProperties().put("roomId", roomId);
@@ -3311,13 +3754,9 @@ public class BookingController {
         lbl.getStyleClass().add("booking-room-pick-label");
         card.getChildren().add(lbl);
         card.setOnMouseClicked(e -> {
-            boolean walkin = isModalWalkinSelected();
             if (modalSelectedRoomIds.contains(roomId)) {
                 modalSelectedRoomIds.remove(roomId);
             } else {
-                if (walkin) {
-                    modalSelectedRoomIds.clear();
-                }
                 modalSelectedRoomIds.add(roomId);
             }
             refreshAvailableRoomTilesHighlight();
@@ -3393,6 +3832,156 @@ public class BookingController {
         for (String roomId : modalSelectedRoomIds) {
             fpSelectedRooms.getChildren().add(buildSelectedRoomChip(roomId));
         }
+    }
+
+    private void populateTodayCheckinFilterCombos() {
+        if (cbCheckinTodayRoomType == null) {
+            return;
+        }
+        try {
+            if (roomTypeSummaryUiCache.isEmpty()) {
+                roomTypeSummaryUiCache.addAll(bookingService.getRoomTypeSummaries());
+            }
+            List<String> labels = new ArrayList<>();
+            labels.add("Tất cả loại");
+            for (RoomTypeSummaryDto dto : roomTypeSummaryUiCache) {
+                labels.add(dto.getTypeName());
+            }
+            cbCheckinTodayRoomType.getItems().setAll(labels);
+            cbCheckinTodayRoomType.getSelectionModel().selectFirst();
+            cbCheckinTodayRoomType.getSelectionModel().selectedIndexProperty().addListener((o, a, b) ->
+                    Platform.runLater(() -> rebuildTodayCheckinRooms(loadedRowsCache)));
+        } catch (ServiceException ex) {
+            cbCheckinTodayRoomType.getItems().setAll("Tất cả loại");
+            cbCheckinTodayRoomType.getSelectionModel().selectFirst();
+        }
+        if (txtCheckinTodaySearch != null) {
+            txtCheckinTodaySearch.textProperty().addListener((o, a, b) ->
+                    Platform.runLater(() -> rebuildTodayCheckinRooms(loadedRowsCache)));
+        }
+    }
+
+    private Optional<String> selectedTodayCheckinRoomTypeId() {
+        if (cbCheckinTodayRoomType == null || cbCheckinTodayRoomType.getSelectionModel().getSelectedIndex() <= 0) {
+            return Optional.empty();
+        }
+        int idx = cbCheckinTodayRoomType.getSelectionModel().getSelectedIndex() - 1;
+        if (idx >= 0 && idx < roomTypeSummaryUiCache.size()) {
+            return Optional.of(roomTypeSummaryUiCache.get(idx).getRoomTypeId());
+        }
+        return Optional.empty();
+    }
+
+    private void populateTodayCheckoutFilterCombos() {
+        if (cbCheckoutTodayRoomType == null) {
+            return;
+        }
+        try {
+            if (roomTypeSummaryUiCache.isEmpty()) {
+                roomTypeSummaryUiCache.addAll(bookingService.getRoomTypeSummaries());
+            }
+            List<String> labels = new ArrayList<>();
+            labels.add("Tất cả loại");
+            for (RoomTypeSummaryDto dto : roomTypeSummaryUiCache) {
+                labels.add(dto.getTypeName());
+            }
+            cbCheckoutTodayRoomType.getItems().setAll(labels);
+            cbCheckoutTodayRoomType.getSelectionModel().selectFirst();
+            cbCheckoutTodayRoomType.getSelectionModel().selectedIndexProperty().addListener((o, a, b) ->
+                    Platform.runLater(() -> rebuildTodayCheckoutRooms(loadedRowsCache)));
+        } catch (ServiceException ex) {
+            cbCheckoutTodayRoomType.getItems().setAll("Tất cả loại");
+            cbCheckoutTodayRoomType.getSelectionModel().selectFirst();
+        }
+        if (txtCheckoutTodaySearch != null) {
+            txtCheckoutTodaySearch.textProperty().addListener((o, a, b) ->
+                    Platform.runLater(() -> rebuildTodayCheckoutRooms(loadedRowsCache)));
+        }
+    }
+
+    private Optional<String> selectedTodayCheckoutRoomTypeId() {
+        if (cbCheckoutTodayRoomType == null || cbCheckoutTodayRoomType.getSelectionModel().getSelectedIndex() <= 0) {
+            return Optional.empty();
+        }
+        int idx = cbCheckoutTodayRoomType.getSelectionModel().getSelectedIndex() - 1;
+        if (idx >= 0 && idx < roomTypeSummaryUiCache.size()) {
+            return Optional.of(roomTypeSummaryUiCache.get(idx).getRoomTypeId());
+        }
+        return Optional.empty();
+    }
+
+    private void populateWalkinRoomFilterCombos() {
+        populateRoomTypeCombo(cbWalkinRoomType);
+        if (txtWalkinRoomSearch != null) {
+            txtWalkinRoomSearch.textProperty().addListener((o, a, b) ->
+                    Platform.runLater(() -> rebuildWalkinBoxes(rows)));
+        }
+        if (cbWalkinRoomType != null) {
+            cbWalkinRoomType.getSelectionModel().selectedIndexProperty().addListener((o, a, b) ->
+                    Platform.runLater(() -> rebuildWalkinBoxes(rows)));
+        }
+    }
+
+    private void populateStayManagementFilterCombos() {
+        populateRoomTypeCombo(cbStayRoomType);
+        populateRoomTypeCombo(cbStayChangeRoomType);
+        populateRoomTypeCombo(cbStayExtensionRoomType);
+        populateBookingTypeCombo(cbStayBookingType);
+        populateBookingTypeCombo(cbStayChangeBookingType);
+        addStayFilterListener(txtStaySearch, cbStayRoomType, cbStayBookingType, this::handleApplyStayFilter);
+        addStayFilterListener(txtStayChangeSearch, cbStayChangeRoomType, cbStayChangeBookingType, this::handleApplyStayChangeFilter);
+        addStayFilterListener(txtStayExtensionSearch, cbStayExtensionRoomType, null, this::handleApplyStayExtensionFilter);
+    }
+
+    private void populateRoomTypeCombo(ComboBox<String> combo) {
+        if (combo == null) {
+            return;
+        }
+        try {
+            if (roomTypeSummaryUiCache.isEmpty()) {
+                roomTypeSummaryUiCache.addAll(bookingService.getRoomTypeSummaries());
+            }
+            List<String> labels = new ArrayList<>();
+            labels.add("Tất cả loại");
+            for (RoomTypeSummaryDto dto : roomTypeSummaryUiCache) {
+                labels.add(dto.getTypeName());
+            }
+            combo.getItems().setAll(labels);
+            combo.getSelectionModel().selectFirst();
+        } catch (ServiceException ex) {
+            combo.getItems().setAll("Tất cả loại");
+            combo.getSelectionModel().selectFirst();
+        }
+    }
+
+    private void populateBookingTypeCombo(ComboBox<String> combo) {
+        if (combo != null) {
+            combo.getItems().setAll("Tất cả", "Đặt trước", "Vãng lai");
+            combo.getSelectionModel().selectFirst();
+        }
+    }
+
+    private void addStayFilterListener(TextField text, ComboBox<String> roomType, ComboBox<String> bookingType, Runnable refresh) {
+        if (text != null) {
+            text.textProperty().addListener((o, a, b) -> Platform.runLater(refresh));
+        }
+        if (roomType != null) {
+            roomType.getSelectionModel().selectedIndexProperty().addListener((o, a, b) -> Platform.runLater(refresh));
+        }
+        if (bookingType != null) {
+            bookingType.getSelectionModel().selectedIndexProperty().addListener((o, a, b) -> Platform.runLater(refresh));
+        }
+    }
+
+    private Optional<String> selectedRoomTypeIdFromCombo(ComboBox<String> combo) {
+        if (combo == null || combo.getSelectionModel().getSelectedIndex() <= 0) {
+            return Optional.empty();
+        }
+        int idx = combo.getSelectionModel().getSelectedIndex() - 1;
+        if (idx >= 0 && idx < roomTypeSummaryUiCache.size()) {
+            return Optional.of(roomTypeSummaryUiCache.get(idx).getRoomTypeId());
+        }
+        return Optional.empty();
     }
 
     private HBox buildSelectedRoomChip(String roomId) {
@@ -3504,20 +4093,6 @@ public class BookingController {
         if (fpAvailableRooms == null) {
             return;
         }
-        if (isModalWalkinSelected()) {
-            int n = fpAvailableRooms.getChildren().isEmpty() ? 0 : 1;
-            modalSelectedRoomIds.clear();
-            if (n == 1) {
-                javafx.scene.Node node = fpAvailableRooms.getChildren().get(0);
-                if (node instanceof HBox h && h.getProperties().get("roomId") instanceof String rid) {
-                    modalSelectedRoomIds.add(rid);
-                }
-            }
-            refreshAvailableRoomTilesHighlight();
-            updateSelectedRoomCountLabel();
-            refreshModalPriceSummary();
-            return;
-        }
         int n = Math.min(10, fpAvailableRooms.getChildren().size());
         for (int i = 0; i < n; i++) {
             javafx.scene.Node node = fpAvailableRooms.getChildren().get(i);
@@ -3533,15 +4108,7 @@ public class BookingController {
     }
 
     private void enforceSingleSelectionForWalkin() {
-        if (!isModalWalkinSelected() || modalSelectedRoomIds.size() <= 1) {
-            return;
-        }
-        String keep = modalSelectedRoomIds.get(0);
-        modalSelectedRoomIds.clear();
-        modalSelectedRoomIds.add(keep);
-        refreshAvailableRoomTilesHighlight();
-        updateSelectedRoomCountLabel();
-        refreshModalPriceSummary();
+        // Walk-in now supports receiving multiple rooms in one slip.
     }
 
     @FXML
@@ -3563,7 +4130,9 @@ public class BookingController {
             rows.clear();
             loadedRowsCache.clear();
             ganttRoomIds.clear();
-            lblSummary.setText("Không tải được dữ liệu");
+            if (lblSummary != null) {
+                lblSummary.setText("Không tải được dữ liệu");
+            }
             ModalUtils.showError("Lỗi tải dữ liệu", ex.getMessage());
         }
     }
@@ -3728,7 +4297,13 @@ public class BookingController {
             renderPreBookedBlocks(preBookedRows, roomIds);
         }
 
+        rebuildReservationList(rows);
+        rebuildTodayCheckinRooms(loadedRowsCache);
+        rebuildTodayCheckoutRooms(loadedRowsCache);
         rebuildWalkinBoxes(rows);
+        rebuildStayServiceRooms(loadedRowsCache);
+        rebuildStayChangeRows(loadedRowsCache);
+        rebuildStayExtensionRows(loadedRowsCache);
         } finally {
             rebuildingVisuals = false;
             if (rebuildQueued) {
@@ -3763,6 +4338,435 @@ public class BookingController {
         overlayRoomTypeDetails.toFront();
     }
 
+    private void rebuildReservationList(List<PendingDepositRowDto> visibleRows) {
+        if (boxReservationList == null) {
+            return;
+        }
+        boxReservationList.getChildren().clear();
+        Map<String, List<PendingDepositRowDto>> grouped = visibleRows.stream()
+                .filter(r -> "PreBooked".equalsIgnoreCase(nz(r.getBookingType())))
+                .filter(r -> r.getReservationId() != null && !r.getReservationId().isBlank())
+                .collect(Collectors.groupingBy(PendingDepositRowDto::getReservationId));
+        if (grouped.isEmpty()) {
+            boxReservationList.getChildren().add(emptyState("Không có phiếu đặt phòng phù hợp bộ lọc."));
+            return;
+        }
+        grouped.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey(String.CASE_INSENSITIVE_ORDER))
+                .forEach(entry -> boxReservationList.getChildren().add(createReservationListCard(entry.getKey(), entry.getValue())));
+    }
+
+    private Node createReservationListCard(String reservationId, List<PendingDepositRowDto> details) {
+        VBox card = new VBox(10);
+        card.setStyle("-fx-background-color: white; -fx-background-radius: 14; -fx-border-color: #e2e8f0; -fx-border-radius: 14; -fx-padding: 16; -fx-effect: dropshadow(three-pass-box, rgba(15,23,42,0.06), 12, 0, 0, 3);");
+        PendingDepositRowDto first = details.stream().findFirst().orElse(null);
+        HBox header = new HBox(10);
+        header.setAlignment(Pos.CENTER_LEFT);
+        Label code = new Label(nz(reservationId));
+        code.setStyle("-fx-font-size: 16px; -fx-font-weight: 900; -fx-text-fill: #0f172a;");
+        Label status = new Label(first != null ? mapReservationStatusVi(first.getStatusReservationDetail()) : "—");
+        status.setStyle("-fx-background-color: #eef2ff; -fx-background-radius: 999; -fx-padding: 4 10; -fx-text-fill: #4338ca; -fx-font-weight: 800; -fx-font-size: 11px;");
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        header.getChildren().addAll(code, status, spacer);
+
+        FlowPane chips = new FlowPane(8, 8);
+        for (PendingDepositRowDto row : details.stream().sorted(Comparator.comparing(PendingDepositRowDto::getRoomId, Comparator.nullsLast(String::compareToIgnoreCase))).toList()) {
+            Label chip = new Label(displayRoomNameForRow(row) + " · " + mapReservationStatusVi(row.getStatusReservationDetail()));
+            chip.setStyle("-fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-radius: 999; -fx-background-radius: 999; -fx-padding: 5 10; -fx-text-fill: #334155; -fx-font-size: 12px; -fx-font-weight: 700;");
+            chips.getChildren().add(chip);
+        }
+
+        Label meta = new Label("Khách: " + (first != null ? nz(first.getRepresentativeGuestName()) : "—")
+                + "    Nhận: " + (first != null ? formatDateTimeOrDash(first.getExpectedCheckIn()) : "—")
+                + "    Trả: " + (first != null ? formatDateTimeOrDash(first.getExpectedCheckOut()) : "—"));
+        meta.setWrapText(true);
+        meta.setStyle("-fx-text-fill: #64748b; -fx-font-size: 12px; -fx-font-weight: 600;");
+
+        HBox actions = new HBox(8);
+        actions.setAlignment(Pos.CENTER_RIGHT);
+        Button detail = actionButton("Xem chi tiết", () -> showReservationDetailOverlay(reservationId), "booking-soft-btn");
+        Button cancel = actionButton("Hủy đặt phòng", () -> performCancelReservation(reservationId), "booking-danger-btn");
+        boolean canCancelWhole = details.stream().anyMatch(r -> "Pending".equalsIgnoreCase(nz(r.getStatusReservationDetail())));
+        cancel.setDisable(!canCancelWhole);
+        actions.getChildren().addAll(detail, cancel);
+        card.getChildren().addAll(header, meta, chips, actions);
+        return card;
+    }
+
+    private void rebuildTodayCheckinRooms(List<PendingDepositRowDto> visibleRows) {
+        if (fpTodayCheckinRooms == null) {
+            return;
+        }
+        fpTodayCheckinRooms.getChildren().clear();
+        LocalDate today = LocalDate.now();
+        String q = txtCheckinTodaySearch != null && txtCheckinTodaySearch.getText() != null
+                ? txtCheckinTodaySearch.getText().trim().toLowerCase(Locale.ROOT) : "";
+        String qDigits = digitsOnly(q);
+        Optional<String> typeId = selectedTodayCheckinRoomTypeId();
+        visibleRows.stream()
+                .filter(r -> "PreBooked".equalsIgnoreCase(nz(r.getBookingType())))
+                .filter(r -> "Pending".equalsIgnoreCase(nz(r.getStatusReservationDetail())))
+                .filter(r -> r.getExpectedCheckIn() != null && today.equals(r.getExpectedCheckIn().toLocalDate()))
+                .filter(r -> {
+                    if (typeId.isEmpty()) {
+                        return true;
+                    }
+                    String rt = roomTypeIdByRoomIdCache.get(r.getRoomId());
+                    return typeId.get().equals(rt);
+                })
+                .filter(r -> {
+                    if (q.isBlank()) {
+                        return true;
+                    }
+                    String haystack = (nz(r.getReservationId()) + " "
+                            + nz(r.getReservationDetailId()) + " "
+                            + displayRoomNameForRow(r) + " "
+                            + nz(r.getRoomId()) + " "
+                            + nz(r.getRepresentativeGuestName())).toLowerCase(Locale.ROOT);
+                    return haystack.contains(q)
+                            || (!qDigits.isBlank() && digitsOnly(r.getRepresentativeGuestPhone()).contains(qDigits));
+                })
+                .sorted(Comparator.comparing(PendingDepositRowDto::getExpectedCheckIn, Comparator.nullsLast(Comparator.naturalOrder())))
+                .forEach(r -> fpTodayCheckinRooms.getChildren().add(createTodayOperationCard(r, true)));
+        if (fpTodayCheckinRooms.getChildren().isEmpty()) {
+            fpTodayCheckinRooms.getChildren().add(emptyState("Hôm nay chưa có phòng đặt trước cần nhận."));
+        }
+    }
+
+    private void rebuildTodayCheckoutRooms(List<PendingDepositRowDto> visibleRows) {
+        if (fpTodayCheckoutRooms == null) {
+            return;
+        }
+        fpTodayCheckoutRooms.getChildren().clear();
+        LocalDate today = LocalDate.now();
+        String q = txtCheckoutTodaySearch != null && txtCheckoutTodaySearch.getText() != null
+                ? txtCheckoutTodaySearch.getText().trim().toLowerCase(Locale.ROOT) : "";
+        String qDigits = digitsOnly(q);
+        Optional<String> typeId = selectedTodayCheckoutRoomTypeId();
+        visibleRows.stream()
+                .filter(r -> {
+                    boolean checkoutToday = r.getExpectedCheckOut() != null && today.equals(r.getExpectedCheckOut().toLocalDate())
+                            && ("CheckedIn".equalsIgnoreCase(nz(r.getStatusReservationDetail())) || "CheckingOut".equalsIgnoreCase(nz(r.getStatusReservationDetail())));
+                    boolean noShow = "NoShow".equalsIgnoreCase(nz(r.getStatusReservationDetail()))
+                            || ("Pending".equalsIgnoreCase(nz(r.getStatusReservationDetail())) && noShowEligibleAt(r) != null && !LocalDateTime.now().isBefore(noShowEligibleAt(r)));
+                    return checkoutToday || noShow;
+                })
+                .filter(r -> {
+                    if (typeId.isEmpty()) {
+                        return true;
+                    }
+                    String rt = roomTypeIdByRoomIdCache.get(r.getRoomId());
+                    return typeId.get().equals(rt);
+                })
+                .filter(r -> {
+                    if (q.isBlank()) {
+                        return true;
+                    }
+                    String haystack = (nz(r.getReservationId()) + " "
+                            + nz(r.getReservationDetailId()) + " "
+                            + displayRoomNameForRow(r) + " "
+                            + nz(r.getRoomId()) + " "
+                            + nz(r.getRepresentativeGuestName())).toLowerCase(Locale.ROOT);
+                    return haystack.contains(q)
+                            || (!qDigits.isBlank() && digitsOnly(r.getRepresentativeGuestPhone()).contains(qDigits));
+                })
+                .sorted(Comparator.comparing(PendingDepositRowDto::getExpectedCheckOut, Comparator.nullsLast(Comparator.naturalOrder())))
+                .forEach(r -> fpTodayCheckoutRooms.getChildren().add(createTodayOperationCard(r, false)));
+        if (fpTodayCheckoutRooms.getChildren().isEmpty()) {
+            fpTodayCheckoutRooms.getChildren().add(emptyState("Hôm nay chưa có phòng cần trả hoặc xử lý vắng mặt."));
+        }
+    }
+
+    private Node createTodayOperationCard(PendingDepositRowDto row, boolean checkinMode) {
+        VBox card = new VBox(9);
+        card.setPrefWidth(250);
+        card.getStyleClass().add("walkin-box-card");
+        card.getStyleClass().add(checkinMode ? "walkin-state--pending" : ("NoShow".equalsIgnoreCase(nz(row.getStatusReservationDetail())) ? "walkin-state--noshow" : "walkin-state--checkingout"));
+        Label room = new Label(displayRoomNameForRow(row));
+        room.setStyle("-fx-font-size: 16px; -fx-font-weight: 900; -fx-text-fill: #0f172a;");
+        Label guest = new Label("Khách: " + nz(row.getRepresentativeGuestName()));
+        guest.setWrapText(true);
+        guest.setStyle("-fx-font-size: 12px; -fx-text-fill: #334155; -fx-font-weight: 700;");
+        Label time = new Label(checkinMode
+                ? "Nhận dự kiến: " + formatDateTimeOrDash(row.getExpectedCheckIn())
+                : "Trả dự kiến: " + formatDateTimeOrDash(row.getExpectedCheckOut()));
+        time.setWrapText(true);
+        time.setStyle("-fx-font-size: 12px; -fx-text-fill: #64748b;");
+        Label slip = new Label("Mã CT: " + nz(row.getReservationDetailId()));
+        slip.setStyle("-fx-font-size: 11px; -fx-text-fill: #64748b;");
+        Region spacer = new Region();
+        VBox.setVgrow(spacer, Priority.ALWAYS);
+        Node action;
+        if (checkinMode) {
+            action = actionButton("Nhận phòng", () -> performPreBookedCheckIn(row), "primary-btn");
+        } else if ("NoShow".equalsIgnoreCase(nz(row.getStatusReservationDetail()))) {
+            action = actionButton("Xuất hóa đơn", () -> performIssueInvoice(row), "booking-warn-btn");
+        } else if ("Pending".equalsIgnoreCase(nz(row.getStatusReservationDetail())) && noShowEligibleAt(row) != null && !LocalDateTime.now().isBefore(noShowEligibleAt(row))) {
+            action = actionButton("Vắng mặt", () -> performNoShow(row), "booking-warn-btn");
+        } else if ("CheckingOut".equalsIgnoreCase(nz(row.getStatusReservationDetail()))) {
+            HBox actions = new HBox(8);
+            actions.setAlignment(Pos.CENTER_RIGHT);
+            Button surcharge = actionButton("Phụ thu", () -> showDamageSurchargeDialog(row), "booking-neutral-btn");
+            Button checkout = actionButton("Trả phòng", () -> performCompleteCheckout(row), "booking-danger-btn");
+            checkout.setStyle("-fx-background-color: #ef4444; -fx-text-fill: white; -fx-border-color: #dc2626; -fx-border-radius: 8; -fx-background-radius: 8;");
+            surcharge.setMaxWidth(Double.MAX_VALUE);
+            checkout.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(surcharge, Priority.ALWAYS);
+            HBox.setHgrow(checkout, Priority.ALWAYS);
+            actions.getChildren().addAll(surcharge, checkout);
+            action = actions;
+        } else {
+            action = actionButton("Kiểm tra phòng", () -> performStartInspection(row), "primary-btn");
+        }
+        if (action instanceof Button btn) {
+            btn.setMaxWidth(Double.MAX_VALUE);
+        }
+        card.getChildren().addAll(room, guest, time, slip, spacer, action);
+        return card;
+    }
+
+    private void rebuildStayServiceRooms(List<PendingDepositRowDto> source) {
+        if (fpStayServiceRooms == null) {
+            return;
+        }
+        fpStayServiceRooms.getChildren().clear();
+        source.stream()
+                .filter(this::isCheckedInRow)
+                .filter(r -> matchesStayFilters(r, txtStaySearch, cbStayRoomType, cbStayBookingType))
+                .sorted(Comparator.comparing(PendingDepositRowDto::getExpectedCheckOut, Comparator.nullsLast(Comparator.naturalOrder())))
+                .forEach(r -> fpStayServiceRooms.getChildren().add(createStayServiceCard(r)));
+        if (fpStayServiceRooms.getChildren().isEmpty()) {
+            fpStayServiceRooms.getChildren().add(emptyState("Chưa có phòng đang lưu trú phù hợp bộ lọc."));
+        }
+    }
+
+    private Node createStayServiceCard(PendingDepositRowDto row) {
+        VBox card = new VBox(9);
+        card.setPrefWidth(260);
+        card.getStyleClass().add("walkin-box-card");
+        card.getStyleClass().add("walkin-state--inhouse");
+        Label room = new Label(displayRoomNameForRow(row));
+        room.setStyle("-fx-font-size: 16px; -fx-font-weight: 900; -fx-text-fill: #0f172a;");
+        Label guest = new Label("Khách: " + nz(row.getRepresentativeGuestName()));
+        guest.setWrapText(true);
+        guest.setStyle("-fx-font-size: 12px; -fx-text-fill: #334155; -fx-font-weight: 700;");
+        Label meta = new Label((isWalkInRow(row) ? "Vãng lai" : "Đặt trước")
+                + " · " + nz(row.getReservationDetailId())
+                + "\nTrả dự kiến: " + formatDateTimeOrDash(row.getExpectedCheckOut()));
+        meta.setWrapText(true);
+        meta.setStyle("-fx-font-size: 12px; -fx-text-fill: #64748b;");
+        Region sp = new Region();
+        VBox.setVgrow(sp, Priority.ALWAYS);
+        HBox actions = new HBox(8);
+        actions.setAlignment(Pos.CENTER_RIGHT);
+        Button guestBtn = actionButton("Thêm khách", () -> openStayGuestDialog(row), "booking-neutral-btn");
+        Button svcBtn = actionButton("Thêm dịch vụ", () -> openServiceOrderModal(row), "primary-btn");
+        actions.getChildren().addAll(guestBtn, svcBtn);
+        card.getChildren().addAll(room, guest, meta, sp, actions);
+        return card;
+    }
+
+    private void rebuildStayChangeRows(List<PendingDepositRowDto> source) {
+        rebuildStayActionRows(source, boxStayChangeRows, txtStayChangeSearch, cbStayChangeRoomType, cbStayChangeBookingType,
+                "Không có chi tiết đang lưu trú phù hợp để đổi phòng.",
+                "Đổi phòng", this::promptChangeRoom);
+    }
+
+    private void rebuildStayExtensionRows(List<PendingDepositRowDto> source) {
+        if (boxStayExtensionRows == null) {
+            return;
+        }
+        boxStayExtensionRows.getChildren().clear();
+        source.stream()
+                .filter(this::isCheckedInRow)
+                .filter(this::isWalkInHourlyRow)
+                .filter(r -> matchesStayFilters(r, txtStayExtensionSearch, cbStayExtensionRoomType, null))
+                .sorted(Comparator.comparing(PendingDepositRowDto::getExpectedCheckOut, Comparator.nullsLast(Comparator.naturalOrder())))
+                .forEach(r -> boxStayExtensionRows.getChildren().add(createStayActionRow(r, "Gia hạn", this::openStayExtensionModal)));
+        if (boxStayExtensionRows.getChildren().isEmpty()) {
+            boxStayExtensionRows.getChildren().add(emptyState("Không có khách vãng lai thuê theo giờ đang lưu trú phù hợp để gia hạn."));
+        }
+    }
+
+    private void rebuildStayActionRows(List<PendingDepositRowDto> source,
+                                       VBox target,
+                                       TextField text,
+                                       ComboBox<String> roomType,
+                                       ComboBox<String> bookingType,
+                                       String empty,
+                                       String actionText,
+                                       Consumer<PendingDepositRowDto> action) {
+        if (target == null) {
+            return;
+        }
+        target.getChildren().clear();
+        source.stream()
+                .filter(this::isCheckedInRow)
+                .filter(r -> matchesStayFilters(r, text, roomType, bookingType))
+                .sorted(Comparator.comparing(PendingDepositRowDto::getExpectedCheckOut, Comparator.nullsLast(Comparator.naturalOrder())))
+                .forEach(r -> target.getChildren().add(createStayActionRow(r, actionText, action)));
+        if (target.getChildren().isEmpty()) {
+            target.getChildren().add(emptyState(empty));
+        }
+    }
+
+    private Node createStayActionRow(PendingDepositRowDto row, String actionText, Consumer<PendingDepositRowDto> action) {
+        HBox line = new HBox(12);
+        line.setAlignment(Pos.CENTER_LEFT);
+        line.getStyleClass().add("booking-detail-row-card");
+        VBox info = new VBox(5);
+        HBox.setHgrow(info, Priority.ALWAYS);
+        Label top = new Label(displayRoomNameForRow(row) + " · " + nz(row.getReservationDetailId()));
+        top.setStyle("-fx-font-size: 14px; -fx-font-weight: 800; -fx-text-fill: #0f172a;");
+        Label meta = new Label((isWalkInRow(row) ? "Vãng lai" : "Đặt trước")
+                + " · Khách: " + nz(row.getRepresentativeGuestName())
+                + " · Trả: " + formatDateTimeOrDash(row.getExpectedCheckOut()));
+        meta.setWrapText(true);
+        meta.setStyle("-fx-font-size: 12px; -fx-text-fill: #64748b;");
+        info.getChildren().addAll(top, meta);
+        Button btn = actionButton(actionText, () -> action.accept(row), "primary-btn");
+        line.getChildren().addAll(info, btn);
+        return line;
+    }
+
+    private boolean matchesStayFilters(PendingDepositRowDto row, TextField text, ComboBox<String> roomType, ComboBox<String> bookingType) {
+        Optional<String> rt = selectedRoomTypeIdFromCombo(roomType);
+        if (rt.isPresent() && !rt.get().equals(roomTypeIdByRoomIdCache.get(row.getRoomId()))) {
+            return false;
+        }
+        if (bookingType != null) {
+            int idx = bookingType.getSelectionModel().getSelectedIndex();
+            if (idx == 1 && !isPreBookedRow(row)) {
+                return false;
+            }
+            if (idx == 2 && !isWalkInRow(row)) {
+                return false;
+            }
+        }
+        String q = text != null && text.getText() != null ? text.getText().trim().toLowerCase(Locale.ROOT) : "";
+        if (q.isBlank()) {
+            return true;
+        }
+        String qDigits = digitsOnly(q);
+        String haystack = (nz(row.getReservationId()) + " "
+                + nz(row.getReservationDetailId()) + " "
+                + displayRoomNameForRow(row) + " "
+                + nz(row.getRoomId()) + " "
+                + nz(row.getRepresentativeGuestName())).toLowerCase(Locale.ROOT);
+        return haystack.contains(q)
+                || (!qDigits.isBlank() && digitsOnly(row.getRepresentativeGuestPhone()).contains(qDigits));
+    }
+
+    private boolean isCheckedInRow(PendingDepositRowDto row) {
+        return row != null && "CheckedIn".equalsIgnoreCase(nz(row.getStatusReservationDetail()));
+    }
+
+    private boolean isWalkInRow(PendingDepositRowDto row) {
+        return row != null && "WalkIn".equalsIgnoreCase(nz(row.getBookingType()));
+    }
+
+    private boolean isPreBookedRow(PendingDepositRowDto row) {
+        return row != null && "PreBooked".equalsIgnoreCase(nz(row.getBookingType()));
+    }
+
+    private boolean isWalkInHourlyRow(PendingDepositRowDto row) {
+        return isWalkInRow(row) && Boolean.TRUE.equals(row.getRentalType());
+    }
+
+    private void openStayGuestDialog(PendingDepositRowDto row) {
+        if (row == null) {
+            return;
+        }
+        Dialog<Guest> dialog = new Dialog<>();
+        dialog.setTitle("Thêm khách lưu trú");
+        dialog.setHeaderText(displayRoomNameForRow(row) + " · " + nz(row.getReservationDetailId()));
+        ButtonType saveType = new ButtonType("Lưu khách", ButtonBar.ButtonData.OK_DONE);
+        ButtonType pickType = new ButtonType("Chọn từ danh sách", ButtonBar.ButtonData.OTHER);
+        dialog.getDialogPane().getButtonTypes().addAll(saveType, pickType, ButtonType.CANCEL);
+
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(10);
+        grid.setPadding(new Insets(10));
+        TextField name = new TextField();
+        name.setPromptText("Họ và tên");
+        TextField cccd = new TextField();
+        cccd.setPromptText("CCCD / Passport");
+        TextField phone = new TextField();
+        phone.setPromptText("Số điện thoại");
+        grid.add(new Label("Họ và tên *"), 0, 0);
+        grid.add(name, 1, 0);
+        grid.add(new Label("CCCD/Passport *"), 0, 1);
+        grid.add(cccd, 1, 1);
+        grid.add(new Label("SĐT *"), 0, 2);
+        grid.add(phone, 1, 2);
+        dialog.getDialogPane().setContent(grid);
+
+        Node pickBtn = dialog.getDialogPane().lookupButton(pickType);
+        pickBtn.addEventFilter(ActionEvent.ACTION, e -> {
+            e.consume();
+            dialog.close();
+            openStayGuestPicker(row);
+        });
+        dialog.setResultConverter(bt -> {
+            if (bt != saveType) {
+                return null;
+            }
+            Guest g = new Guest();
+            g.setFullName(name.getText() != null ? name.getText().trim() : "");
+            g.setIdentityCard(cccd.getText() != null ? cccd.getText().trim() : "");
+            g.setPhone(phone.getText() != null ? phone.getText().trim() : "");
+            g.setNationality("Việt Nam");
+            return g;
+        });
+        Optional<Guest> result = dialog.showAndWait();
+        result.ifPresent(g -> saveAndAttachStayGuest(row, g, true));
+    }
+
+    private void openStayGuestPicker(PendingDepositRowDto row) {
+        MainShellController shell = MainShellController.getInstance();
+        if (shell == null) {
+            return;
+        }
+        pendingStayGuestRow = row;
+        suppressBookingOverlayOnGuestReturn = true;
+        BookingGuestPickerContext.beginPick(guests -> {
+            if (guests != null && !guests.isEmpty() && pendingStayGuestRow != null) {
+                saveAndAttachStayGuest(pendingStayGuestRow, guests.get(0), false);
+            }
+            pendingStayGuestRow = null;
+        });
+        shell.showCustomerListFromBookingPicker();
+    }
+
+    private void saveAndAttachStayGuest(PendingDepositRowDto row, Guest guest, boolean createNew) {
+        try {
+            if (createNew) {
+                guestService.saveGuest(guest, true);
+            }
+            bookingService.addGuestToStayingDetail(row.getReservationId(), row.getReservationDetailId(), guest.getGuestId(), row.getBookingType());
+            ModalUtils.showInfo("Thêm khách lưu trú", "Đã thêm khách vào chi tiết " + row.getReservationDetailId() + ".");
+            reloadData();
+        } catch (ServiceException ex) {
+            ModalUtils.showError("Thêm khách lưu trú", ex.getMessage());
+        }
+    }
+
+    private Button actionButton(String text, Runnable action, String styleClass) {
+        Button btn = new Button(text);
+        btn.getStyleClass().add(styleClass);
+        btn.setOnAction(e -> action.run());
+        return btn;
+    }
+
+    private Label emptyState(String text) {
+        Label empty = new Label(text);
+        empty.setWrapText(true);
+        empty.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 13px; -fx-padding: 14; -fx-background-color: white; -fx-background-radius: 12; -fx-border-color: #e2e8f0; -fx-border-radius: 12;");
+        return empty;
+    }
+
     private void rebuildWalkinBoxes(List<PendingDepositRowDto> visibleRows) {
         if (fpWalkinBoxes == null) {
             return;
@@ -3770,29 +4774,40 @@ public class BookingController {
         // Avoid auto-closing user interactions when layout is rebuilding.
         fpWalkinBoxes.getChildren().clear();
 
-        Map<String, List<PendingDepositRowDto>> walkInByRoom = visibleRows.stream()
-                .collect(Collectors.groupingBy(PendingDepositRowDto::getRoomId));
-
         Map<String, String> roomStatuses = new HashMap<>(roomStatusByIdCache);
 
         List<String> sortedRooms = ganttRoomIds.stream()
                 .filter(roomId -> roomId != null && !roomId.isBlank())
                 .sorted(this::compareRoomIdAsc)
                 .toList();
+        LocalDateTime defaultWalkinStart = LocalDate.now().atStartOfDay();
+        LocalDateTime defaultWalkinEnd = LocalDate.now().plusDays(1).atStartOfDay();
+        String walkinQuery = txtWalkinRoomSearch != null && txtWalkinRoomSearch.getText() != null
+                ? txtWalkinRoomSearch.getText().trim().toLowerCase(Locale.ROOT) : "";
+        Optional<String> walkinType = selectedRoomTypeIdFromCombo(cbWalkinRoomType);
 
         for (String roomId : sortedRooms) {
-            PendingDepositRowDto walkIn = pickPrimaryWalkInRow(walkInByRoom.getOrDefault(roomId, List.of()));
             String st = roomStatuses.getOrDefault(roomId, "Vacant");
-            if (shouldSkipWalkinTabRoom(st, walkIn)) {
+            if (!"Vacant".equalsIgnoreCase(st)) {
                 continue;
             }
-            WalkinCardMode mode = resolveWalkinCardMode(st, walkIn);
-            PendingDepositRowDto displayWalkIn = walkInRowForDisplay(mode, st, walkIn);
-            addWalkinRoomCard(new WalkinBoxContext(roomId, st, mode, displayWalkIn));
+            if (!walkinQuery.isBlank()) {
+                String roomName = displayRoomNameForId(roomId).toLowerCase(Locale.ROOT);
+                if (!roomId.toLowerCase(Locale.ROOT).contains(walkinQuery) && !roomName.contains(walkinQuery)) {
+                    continue;
+                }
+            }
+            if (walkinType.isPresent() && !walkinType.get().equals(roomTypeIdByRoomIdCache.get(roomId))) {
+                continue;
+            }
+            if (roomConflictsWithReservation(roomId, defaultWalkinStart, defaultWalkinEnd)) {
+                continue;
+            }
+            addWalkinRoomCard(new WalkinBoxContext(roomId, st, WalkinCardMode.EMPTY, null));
         }
 
         if (fpWalkinBoxes.getChildren().isEmpty()) {
-            Label empty = new Label("Không có phòng trong danh sách.");
+            Label empty = new Label("Hôm nay chưa có phòng trống phù hợp cho khách vãng lai.");
             empty.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 13px; -fx-padding: 8;");
             fpWalkinBoxes.getChildren().add(empty);
         }
@@ -3919,6 +4934,11 @@ public class BookingController {
         timeLine.setStyle("-fx-font-size: 11px; -fx-text-fill: #64748b;");
 
         box.getChildren().addAll(title, slipLine, subLine, guestLine, customerTypeLine, timeLine);
+        if (ctx.mode() == WalkinCardMode.EMPTY && "Vacant".equalsIgnoreCase(ctx.roomStatus())) {
+            Button checkIn = actionButton("Nhận phòng", () -> performWalkInBook(ctx.roomId()), "primary-btn");
+            checkIn.setMaxWidth(Double.MAX_VALUE);
+            box.getChildren().add(checkIn);
+        }
         wireWalkinPrimaryClick(box, e -> onWalkinCardClicked(box, e));
         fpWalkinBoxes.getChildren().add(box);
     }
@@ -4529,6 +5549,10 @@ public class BookingController {
     }
 
     private void showBookingDetail(PendingDepositRowDto row) {
+        if (row != null && row.getReservationId() != null && !row.getReservationId().isBlank()) {
+            showReservationDetailOverlay(row.getReservationId());
+            return;
+        }
         if (overlayBookingDetail != null) {
             pendingBookingDetailRow = row;
             setDetailValue(lblDetailReservationDetailId, row.getReservationDetailId());
@@ -4573,9 +5597,113 @@ public class BookingController {
         ModalUtils.showInfo("Chi tiết đặt phòng", msg);
     }
 
+    private void showReservationDetailOverlay(String reservationId) {
+        if (overlayBookingDetail == null || reservationId == null || reservationId.isBlank()) {
+            return;
+        }
+        List<PendingDepositRowDto> details = loadedRowsCache.stream()
+                .filter(r -> reservationId.equalsIgnoreCase(nz(r.getReservationId())))
+                .sorted(Comparator.comparing(PendingDepositRowDto::getRoomId, Comparator.nullsLast(String::compareToIgnoreCase)))
+                .toList();
+        if (details.isEmpty()) {
+            ModalUtils.showError("Chi tiết đặt phòng", "Không tìm thấy chi tiết của phiếu " + reservationId + ".");
+            return;
+        }
+        PendingDepositRowDto first = details.get(0);
+        pendingBookingDetailRow = first;
+        setDetailValue(lblDetailReservationDetailId, details.size() + " phòng");
+        setDetailValue(lblDetailReservationId, reservationId);
+        setDetailValue(lblDetailRoom, details.stream().map(this::displayRoomNameForRow).collect(Collectors.joining(", ")));
+        setDetailValue(lblDetailBookingType, "WalkIn".equalsIgnoreCase(first.getBookingType()) ? "Khách vãng lai" : "Khách đặt trước");
+        setDetailValue(lblDetailStatus, summarizeReservationStatuses(details));
+        setDetailValue(lblDetailExpectedCheckIn, formatDateTimeOrDash(first.getExpectedCheckIn()));
+        setDetailValue(lblDetailExpectedCheckOut, formatDateTimeOrDash(first.getExpectedCheckOut()));
+        BigDecimal totalPrice = details.stream()
+                .map(PendingDepositRowDto::getActualRentalPrice)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalDeposit = details.stream()
+                .map(PendingDepositRowDto::getTotalDepositCollected)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        setDetailValue(lblDetailPrice, formatMoneyOrDash(totalPrice));
+        setDetailValue(lblDetailDeposit, formatMoneyOrDash(totalDeposit));
+        if (lblBookingDetailOverlayTitle != null) {
+            lblBookingDetailOverlayTitle.setText("CHI TIẾT PHIẾU ĐẶT PHÒNG " + reservationId);
+        }
+        if (btnAddServiceFromBookingDetail != null) {
+            btnAddServiceFromBookingDetail.setVisible(false);
+            btnAddServiceFromBookingDetail.setManaged(false);
+        }
+        if (boxBookingDetailRows != null) {
+            boxBookingDetailRows.getChildren().clear();
+            for (PendingDepositRowDto detail : details) {
+                boxBookingDetailRows.getChildren().add(createReservationDetailLine(detail));
+            }
+        }
+        overlayBookingDetail.setVisible(true);
+        overlayBookingDetail.toFront();
+    }
+
+    private String summarizeReservationStatuses(List<PendingDepositRowDto> details) {
+        return details.stream()
+                .map(r -> mapReservationStatusVi(r.getStatusReservationDetail()))
+                .distinct()
+                .collect(Collectors.joining(", "));
+    }
+
+    private Node createReservationDetailLine(PendingDepositRowDto row) {
+        VBox line = new VBox(8);
+        line.setStyle("-fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-radius: 12; -fx-background-radius: 12; -fx-padding: 12 14;");
+        HBox top = new HBox(10);
+        top.setAlignment(Pos.CENTER_LEFT);
+        Label room = new Label(displayRoomNameForRow(row));
+        room.setStyle("-fx-font-size: 14px; -fx-font-weight: 900; -fx-text-fill: #0f172a;");
+        Label status = new Label(mapReservationStatusVi(row.getStatusReservationDetail()));
+        status.setStyle("-fx-background-color: #eef2ff; -fx-background-radius: 999; -fx-padding: 3 9; -fx-text-fill: #4338ca; -fx-font-weight: 800; -fx-font-size: 11px;");
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        top.getChildren().addAll(room, status, spacer);
+
+        Label meta = new Label("Mã chi tiết: " + nz(row.getReservationDetailId())
+                + "    Nhận: " + formatDateTimeOrDash(row.getExpectedCheckIn())
+                + "    Trả: " + formatDateTimeOrDash(row.getExpectedCheckOut())
+                + "    Giá: " + formatMoneyOrDash(row.getActualRentalPrice())
+                + "    Cọc: " + formatMoneyOrDash(row.getTotalDepositCollected()));
+        meta.setWrapText(true);
+        meta.setStyle("-fx-text-fill: #475569; -fx-font-size: 12px; -fx-font-weight: 600;");
+
+        HBox actions = new HBox(8);
+        actions.setAlignment(Pos.CENTER_RIGHT);
+        if ("CheckedIn".equalsIgnoreCase(nz(row.getStatusReservationDetail()))) {
+            Button svc = actionButton("Thêm dịch vụ", () -> {
+                closeBookingDetailOverlay(null);
+                openServiceOrderModal(row);
+            }, "booking-soft-btn");
+            actions.getChildren().add(svc);
+        }
+        Button change = actionButton("Đổi phòng", () -> {
+            closeBookingDetailOverlay(null);
+            promptChangeRoom(row);
+        }, "booking-neutral-btn");
+        Button cancel = actionButton("Hủy phòng", () -> {
+            closeBookingDetailOverlay(null);
+            performCancelPending(row);
+        }, "booking-danger-btn");
+        boolean canBeforeCheckin = "Pending".equalsIgnoreCase(nz(row.getStatusReservationDetail()));
+        change.setDisable(!canBeforeCheckin);
+        cancel.setDisable(!canBeforeCheckin);
+        actions.getChildren().addAll(change, cancel);
+        line.getChildren().addAll(top, meta, actions);
+        return line;
+    }
+
     @FXML
     public void closeBookingDetailOverlay(ActionEvent event) {
         pendingBookingDetailRow = null;
+        if (boxBookingDetailRows != null) {
+            boxBookingDetailRows.getChildren().clear();
+        }
         if (btnAddServiceFromBookingDetail != null) {
             btnAddServiceFromBookingDetail.setVisible(false);
             btnAddServiceFromBookingDetail.setManaged(false);
@@ -4612,6 +5740,10 @@ public class BookingController {
             return "—";
         }
         return vndFormat.format(amount) + "đ";
+    }
+
+    private static String digitsOnly(String raw) {
+        return raw == null ? "" : raw.replaceAll("\\D+", "");
     }
 
     private int dateOffset(LocalDate startDate, LocalDateTime dateTime) {
@@ -5104,6 +6236,11 @@ public class BookingController {
 
     /** Gọi từ shell sau khi quay lại từ màn khách hàng (đảm bảo form đặt vẫn hiện). */
     public void afterReturnFromGuestPicker() {
+        if (suppressBookingOverlayOnGuestReturn) {
+            suppressBookingOverlayOnGuestReturn = false;
+            reloadData();
+            return;
+        }
         if (overlayNewBooking != null && !overlayNewBooking.isVisible()) {
             overlayNewBooking.setVisible(true);
             overlayNewBooking.toFront();

@@ -8,12 +8,20 @@
             styleClass="page-root" stylesheets="@../../css/app.css">
     <top>
         <VBox spacing="8" style="-fx-padding: 0 0 12 0;">
-            <Label text="Quản lý phụ thu" styleClass="title-text"/>
+            <Label text="Cấu hình" styleClass="title-text"/>
         </VBox>
     </top>
     <center>
         <TabPane tabClosingPolicy="UNAVAILABLE" styleClass="modern-tab-pane">
-            <Tab text="Thời gian">
+            <Tab text="Cấu hình giá">
+                <content>
+                    <VBox spacing="10" styleClass="surface-panel">
+                        <Label text="Cấu hình giá" style="-fx-font-size: 16px; -fx-font-weight: 800; -fx-text-fill: #4338ca;"/>
+                        <Label text="Khu vực cấu hình giá sẽ được bổ sung ở bước sau." styleClass="sub-text"/>
+                    </VBox>
+                </content>
+            </Tab>
+            <Tab text="Cấu hình phụ thu thời gian">
                 <content>
                     <SplitPane dividerPositions="0.46" styleClass="surface-panel">
                         <VBox spacing="8" style="-fx-padding: 0 12 0 0;">
@@ -116,6 +124,14 @@
                             </VBox>
                         </ScrollPane>
                     </SplitPane>
+                </content>
+            </Tab>
+            <Tab text="Cấu hình tiền định mức ca">
+                <content>
+                    <VBox spacing="10" styleClass="surface-panel">
+                        <Label text="Cấu hình tiền định mức ca" style="-fx-font-size: 16px; -fx-font-weight: 800; -fx-text-fill: #4338ca;"/>
+                        <Label text="Khu vực cấu hình định mức ca sẽ được bổ sung ở bước sau." styleClass="sub-text"/>
+                    </VBox>
                 </content>
             </Tab>
         </TabPane>

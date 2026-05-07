@@ -387,6 +387,12 @@
     -fx-text-fill: -primary-color;
 }
 
+.submenu-item {
+    -fx-font-size: 12px;
+    -fx-padding: 8 12 8 18;
+    -fx-background-radius: 10px;
+}
+
 .topbar {
     -fx-background-color: rgba(255,255,255,0.97);
     -fx-border-color: transparent transparent #e3ebf5 transparent;
