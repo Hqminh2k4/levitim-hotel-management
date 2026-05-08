@@ -9,6 +9,11 @@ import com.levitim.dto.booking.ReservationGuestRoleAssignment;
 import com.levitim.dto.booking.RoomTypeSummaryDto;
 import com.levitim.dto.booking.ServiceOrderLine;
 import com.levitim.dto.booking.ServiceUsageSummary;
+import com.levitim.dto.invoice.CheckoutInvoiceChargeLine;
+import com.levitim.dto.invoice.CheckoutInvoiceDraft;
+import com.levitim.dto.invoice.CheckoutInvoiceRoomBreakdown;
+import com.levitim.dto.invoice.CheckoutInvoiceRoomLine;
+import com.levitim.dto.invoice.CheckoutPaymentRequest;
 import com.levitim.entities.ExtraService;
 import com.levitim.entities.Guest;
 import com.levitim.entities.RoomAsset;
@@ -118,6 +123,9 @@ public class BookingController {
     private PendingDepositRowDto pendingBookingDetailRow;
     private PendingDepositRowDto pendingCheckinRow;
     private PendingDepositRowDto serviceOrderTargetRow;
+    private CheckoutInvoiceDraft currentCheckoutDraft;
+    private boolean checkoutBankTransfer;
+    private boolean checkoutCashListenerAttached;
     private final List<ServiceOrderUiBinding> serviceOrderBindings = new ArrayList<>();
 
     private record ServiceOrderUiBinding(ExtraService service, Spinner<Integer> qtySpinner, Label lineTotalLabel) {
@@ -403,6 +411,78 @@ public class BookingController {
     private ImageView qrImageView;
     @FXML
     private ImageView checkoutQrImageView;
+    @FXML
+    private Label lblCheckoutInvoiceSubtitle;
+    @FXML
+    private Label lblCheckoutInvoiceId;
+    @FXML
+    private Label lblCheckoutReservationId;
+    @FXML
+    private Label lblCheckoutStaff;
+    @FXML
+    private Label lblCheckoutIssueTime;
+    @FXML
+    private Label lblCheckoutGuest;
+    @FXML
+    private Label lblCheckoutGuestPhone;
+    @FXML
+    private Label lblCheckoutExpectedIn;
+    @FXML
+    private Label lblCheckoutExpectedOut;
+    @FXML
+    private VBox vboxCheckoutRoomRows;
+    @FXML
+    private VBox vboxCheckoutBreakdowns;
+    @FXML
+    private Label lblCheckoutTotalRoom;
+    @FXML
+    private Label lblCheckoutTotalService;
+    @FXML
+    private Label lblCheckoutTotalSurcharge;
+    @FXML
+    private Label lblCheckoutTotalDiscount;
+    @FXML
+    private Label lblCheckoutTotalDeposit;
+    @FXML
+    private Label lblCheckoutTotalRefund;
+    @FXML
+    private Label lblCheckoutGross;
+    @FXML
+    private Label lblCheckoutNetPayable;
+    @FXML
+    private Button btnCheckoutPayTransfer;
+    @FXML
+    private Button btnCheckoutPayCash;
+    @FXML
+    private VBox paneCheckoutTransfer;
+    @FXML
+    private VBox paneCheckoutCash;
+    @FXML
+    private TextField txtCheckoutCashReceived;
+    @FXML
+    private Label lblCheckoutCashChange;
+    @FXML
+    private Label lblCheckoutPaymentStatus;
+    @FXML
+    private Label lblCheckoutSignGuestName;
+    @FXML
+    private Label lblCheckoutSignGuestTime;
+    @FXML
+    private Label lblCheckoutSignStaffName;
+    @FXML
+    private Label lblCheckoutSignStaffTime;
+    @FXML
+    private Label lblCheckoutConfirmStatus;
+    @FXML
+    private Button btnCheckoutConfirmPayment;
+    @FXML
+    private Label lblCheckoutBank;
+    @FXML
+    private Label lblCheckoutAccount;
+    @FXML
+    private Label lblCheckoutAccountHolder;
+    @FXML
+    private TextField txtCheckoutTransferNote;
     @FXML
     private Label lblReceiptBannerCode;
     @FXML
@@ -2670,8 +2750,12 @@ public class BookingController {
         }
         try {
             bookingService.completeCheckout(row.getReservationDetailId());
-            ModalUtils.showInfo("Thành công", "Đã trả phòng.");
             reloadData();
+            if (safePaymentReady(row.getReservationId())) {
+                showCheckoutInvoice(row.getReservationId());
+            } else {
+                ModalUtils.showInfo("Thành công", "Đã trả phòng. Phiếu còn phòng chưa trả nên chưa thể lập hóa đơn thanh toán.");
+            }
         } catch (ServiceException ex) {
             ModalUtils.showError("Trả phòng", ex.getMessage());
         }
@@ -2900,17 +2984,7 @@ public class BookingController {
         if (row == null) {
             return;
         }
-        String staffId = currentStaffIdOrNull();
-        if (staffId == null) {
-            return;
-        }
-        try {
-            bookingService.issueInvoiceAndPay(row.getReservationId(), staffId, false);
-            ModalUtils.showInfo("Thành công", "Đã lập hóa đơn và ghi nhận thanh toán tiền mặt. Khuyến mãi đủ điều kiện đã được tự động áp dụng.");
-            reloadData();
-        } catch (ServiceException ex) {
-            ModalUtils.showError("Hóa đơn", ex.getMessage());
-        }
+        showCheckoutInvoice(row.getReservationId());
     }
 
     private void rebuildNewBookingModalCustomerTabs(boolean walkinOnly) {
@@ -5780,6 +5854,15 @@ public class BookingController {
         };
     }
 
+    private String mapBookingTypeVi(String raw) {
+        String type = nz(raw);
+        return switch (type) {
+            case "PreBooked" -> "Khách đặt trước";
+            case "WalkIn" -> "Khách vãng lai";
+            default -> type.isBlank() ? "—" : type;
+        };
+    }
+
 
     private void setGanttBlockVerticalForSelection(HBox block, boolean selected) {
         if (block == null || timelineArea == null) {
@@ -6892,6 +6975,216 @@ public class BookingController {
                         && "PreBooked".equalsIgnoreCase(nz(r.getBookingType())));
     }
 
+    private void showCheckoutInvoice(String reservationId) {
+        String staffId = currentStaffIdOrNull();
+        if (staffId == null) {
+            return;
+        }
+        try {
+            currentCheckoutDraft = bookingService.buildCheckoutInvoiceDraft(reservationId, staffId);
+            checkoutBankTransfer = true;
+            if (txtCheckoutTransferNote != null) {
+                txtCheckoutTransferNote.clear();
+            }
+            renderCheckoutInvoiceDraft();
+            if (overlayCheckoutInvoice != null) {
+                overlayCheckoutInvoice.setManaged(true);
+                overlayCheckoutInvoice.setVisible(true);
+            }
+        } catch (ServiceException ex) {
+            ModalUtils.showError("Phiếu thanh toán", ex.getMessage());
+        }
+    }
+
+    private void renderCheckoutInvoiceDraft() {
+        if (currentCheckoutDraft == null) {
+            return;
+        }
+        setText(lblCheckoutInvoiceSubtitle, "Phiếu " + nz(currentCheckoutDraft.reservationId()) + " • " + mapBookingTypeVi(currentCheckoutDraft.bookingType()));
+        setText(lblCheckoutInvoiceId, nz(currentCheckoutDraft.invoiceId()));
+        setText(lblCheckoutReservationId, nz(currentCheckoutDraft.reservationId()));
+        setText(lblCheckoutStaff, nz(currentCheckoutDraft.staffId()) + " - " + nz(currentCheckoutDraft.staffName()));
+        setText(lblCheckoutIssueTime, formatDateTime(currentCheckoutDraft.issueTime()));
+        setText(lblCheckoutGuest, nz(currentCheckoutDraft.representativeGuestName()));
+        setText(lblCheckoutGuestPhone, nz(currentCheckoutDraft.representativeGuestPhone()));
+        setText(lblCheckoutExpectedIn, formatDateTime(currentCheckoutDraft.expectedCheckIn()));
+        setText(lblCheckoutExpectedOut, formatDateTime(currentCheckoutDraft.expectedCheckOut()));
+        String signDate = "Ngày ký: " + currentCheckoutDraft.issueTime().format(DateTimeFormatter.ofPattern("dd / MM / yyyy"));
+        setText(lblCheckoutSignGuestName, nz(currentCheckoutDraft.representativeGuestName()));
+        setText(lblCheckoutSignStaffName, nz(currentCheckoutDraft.staffName()));
+        setText(lblCheckoutSignGuestTime, signDate);
+        setText(lblCheckoutSignStaffTime, signDate);
+        renderCheckoutRooms();
+        renderCheckoutBreakdowns();
+        var totals = currentCheckoutDraft.totals();
+        setText(lblCheckoutTotalRoom, "Tiền phòng: " + formatMoneyOrDash(totals.totalRoom()));
+        setText(lblCheckoutTotalService, "Dịch vụ: " + formatMoneyOrDash(totals.totalService()));
+        setText(lblCheckoutTotalSurcharge, "Phụ thu: " + formatMoneyOrDash(totals.totalSurcharge()));
+        setText(lblCheckoutTotalDiscount, "Giảm giá: " + formatMoneyOrDash(totals.totalDiscount()));
+        setText(lblCheckoutTotalDeposit, "Cọc/phiếu thu: " + formatMoneyOrDash(totals.totalDeposit()));
+        setText(lblCheckoutTotalRefund, "Hoàn tiền: " + formatMoneyOrDash(totals.totalRefunded()));
+        setText(lblCheckoutGross, "Tổng trước cọc: " + formatMoneyOrDash(totals.grossAmount()));
+        setText(lblCheckoutNetPayable, "Còn phải thu: " + formatMoneyOrDash(totals.netPayable()));
+        if (txtCheckoutCashReceived != null) {
+            txtCheckoutCashReceived.clear();
+            if (!checkoutCashListenerAttached) {
+                txtCheckoutCashReceived.textProperty().addListener((obs, oldValue, newValue) -> updateCheckoutPaymentUi());
+                checkoutCashListenerAttached = true;
+            }
+        }
+        updateCheckoutPaymentUi();
+    }
+
+    private void renderCheckoutRooms() {
+        if (vboxCheckoutRoomRows == null) {
+            return;
+        }
+        vboxCheckoutRoomRows.getChildren().clear();
+        HBox header = checkoutRow("Phòng", "Loại phòng", "Đơn giá", "Số ngày/giờ", "Thành tiền", true);
+        vboxCheckoutRoomRows.getChildren().add(header);
+        for (CheckoutInvoiceRoomLine line : currentCheckoutDraft.rooms()) {
+            vboxCheckoutRoomRows.getChildren().add(checkoutRow(
+                    nz(line.roomName()) + " (" + nz(line.roomId()) + ")",
+                    nz(line.roomType()),
+                    formatMoneyOrDash(line.unitPrice()),
+                    nz(line.durationText()),
+                    formatMoneyOrDash(line.amount()),
+                    false));
+        }
+    }
+
+    private HBox checkoutRow(String a, String b, String c, String d, String e, boolean header) {
+        HBox row = new HBox(10);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setStyle(header
+                ? "-fx-background-color: #eff6ff; -fx-background-radius: 10; -fx-padding: 10 12;"
+                : "-fx-background-color: #ffffff; -fx-border-color: #e2e8f0; -fx-border-radius: 10; -fx-background-radius: 10; -fx-padding: 10 12;");
+        row.getChildren().addAll(checkoutCell(a, 1.4, header), checkoutCell(b, 1.0, header), checkoutCell(c, 1.0, header), checkoutCell(d, 1.0, header), checkoutCell(e, 1.0, header));
+        return row;
+    }
+
+    private Label checkoutCell(String text, double grow, boolean header) {
+        Label label = new Label(text == null || text.isBlank() ? "—" : text);
+        label.setWrapText(true);
+        label.setMaxWidth(Double.MAX_VALUE);
+        label.setStyle("-fx-text-fill: " + (header ? "#1d4ed8" : "#0f172a") + "; -fx-font-size: 12px; -fx-font-weight: " + (header ? "900" : "700") + ";");
+        HBox.setHgrow(label, Priority.ALWAYS);
+        label.setMinWidth(120 * grow);
+        return label;
+    }
+
+    private void renderCheckoutBreakdowns() {
+        if (vboxCheckoutBreakdowns == null) {
+            return;
+        }
+        vboxCheckoutBreakdowns.getChildren().clear();
+        for (CheckoutInvoiceRoomBreakdown room : currentCheckoutDraft.roomBreakdowns()) {
+            VBox card = new VBox(8);
+            card.setStyle("-fx-background-color: #ffffff; -fx-border-color: #fed7aa; -fx-border-radius: 12; -fx-background-radius: 12; -fx-padding: 12;");
+            Label title = new Label("Phòng " + nz(room.roomName()) + " (" + nz(room.roomId()) + ")");
+            title.setStyle("-fx-text-fill: #9a3412; -fx-font-size: 14px; -fx-font-weight: 900;");
+            card.getChildren().add(title);
+            addChargeGroup(card, "Tiền phòng", room.roomCharges());
+            addChargeGroup(card, "Dịch vụ", room.serviceCharges());
+            addChargeGroup(card, "Phiếu thu / cọc", room.depositReceipts());
+            addChargeGroup(card, "Phụ thu", room.surchargeCharges());
+            addChargeGroup(card, "Điều chỉnh khác", room.adjustmentCharges());
+            vboxCheckoutBreakdowns.getChildren().add(card);
+        }
+    }
+
+    private void addChargeGroup(VBox card, String title, List<CheckoutInvoiceChargeLine> lines) {
+        if (lines == null || lines.isEmpty()) {
+            return;
+        }
+        Label label = new Label(title);
+        label.setStyle("-fx-text-fill: #475569; -fx-font-size: 12px; -fx-font-weight: 900;");
+        card.getChildren().add(label);
+        for (CheckoutInvoiceChargeLine line : lines) {
+            HBox row = new HBox(10);
+            row.setAlignment(Pos.CENTER_LEFT);
+            Label desc = new Label(nz(line.description()) + (line.note() != null && !line.note().isBlank() ? " — " + line.note() : ""));
+            desc.setWrapText(true);
+            desc.setStyle("-fx-text-fill: #334155; -fx-font-size: 12px; -fx-font-weight: 700;");
+            HBox.setHgrow(desc, Priority.ALWAYS);
+            Label amount = new Label(formatMoneyOrDash(line.amount()));
+            amount.setStyle("-fx-text-fill: #0f172a; -fx-font-size: 12px; -fx-font-weight: 900;");
+            row.getChildren().addAll(desc, amount);
+            card.getChildren().add(row);
+        }
+    }
+
+    private void applyCheckoutPaneVisibility() {
+        if (paneCheckoutTransfer != null) {
+            paneCheckoutTransfer.setVisible(checkoutBankTransfer);
+            paneCheckoutTransfer.setManaged(checkoutBankTransfer);
+        }
+        if (paneCheckoutCash != null) {
+            paneCheckoutCash.setVisible(!checkoutBankTransfer);
+            paneCheckoutCash.setManaged(!checkoutBankTransfer);
+        }
+        String active = "-fx-background-color: #5c7cfa; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8 20; -fx-background-radius: 6; -fx-cursor: hand;";
+        String inactive = "-fx-background-color: #f1f5f9; -fx-text-fill: #475569; -fx-font-weight: bold; -fx-padding: 8 20; -fx-background-radius: 6; -fx-cursor: hand;";
+        if (btnCheckoutPayTransfer != null) {
+            btnCheckoutPayTransfer.setStyle(checkoutBankTransfer ? active : inactive);
+        }
+        if (btnCheckoutPayCash != null) {
+            btnCheckoutPayCash.setStyle(checkoutBankTransfer ? inactive : active);
+        }
+    }
+
+    private void updateCheckoutPaymentUi() {
+        if (currentCheckoutDraft == null) {
+            return;
+        }
+        applyCheckoutPaneVisibility();
+        BigDecimal net = currentCheckoutDraft.totals().netPayable() != null ? currentCheckoutDraft.totals().netPayable() : BigDecimal.ZERO;
+        BigDecimal received = txtCheckoutCashReceived != null ? parseMoneyVnd(txtCheckoutCashReceived.getText()) : BigDecimal.ZERO;
+        boolean canConfirm = checkoutBankTransfer || received.compareTo(net) >= 0;
+        setText(lblCheckoutCashChange, formatMoneyOrDash(checkoutBankTransfer ? BigDecimal.ZERO : received.subtract(net).max(BigDecimal.ZERO)));
+        if (checkoutBankTransfer) {
+            setText(lblCheckoutPaymentStatus, "Đang chọn: Chuyển khoản. Vui lòng kiểm tra giao dịch trước khi xác nhận.");
+            setText(lblCheckoutConfirmStatus, "Sẵn sàng xác nhận chuyển khoản sau khi nhân viên đối chiếu tiền vào tài khoản.");
+        } else if (canConfirm) {
+            setText(lblCheckoutPaymentStatus, "Đang chọn: Tiền mặt. Số tiền khách đưa đã đủ để thanh toán.");
+            setText(lblCheckoutConfirmStatus, "Sẵn sàng xác nhận thanh toán tiền mặt.");
+        } else {
+            setText(lblCheckoutPaymentStatus, "Đang chọn: Tiền mặt. Tiền khách đưa phải lớn hơn hoặc bằng số còn phải thu.");
+            setText(lblCheckoutConfirmStatus, "Đang chờ khách đưa đủ tiền để xác nhận thanh toán.");
+        }
+        if (btnCheckoutConfirmPayment != null) {
+            btnCheckoutConfirmPayment.setDisable(!canConfirm);
+            btnCheckoutConfirmPayment.setStyle(canConfirm
+                    ? "-fx-background-color: #16a34a; -fx-background-radius: 6; -fx-border-radius: 6; -fx-padding: 10 20; -fx-text-fill: white; -fx-font-weight: bold; -fx-opacity: 1;"
+                    : "-fx-background-color: #cbd5e1; -fx-background-radius: 6; -fx-border-radius: 6; -fx-padding: 10 20; -fx-text-fill: #64748b; -fx-font-weight: bold; -fx-opacity: 1;");
+        }
+        setText(lblCheckoutBank, "Ngân hàng: " + TransferDisplayConfig.bankDisplayName());
+        setText(lblCheckoutAccount, "Số tài khoản: " + TransferDisplayConfig.accountNumber());
+        setText(lblCheckoutAccountHolder, "Chủ tài khoản: " + TransferDisplayConfig.accountHolder());
+        refreshCheckoutTransferQr();
+    }
+
+    private void refreshCheckoutTransferQr() {
+        if (checkoutQrImageView == null || currentCheckoutDraft == null) {
+            return;
+        }
+        BigDecimal amount = currentCheckoutDraft.totals().netPayable() != null ? currentCheckoutDraft.totals().netPayable() : BigDecimal.ZERO;
+        String content = "TT " + currentCheckoutDraft.reservationId() + " " + currentCheckoutDraft.invoiceId();
+        String payload;
+        try {
+            payload = QrCodeUtil.buildVietQrPayload(TransferDisplayConfig.bankBin(), TransferDisplayConfig.accountNumber(), amount, content);
+        } catch (IllegalArgumentException ex) {
+            payload = "LeViTiM|HOADON|" + currentCheckoutDraft.reservationId() + "|" + amount.setScale(0, RoundingMode.HALF_UP) + "VND";
+        }
+        checkoutQrImageView.setImage(QrCodeUtil.toFxImage(payload, 260));
+    }
+
+    private void setText(Label label, String text) {
+        if (label != null) {
+            label.setText(text == null || text.isBlank() ? "—" : text);
+        }
+    }
+
     @FXML
     public void applyCheckoutPromoCode(ActionEvent event) {
         ModalUtils.showInfo("Khuyến mãi", "Hệ thống tự động áp dụng khuyến mãi đủ điều kiện khi lập hóa đơn; nhân viên không cần nhập mã.");
@@ -6899,26 +7192,57 @@ public class BookingController {
 
     @FXML
     public void selectCheckoutTransfer(ActionEvent event) {
+        checkoutBankTransfer = true;
+        updateCheckoutPaymentUi();
     }
 
     @FXML
     public void selectCheckoutCash(ActionEvent event) {
+        checkoutBankTransfer = false;
+        if (txtCheckoutCashReceived != null
+                && (txtCheckoutCashReceived.getText() == null || txtCheckoutCashReceived.getText().isBlank())
+                && currentCheckoutDraft != null) {
+            txtCheckoutCashReceived.setText(toWholeVndInput(currentCheckoutDraft.totals().netPayable()));
+        }
+        updateCheckoutPaymentUi();
     }
 
     @FXML
     public void selectCheckoutModeQR(ActionEvent event) {
+        checkoutBankTransfer = true;
+        updateCheckoutPaymentUi();
     }
 
     @FXML
     public void selectCheckoutModeManual(ActionEvent event) {
+        checkoutBankTransfer = true;
+        updateCheckoutPaymentUi();
     }
 
     @FXML
     public void perfectCheckoutCash(ActionEvent event) {
+        if (currentCheckoutDraft != null && txtCheckoutCashReceived != null) {
+            txtCheckoutCashReceived.setText(toWholeVndInput(currentCheckoutDraft.totals().netPayable()));
+            updateCheckoutPaymentUi();
+        }
     }
 
     @FXML
     public void applyCheckoutCashSuggestion(ActionEvent event) {
+        if (txtCheckoutCashReceived == null || event == null || !(event.getSource() instanceof Button button)) {
+            return;
+        }
+        Object data = button.getUserData();
+        if (data == null) {
+            return;
+        }
+        try {
+            BigDecimal add = new BigDecimal(data.toString());
+            BigDecimal current = parseMoneyVnd(txtCheckoutCashReceived.getText());
+            txtCheckoutCashReceived.setText(toWholeVndInput(current.add(add)));
+            updateCheckoutPaymentUi();
+        } catch (NumberFormatException ignored) {
+        }
     }
 
     @FXML
@@ -6940,12 +7264,39 @@ public class BookingController {
     public void cancelCheckoutInvoice(ActionEvent event) {
         if (overlayCheckoutInvoice != null) {
             overlayCheckoutInvoice.setVisible(false);
+            overlayCheckoutInvoice.setManaged(false);
         }
     }
 
     @FXML
     public void finalizeCheckout(ActionEvent event) {
-        ModalUtils.showInfo("Checkout", "Xác nhận tiền mặt — nối Invoice + ShiftRecord theo final.sql.");
+        if (currentCheckoutDraft == null) {
+            ModalUtils.showError("Thanh toán", "Chưa có phiếu thanh toán để xác nhận.");
+            return;
+        }
+        BigDecimal net = currentCheckoutDraft.totals().netPayable() != null ? currentCheckoutDraft.totals().netPayable() : BigDecimal.ZERO;
+        BigDecimal received = txtCheckoutCashReceived != null ? parseMoneyVnd(txtCheckoutCashReceived.getText()) : BigDecimal.ZERO;
+        if (!checkoutBankTransfer && received.compareTo(net) < 0) {
+            ModalUtils.showError("Thanh toán tiền mặt", "Tiền khách đưa chưa đủ. Còn phải thu " + formatMoneyOrDash(net) + ".");
+            return;
+        }
+        String staffId = currentStaffIdOrNull();
+        if (staffId == null) {
+            return;
+        }
+        try {
+            String invoiceId = bookingService.confirmCheckoutInvoicePayment(new CheckoutPaymentRequest(
+                    currentCheckoutDraft.reservationId(),
+                    staffId,
+                    checkoutBankTransfer,
+                    received,
+                    txtCheckoutTransferNote != null ? txtCheckoutTransferNote.getText() : null));
+            cancelCheckoutInvoice(null);
+            ModalUtils.showInfo("Thanh toán thành công", "Đã lập hóa đơn " + nz(invoiceId) + " và ghi nhận thanh toán.");
+            reloadData();
+        } catch (ServiceException ex) {
+            ModalUtils.showError("Thanh toán", ex.getMessage());
+        }
     }
 
     private void openServiceOrderModal(PendingDepositRowDto row) {

@@ -8,6 +8,8 @@ import com.levitim.dto.booking.ReservationGuestRoleAssignment;
 import com.levitim.dto.booking.RoomTypeSummaryDto;
 import com.levitim.dto.booking.ServiceOrderLine;
 import com.levitim.dto.booking.ServiceUsageSummary;
+import com.levitim.dto.invoice.CheckoutInvoiceDraft;
+import com.levitim.dto.invoice.CheckoutPaymentRequest;
 import com.levitim.entities.ExtraService;
 import com.levitim.entities.RoomAsset;
 
@@ -151,6 +153,10 @@ public interface IBookingService {
     void attachGuestsToReservation(String reservationId, String bookingType, List<ReservationGuestRoleAssignment> guests);
 
     void addGuestToStayingDetail(String reservationId, String reservationDetailId, String guestId, String bookingType);
+
+    CheckoutInvoiceDraft buildCheckoutInvoiceDraft(String reservationId, String staffId);
+
+    String confirmCheckoutInvoicePayment(CheckoutPaymentRequest request);
 
     void issueInvoiceAndPay(String reservationId, String staffId, boolean bankTransfer);
 

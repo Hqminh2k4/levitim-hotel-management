@@ -11,12 +11,25 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.DatePicker;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Separator;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.input.MouseButton;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
 import java.text.NumberFormat;
@@ -130,24 +143,172 @@ public class InvoiceListController {
         }
         try {
             List<InvoiceDetail> lines = invoiceCatalogService.listLines(inv.invoiceId());
-            StringBuilder sb = new StringBuilder();
-            for (InvoiceDetail d : lines) {
-                sb.append("• ")
-                        .append(d.getDescriptionText())
-                        .append(" | ")
-                        .append(d.getLineType())
-                        .append(" | SL ")
-                        .append(d.getQuantity())
-                        .append(" | ")
-                        .append(vnd.format(d.getTotalAmount()))
-                        .append("đ\n");
-            }
-            if (sb.isEmpty()) {
-                sb.append("(Không có dòng InvoiceDetail)");
-            }
-            ModalUtils.showInfo("Chi tiết hóa đơn " + inv.invoiceId(), sb.toString());
+            showInvoiceDetailDialog(inv, lines);
         } catch (ServiceException ex) {
             ModalUtils.showError("Chi tiết", ex.getMessage());
         }
+    }
+
+    private void showInvoiceDetailDialog(InvoiceSummaryDto inv, List<InvoiceDetail> lines) {
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.setTitle("Chi tiết hóa đơn " + inv.invoiceId());
+        dialog.getDialogPane().getButtonTypes().add(new ButtonType("Đóng", ButtonBar.ButtonData.CANCEL_CLOSE));
+        dialog.getDialogPane().setPrefWidth(1040);
+        dialog.getDialogPane().setPrefHeight(760);
+
+        VBox root = new VBox(16);
+        root.setPadding(new Insets(20));
+        root.setStyle("-fx-background-color: #ffffff;");
+
+        HBox header = new HBox(14);
+        header.setAlignment(Pos.CENTER_LEFT);
+        VBox titleBox = new VBox(4);
+        Label title = new Label("PHIẾU THANH TOÁN HÓA ĐƠN");
+        title.setStyle("-fx-text-fill: #4f46e5; -fx-font-size: 24px; -fx-font-weight: 900;");
+        Label subtitle = new Label("Chi tiết hóa đơn đã thanh toán, dữ liệu lấy từ Invoice và InvoiceDetail");
+        subtitle.setStyle("-fx-text-fill: #64748b; -fx-font-size: 13px; -fx-font-weight: 700;");
+        titleBox.getChildren().addAll(title, subtitle);
+        header.getChildren().add(titleBox);
+        root.getChildren().add(header);
+
+        GridPane general = new GridPane();
+        general.setHgap(16);
+        general.setVgap(10);
+        general.setStyle("-fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-radius: 16; -fx-background-radius: 16; -fx-padding: 16;");
+        general.add(infoBlock("Mã hóa đơn", inv.invoiceId()), 0, 0);
+        general.add(infoBlock("Mã phiếu đặt", inv.reservationId()), 1, 0);
+        general.add(infoBlock("Ngày lập", inv.issueDate() == null ? "—" : DTF.format(inv.issueDate())), 2, 0);
+        general.add(infoBlock("Ngày thanh toán", inv.paymentDate() == null ? "—" : DTF.format(inv.paymentDate())), 3, 0);
+        general.add(infoBlock("Phương thức", inv.bankTransfer() ? "Chuyển khoản" : "Tiền mặt"), 0, 1);
+        general.add(infoBlock("Tổng phải thu", money(inv.netPayableAmount())), 1, 1);
+        root.getChildren().add(section("1. THÔNG TIN CHUNG", general, "#4f46e5"));
+
+        VBox roomBox = new VBox(8);
+        roomBox.getChildren().add(invoiceLineHeader());
+        lines.stream()
+                .filter(d -> isRoomLine(d.getLineType()))
+                .forEach(d -> roomBox.getChildren().add(invoiceLineRow(d)));
+        addEmptyIfNeeded(roomBox, "Không có dòng tiền phòng.");
+        root.getChildren().add(section("2. DANH SÁCH PHÒNG / TIỀN PHÒNG", roomBox, "#2563eb"));
+
+        VBox breakdown = new VBox(12);
+        lines.stream()
+                .collect(java.util.stream.Collectors.groupingBy(d -> d.getReservationDetailId() == null ? "Không gắn phòng" : d.getReservationDetailId(), java.util.LinkedHashMap::new, java.util.stream.Collectors.toList()))
+                .forEach((detailId, grouped) -> breakdown.getChildren().add(detailGroup(detailId, grouped)));
+        addEmptyIfNeeded(breakdown, "Không có chi tiết phát sinh.");
+        root.getChildren().add(section("3. CHI TIẾT PHÁT SINH THEO TỪNG PHÒNG", breakdown, "#c2410c"));
+
+        BigDecimal totalRoom = sum(lines, "RoomCharge");
+        BigDecimal totalService = sum(lines, "ServiceCharge");
+        BigDecimal totalSurcharge = lines.stream()
+                .filter(d -> d.getLineType() != null && (d.getLineType().contains("Surcharge") || d.getLineType().contains("Damage") || d.getLineType().contains("RoomChange")))
+                .map(d -> d.getTotalAmount() != null ? d.getTotalAmount() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        GridPane totals = new GridPane();
+        totals.setHgap(16);
+        totals.setVgap(10);
+        totals.setStyle("-fx-background-color: #ecfdf5; -fx-border-color: #bbf7d0; -fx-border-radius: 16; -fx-background-radius: 16; -fx-padding: 16;");
+        totals.add(infoBlock("Tổng tiền phòng", money(totalRoom)), 0, 0);
+        totals.add(infoBlock("Tổng dịch vụ", money(totalService)), 1, 0);
+        totals.add(infoBlock("Tổng phụ thu", money(totalSurcharge)), 2, 0);
+        totals.add(infoBlock("Tổng phải thanh toán", money(inv.netPayableAmount())), 3, 0);
+        root.getChildren().add(section("4. TỔNG HỢP THANH TOÁN", totals, "#0f766e"));
+
+        VBox payment = new VBox(8,
+                new Label("Phương thức: " + (inv.bankTransfer() ? "Chuyển khoản" : "Tiền mặt")),
+                new Label("Số tiền ghi nhận: " + money(inv.netPayableAmount())),
+                new Separator(),
+                new Label("5. THANH TOÁN: thông tin QR được hiển thị ở phiếu thanh toán lúc xác nhận."),
+                new Label("6. KÝ TÊN: Người lập phiếu / Khách hàng đại diện / Thu ngân."));
+        payment.setStyle("-fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-radius: 16; -fx-background-radius: 16; -fx-padding: 16; -fx-font-weight: 800; -fx-text-fill: #334155;");
+        root.getChildren().add(section("5-6. PHƯƠNG THỨC THANH TOÁN VÀ KÝ TÊN", payment, "#475569"));
+
+        ScrollPane scroll = new ScrollPane(root);
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background: transparent; -fx-background-color: transparent;");
+        dialog.getDialogPane().setContent(scroll);
+        dialog.showAndWait();
+    }
+
+    private VBox section(String title, javafx.scene.Node content, String color) {
+        VBox box = new VBox(10);
+        Label label = new Label(title);
+        label.setStyle("-fx-text-fill: " + color + "; -fx-font-size: 14px; -fx-font-weight: 900;");
+        box.getChildren().addAll(label, content);
+        return box;
+    }
+
+    private VBox infoBlock(String labelText, String valueText) {
+        VBox box = new VBox(4);
+        Label label = new Label(labelText);
+        label.setStyle("-fx-text-fill: #64748b; -fx-font-size: 11px; -fx-font-weight: 900;");
+        Label value = new Label(valueText == null || valueText.isBlank() ? "—" : valueText);
+        value.setWrapText(true);
+        value.setStyle("-fx-text-fill: #0f172a; -fx-font-size: 13px; -fx-font-weight: 900;");
+        box.getChildren().addAll(label, value);
+        return box;
+    }
+
+    private HBox invoiceLineHeader() {
+        return invoiceLine("Hạng mục", "Mô tả", "SL", "Đơn giá", "Thành tiền", true);
+    }
+
+    private HBox invoiceLineRow(InvoiceDetail d) {
+        return invoiceLine(nz(d.getLineType()), nz(d.getDescriptionText()), d.getQuantity() == null ? "—" : d.getQuantity().stripTrailingZeros().toPlainString(), money(d.getUnitPrice()), money(d.getTotalAmount()), false);
+    }
+
+    private HBox invoiceLine(String type, String desc, String qty, String unit, String total, boolean header) {
+        HBox row = new HBox(10);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setStyle(header ? "-fx-background-color: #eff6ff; -fx-background-radius: 10; -fx-padding: 10 12;" : "-fx-background-color: #ffffff; -fx-border-color: #e2e8f0; -fx-border-radius: 10; -fx-background-radius: 10; -fx-padding: 10 12;");
+        row.getChildren().addAll(cell(type, 1.0, header), cell(desc, 2.2, header), cell(qty, 0.5, header), cell(unit, 0.9, header), cell(total, 0.9, header));
+        return row;
+    }
+
+    private Label cell(String text, double grow, boolean header) {
+        Label label = new Label(text == null || text.isBlank() ? "—" : text);
+        label.setWrapText(true);
+        label.setMinWidth(95 * grow);
+        label.setMaxWidth(Double.MAX_VALUE);
+        label.setStyle("-fx-text-fill: " + (header ? "#1d4ed8" : "#0f172a") + "; -fx-font-size: 12px; -fx-font-weight: " + (header ? "900" : "700") + ";");
+        HBox.setHgrow(label, Priority.ALWAYS);
+        return label;
+    }
+
+    private VBox detailGroup(String detailId, List<InvoiceDetail> grouped) {
+        VBox box = new VBox(8);
+        box.setStyle("-fx-background-color: #fff7ed; -fx-border-color: #fed7aa; -fx-border-radius: 12; -fx-background-radius: 12; -fx-padding: 12;");
+        Label title = new Label("Phòng / chi tiết: " + detailId);
+        title.setStyle("-fx-text-fill: #9a3412; -fx-font-size: 13px; -fx-font-weight: 900;");
+        box.getChildren().add(title);
+        grouped.forEach(d -> box.getChildren().add(invoiceLineRow(d)));
+        return box;
+    }
+
+    private void addEmptyIfNeeded(VBox box, String text) {
+        if (box.getChildren().isEmpty() || (box.getChildren().size() == 1 && box.getChildren().get(0) instanceof HBox)) {
+            Label empty = new Label(text);
+            empty.setStyle("-fx-text-fill: #94a3b8; -fx-font-weight: 800;");
+            box.getChildren().add(empty);
+        }
+    }
+
+    private BigDecimal sum(List<InvoiceDetail> lines, String type) {
+        return lines.stream()
+                .filter(d -> type.equalsIgnoreCase(d.getLineType()))
+                .map(d -> d.getTotalAmount() != null ? d.getTotalAmount() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private boolean isRoomLine(String type) {
+        return type != null && ("RoomCharge".equalsIgnoreCase(type) || "RoomChangeCharge".equalsIgnoreCase(type));
+    }
+
+    private String money(BigDecimal amount) {
+        return vnd.format(amount != null ? amount : BigDecimal.ZERO) + "đ";
+    }
+
+    private String nz(String value) {
+        return value == null || value.isBlank() ? "—" : value;
     }
 }

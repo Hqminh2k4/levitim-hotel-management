@@ -990,4 +990,124 @@
             </HBox>
         </VBox>
     </StackPane>
+
+    <StackPane fx:id="overlayCheckoutInvoice" visible="false" managed="false" style="-fx-background-color: rgba(15,23,42,0.62); -fx-padding: 24;">
+        <VBox alignment="CENTER" maxWidth="1120" maxHeight="780" spacing="0" style="-fx-background-color: white; -fx-background-radius: 22px; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.28), 34, 0, 0, 12);">
+            <HBox alignment="CENTER_LEFT" spacing="14" style="-fx-padding: 22 28; -fx-background-color: linear-gradient(to right, #4f46e5, #06b6d4); -fx-background-radius: 22 22 0 0;">
+                <VBox spacing="5" HBox.hgrow="ALWAYS">
+                    <Label text="PHIẾU THANH TOÁN HÓA ĐƠN" style="-fx-text-fill: white; -fx-font-size: 24px; -fx-font-weight: 900;"/>
+                    <Label fx:id="lblCheckoutInvoiceSubtitle" text="Kiểm tra chi tiết trước khi xác nhận thanh toán" style="-fx-text-fill: rgba(255,255,255,0.9); -fx-font-size: 13px; -fx-font-weight: 600;"/>
+                </VBox>
+                <Button text="Đóng" onAction="#cancelCheckoutInvoice" style="-fx-background-color: rgba(255,255,255,0.18); -fx-text-fill: white; -fx-font-weight: 800; -fx-background-radius: 999; -fx-padding: 9 16;"/>
+            </HBox>
+            <ScrollPane fitToWidth="true" maxHeight="610" style="-fx-background: transparent; -fx-background-color: transparent;">
+                <VBox spacing="18" style="-fx-padding: 24 28;">
+                    <VBox spacing="12" style="-fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-radius: 16; -fx-background-radius: 16; -fx-padding: 16;">
+                        <Label text="1. THÔNG TIN CHUNG" style="-fx-text-fill: #4f46e5; -fx-font-size: 14px; -fx-font-weight: 900;"/>
+                        <GridPane hgap="18" vgap="10">
+                            <columnConstraints><ColumnConstraints percentWidth="25"/><ColumnConstraints percentWidth="25"/><ColumnConstraints percentWidth="25"/><ColumnConstraints percentWidth="25"/></columnConstraints>
+                            <VBox spacing="4" GridPane.columnIndex="0" GridPane.rowIndex="0"><Label text="Mã hóa đơn" styleClass="booking-detail-label"/><Label fx:id="lblCheckoutInvoiceId" text="—" styleClass="booking-detail-value"/></VBox>
+                            <VBox spacing="4" GridPane.columnIndex="1" GridPane.rowIndex="0"><Label text="Mã phiếu đặt" styleClass="booking-detail-label"/><Label fx:id="lblCheckoutReservationId" text="—" styleClass="booking-detail-value"/></VBox>
+                            <VBox spacing="4" GridPane.columnIndex="2" GridPane.rowIndex="0"><Label text="Nhân viên lập" styleClass="booking-detail-label"/><Label fx:id="lblCheckoutStaff" text="—" styleClass="booking-detail-value"/></VBox>
+                            <VBox spacing="4" GridPane.columnIndex="3" GridPane.rowIndex="0"><Label text="Thời điểm lập" styleClass="booking-detail-label"/><Label fx:id="lblCheckoutIssueTime" text="—" styleClass="booking-detail-value"/></VBox>
+                            <VBox spacing="4" GridPane.columnIndex="0" GridPane.rowIndex="1"><Label text="Khách đại diện" styleClass="booking-detail-label"/><Label fx:id="lblCheckoutGuest" text="—" styleClass="booking-detail-value"/></VBox>
+                            <VBox spacing="4" GridPane.columnIndex="1" GridPane.rowIndex="1"><Label text="Số điện thoại" styleClass="booking-detail-label"/><Label fx:id="lblCheckoutGuestPhone" text="—" styleClass="booking-detail-value"/></VBox>
+                            <VBox spacing="4" GridPane.columnIndex="2" GridPane.rowIndex="1"><Label text="Ngày nhận dự kiến" styleClass="booking-detail-label"/><Label fx:id="lblCheckoutExpectedIn" text="—" styleClass="booking-detail-value"/></VBox>
+                            <VBox spacing="4" GridPane.columnIndex="3" GridPane.rowIndex="1"><Label text="Ngày trả dự kiến" styleClass="booking-detail-label"/><Label fx:id="lblCheckoutExpectedOut" text="—" styleClass="booking-detail-value"/></VBox>
+                        </GridPane>
+                    </VBox>
+                    <VBox spacing="10" style="-fx-background-color: white; -fx-border-color: #dbeafe; -fx-border-radius: 16; -fx-background-radius: 16; -fx-padding: 16;">
+                        <Label text="2. DANH SÁCH PHÒNG THANH TOÁN" style="-fx-text-fill: #2563eb; -fx-font-size: 14px; -fx-font-weight: 900;"/>
+                        <VBox fx:id="vboxCheckoutRoomRows" spacing="8"/>
+                    </VBox>
+                    <VBox spacing="10" style="-fx-background-color: #fff7ed; -fx-border-color: #fed7aa; -fx-border-radius: 16; -fx-background-radius: 16; -fx-padding: 16;">
+                        <Label text="3. CHI TIẾT PHÁT SINH THEO TỪNG PHÒNG" style="-fx-text-fill: #c2410c; -fx-font-size: 14px; -fx-font-weight: 900;"/>
+                        <VBox fx:id="vboxCheckoutBreakdowns" spacing="12"/>
+                    </VBox>
+                    <GridPane hgap="14" vgap="10" style="-fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-radius: 16; -fx-background-radius: 16; -fx-padding: 16;">
+                        <columnConstraints><ColumnConstraints percentWidth="25"/><ColumnConstraints percentWidth="25"/><ColumnConstraints percentWidth="25"/><ColumnConstraints percentWidth="25"/></columnConstraints>
+                        <Label text="4. TỔNG HỢP THANH TOÁN" GridPane.columnIndex="0" GridPane.rowIndex="0" GridPane.columnSpan="4" style="-fx-text-fill: #0f766e; -fx-font-size: 14px; -fx-font-weight: 900;"/>
+                        <Label fx:id="lblCheckoutTotalRoom" text="Tiền phòng: 0đ" GridPane.columnIndex="0" GridPane.rowIndex="1" style="-fx-font-weight: 800; -fx-text-fill: #334155;"/>
+                        <Label fx:id="lblCheckoutTotalService" text="Dịch vụ: 0đ" GridPane.columnIndex="1" GridPane.rowIndex="1" style="-fx-font-weight: 800; -fx-text-fill: #334155;"/>
+                        <Label fx:id="lblCheckoutTotalSurcharge" text="Phụ thu: 0đ" GridPane.columnIndex="2" GridPane.rowIndex="1" style="-fx-font-weight: 800; -fx-text-fill: #334155;"/>
+                        <Label fx:id="lblCheckoutTotalDiscount" text="Giảm giá: 0đ" GridPane.columnIndex="3" GridPane.rowIndex="1" style="-fx-font-weight: 800; -fx-text-fill: #334155;"/>
+                        <Label fx:id="lblCheckoutTotalDeposit" text="Cọc/phiếu thu: 0đ" GridPane.columnIndex="0" GridPane.rowIndex="2" style="-fx-font-weight: 800; -fx-text-fill: #334155;"/>
+                        <Label fx:id="lblCheckoutTotalRefund" text="Hoàn tiền: 0đ" GridPane.columnIndex="1" GridPane.rowIndex="2" style="-fx-font-weight: 800; -fx-text-fill: #334155;"/>
+                        <Label fx:id="lblCheckoutGross" text="Tổng trước cọc: 0đ" GridPane.columnIndex="2" GridPane.rowIndex="2" style="-fx-font-weight: 800; -fx-text-fill: #334155;"/>
+                        <Label fx:id="lblCheckoutNetPayable" text="Còn phải thu: 0đ" GridPane.columnIndex="3" GridPane.rowIndex="2" style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #dc2626;"/>
+                    </GridPane>
+                    <VBox spacing="14" style="-fx-background-color: #ffffff; -fx-border-color: #e2e8f0; -fx-border-radius: 16; -fx-background-radius: 16; -fx-padding: 18;">
+                        <Label text="5. PHƯƠNG THỨC THANH TOÁN" style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #5c7cfa;"/>
+                        <HBox spacing="10">
+                            <Button fx:id="btnCheckoutPayTransfer" text="Chuyển khoản" onAction="#selectCheckoutTransfer" style="-fx-background-color: #5c7cfa; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8 20; -fx-background-radius: 6; -fx-cursor: hand;"/>
+                            <Button fx:id="btnCheckoutPayCash" text="Tiền mặt" onAction="#selectCheckoutCash" style="-fx-background-color: #f1f5f9; -fx-text-fill: #475569; -fx-font-weight: bold; -fx-padding: 8 20; -fx-background-radius: 6; -fx-cursor: hand;"/>
+                        </HBox>
+                        <StackPane>
+                            <VBox fx:id="paneCheckoutTransfer" spacing="14">
+                                <HBox style="-fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-radius: 8px; -fx-background-radius: 8px; -fx-padding: 15;" spacing="20">
+                                    <VBox alignment="CENTER" spacing="5">
+                                        <ImageView fx:id="checkoutQrImageView" fitWidth="130" fitHeight="130" preserveRatio="true"/>
+                                        <Label text="Quét để trả" style="-fx-text-fill: #94a3b8; -fx-font-size: 10px;"/>
+                                    </VBox>
+                                    <VBox spacing="8" HBox.hgrow="ALWAYS" alignment="CENTER_LEFT">
+                                        <VBox spacing="2"><Label text="Ngân hàng" style="-fx-text-fill: #94a3b8; -fx-font-size: 11px;"/><Label fx:id="lblCheckoutBank" text="---" style="-fx-font-weight: bold; -fx-font-size: 13px; -fx-text-fill: #1e293b;"/></VBox>
+                                        <VBox spacing="2"><Label text="Số tài khoản" style="-fx-text-fill: #94a3b8; -fx-font-size: 11px;"/><Label fx:id="lblCheckoutAccount" text="---" style="-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #5c7cfa;"/></VBox>
+                                        <VBox spacing="2"><Label text="Chủ tài khoản" style="-fx-text-fill: #94a3b8; -fx-font-size: 11px;"/><Label fx:id="lblCheckoutAccountHolder" text="---" style="-fx-font-weight: bold; -fx-font-size: 13px; -fx-text-fill: #1e293b;"/></VBox>
+                                        <VBox spacing="5"><Label text="Mã giao dịch / Ghi chú đối chiếu" style="-fx-text-fill: #94a3b8; -fx-font-size: 11px;"/><TextField fx:id="txtCheckoutTransferNote" promptText="VD: Mã GD 123456 hoặc tên người chuyển..." style="-fx-background-color: white; -fx-border-color: #e2e8f0; -fx-border-radius: 4; -fx-padding: 8;"/></VBox>
+                                    </VBox>
+                                </HBox>
+                            </VBox>
+                            <VBox fx:id="paneCheckoutCash" visible="false" managed="false" spacing="12" style="-fx-background-color: #fdfdfd; -fx-border-color: #e2e8f0; -fx-border-radius: 8px; -fx-background-radius: 8px; -fx-padding: 20;">
+                                <HBox alignment="CENTER_LEFT" spacing="15">
+                                    <VBox spacing="8" HBox.hgrow="ALWAYS">
+                                        <Label text="TIỀN KHÁCH ĐƯA" style="-fx-text-fill: #94a3b8; -fx-font-weight: bold; -fx-font-size: 11px;"/>
+                                        <TextField fx:id="txtCheckoutCashReceived" promptText="0" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-background-color: #f8fafc; -fx-border-color: #cbd5e1; -fx-border-radius: 6; -fx-padding: 10;"/>
+                                    </VBox>
+                                    <VBox spacing="8" HBox.hgrow="ALWAYS">
+                                        <Label text="TIỀN THỐI LẠI" style="-fx-text-fill: #94a3b8; -fx-font-weight: bold; -fx-font-size: 11px;"/>
+                                        <Label fx:id="lblCheckoutCashChange" text="0đ" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #10b981; -fx-padding: 10;"/>
+                                    </VBox>
+                                </HBox>
+                                <HBox spacing="8" alignment="CENTER_LEFT">
+                                    <Button text="Điền đúng số khách trả" onAction="#perfectCheckoutCash" style="-fx-background-color: #edf2ff; -fx-text-fill: #5c7cfa; -fx-font-size: 11px; -fx-font-weight: bold; -fx-cursor: hand;"/>
+                                    <Button text="50k" onAction="#applyCheckoutCashSuggestion" userData="50000" style="-fx-background-color: #f1f5f9; -fx-font-size: 11px; -fx-cursor: hand;"/>
+                                    <Button text="100k" onAction="#applyCheckoutCashSuggestion" userData="100000" style="-fx-background-color: #f1f5f9; -fx-font-size: 11px; -fx-cursor: hand;"/>
+                                    <Button text="200k" onAction="#applyCheckoutCashSuggestion" userData="200000" style="-fx-background-color: #f1f5f9; -fx-font-size: 11px; -fx-cursor: hand;"/>
+                                    <Button text="500k" onAction="#applyCheckoutCashSuggestion" userData="500000" style="-fx-background-color: #f1f5f9; -fx-font-size: 11px; -fx-cursor: hand;"/>
+                                </HBox>
+                            </VBox>
+                        </StackPane>
+                        <Label fx:id="lblCheckoutPaymentStatus" text="Đang chọn: Chuyển khoản" wrapText="true" style="-fx-text-fill: #475569; -fx-font-size: 12px; -fx-font-weight: bold;"/>
+                    </VBox>
+                    <VBox spacing="18" style="-fx-background-color: #ffffff; -fx-border-color: #e2e8f0; -fx-border-radius: 16; -fx-background-radius: 16; -fx-padding: 20;">
+                        <Label text="6. KÝ TÊN" style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #5c7cfa;"/>
+                        <HBox>
+                            <VBox alignment="CENTER" spacing="12" HBox.hgrow="ALWAYS" style="-fx-padding: 8 18;">
+                                <Label text="KHÁCH HÀNG / ĐẠI DIỆN" style="-fx-font-weight: bold; -fx-text-fill: #64748b;"/>
+                                <Label text="Ký tên" style="-fx-font-weight: bold; -fx-text-fill: #334155;"/>
+                                <Label fx:id="lblCheckoutSignGuestName" text="Khách hàng" style="-fx-text-fill: #334155; -fx-font-style: italic;"/>
+                                <Label fx:id="lblCheckoutSignGuestTime" text="Ngày ký: ... / ... / ..." style="-fx-text-fill: #94a3b8; -fx-font-size: 11px;"/>
+                            </VBox>
+                            <Separator orientation="VERTICAL"/>
+                            <VBox alignment="CENTER" spacing="12" HBox.hgrow="ALWAYS" style="-fx-padding: 8 18;">
+                                <Label text="NHÂN VIÊN LỄ TÂN" style="-fx-font-weight: bold; -fx-text-fill: #64748b;"/>
+                                <Label text="Ký tên" style="-fx-font-weight: bold; -fx-text-fill: #334155;"/>
+                                <Label fx:id="lblCheckoutSignStaffName" text="Nhân viên" style="-fx-text-fill: #334155; -fx-font-style: italic;"/>
+                                <Label fx:id="lblCheckoutSignStaffTime" text="Ngày ký: ... / ... / ..." style="-fx-text-fill: #94a3b8; -fx-font-size: 11px;"/>
+                            </VBox>
+                        </HBox>
+                    </VBox>
+                </VBox>
+            </ScrollPane>
+            <HBox alignment="CENTER_LEFT" spacing="15" style="-fx-border-color: #e2e8f0 transparent transparent transparent; -fx-padding: 16 28 22 28; -fx-background-color: #f8fafc; -fx-background-radius: 0 0 22 22;">
+                <VBox spacing="3">
+                    <Label fx:id="lblCheckoutConfirmStatus" text="Đang chờ đủ điều kiện thanh toán..." style="-fx-text-fill: #f59e0b; -fx-font-weight: bold; -fx-font-size: 13px;"/>
+                    <Label text="Chuyển khoản: kiểm tra tiền đã vào tài khoản. Tiền mặt: khách phải đưa đủ hoặc dư." style="-fx-text-fill: #94a3b8; -fx-font-style: italic; -fx-font-size: 11px;"/>
+                </VBox>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button text="Hủy" onAction="#cancelCheckoutInvoice" styleClass="secondary-btn" prefWidth="110"/>
+                <Button fx:id="btnCheckoutConfirmPayment" text="Xác nhận thanh toán" onAction="#finalizeCheckout" disable="true" styleClass="primary-btn" prefWidth="190" style="-fx-opacity: 1;"/>
+            </HBox>
+        </VBox>
+    </StackPane>
 </StackPane>

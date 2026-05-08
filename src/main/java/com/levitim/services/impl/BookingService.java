@@ -50,6 +50,12 @@ import com.levitim.dto.booking.ReservationGuestRoleAssignment;
 import com.levitim.dto.booking.RoomTypeSummaryDto;
 import com.levitim.dto.booking.ServiceOrderLine;
 import com.levitim.dto.booking.ServiceUsageSummary;
+import com.levitim.dto.invoice.CheckoutInvoiceChargeLine;
+import com.levitim.dto.invoice.CheckoutInvoiceDraft;
+import com.levitim.dto.invoice.CheckoutInvoiceRoomBreakdown;
+import com.levitim.dto.invoice.CheckoutInvoiceRoomLine;
+import com.levitim.dto.invoice.CheckoutInvoiceTotals;
+import com.levitim.dto.invoice.CheckoutPaymentRequest;
 import com.levitim.entities.ExtraService;
 import com.levitim.entities.GuestDetail;
 import com.levitim.entities.Promotion;
@@ -76,6 +82,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -1284,6 +1291,167 @@ public class BookingService implements IBookingService {
         } catch (SQLException e) {
             throw new ServiceException("Không ghi được khách lưu trú: " + e.getMessage());
         }
+    }
+
+    @Override
+    public CheckoutInvoiceDraft buildCheckoutInvoiceDraft(String reservationId, String staffId) {
+        if (staffId == null || staffId.isBlank()) {
+            throw new ServiceException("Thiếu nhân viên lập hóa đơn.");
+        }
+        if (reservationId == null || reservationId.isBlank()) {
+            throw new ServiceException("Thiếu mã phiếu đặt phòng.");
+        }
+        String rid = reservationId.trim();
+        try {
+            Reservation res = loadReservationOrThrow(rid);
+            List<ReservationDetail> details = reservationDetailDAO.findByReservationId(rid);
+            if (details.isEmpty()) {
+                throw new ServiceException("Phiếu đặt phòng chưa có chi tiết phòng.");
+            }
+            LocalDateTime issueTime = LocalDateTime.now();
+            List<ServiceUsage> serviceUsages = serviceUsageDAO.findByReservationId(rid);
+            List<ISurchargeRecordDAO.DamageChargeRow> damageCharges = surchargeRecordDAO.findDamageChargesByReservationId(rid);
+            List<ISurchargeRecordDAO.TimeChargeRow> timeCharges = surchargeRecordDAO.findTimeChargesByReservationId(rid);
+            List<WalkInHourlyLateCharge> hourlyLateCharges = walkInHourlyLateCharges(res, details);
+            List<RoomChangeRecord> roomChanges = roomChangeRecordDAO.findByReservationId(rid);
+            BigDecimal totalRoom = BigDecimal.ZERO;
+            List<CheckoutInvoiceRoomLine> roomLines = new ArrayList<>();
+            List<CheckoutInvoiceRoomBreakdown> breakdowns = new ArrayList<>();
+            Map<String, String> roomTypeNames = roomTypeDAO.findAllOrdered().stream()
+                    .collect(HashMap::new, (m, t) -> m.put(t.roomTypeId(), t.typeName()), HashMap::putAll);
+            for (ReservationDetail detail : details) {
+                if (detail == null || "Cancelled".equalsIgnoreCase(detail.getStatusRD())) {
+                    continue;
+                }
+                BigDecimal amount = detail.getActualRentalPrice() != null ? detail.getActualRentalPrice() : BigDecimal.ZERO;
+                totalRoom = totalRoom.add(amount);
+                Room room = roomDAO.findByRoomId(detail.getRoomId()).orElse(null);
+                String roomName = room != null && room.getRoomName() != null && !room.getRoomName().isBlank() ? room.getRoomName() : detail.getRoomId();
+                String roomType = room != null ? roomTypeNames.getOrDefault(room.getRoomTypeId(), room.getRoomTypeId()) : "—";
+                BigDecimal qty = checkoutRoomQuantity(res, detail);
+                String unit = Boolean.TRUE.equals(detail.getRentalType()) ? "Giờ" : "Đêm";
+                BigDecimal unitPrice = qty.compareTo(BigDecimal.ZERO) > 0 ? amount.divide(qty, 0, RoundingMode.HALF_UP) : amount;
+                String duration = qty.stripTrailingZeros().toPlainString() + " " + unit.toLowerCase(Locale.ROOT);
+                roomLines.add(new CheckoutInvoiceRoomLine(detail.getDetailId(), detail.getRoomId(), roomName, roomType, unitPrice, qty, unit, duration, amount));
+                List<CheckoutInvoiceChargeLine> roomCharges = new ArrayList<>();
+                roomCharges.add(new CheckoutInvoiceChargeLine("RoomCharge", detail.getDetailId(), "Tiền phòng " + roomName, qty, unit, unitPrice, amount, res.getExpectedCheckIn(), res.getExpectedCheckOut(), detail.getStatusRD()));
+                List<CheckoutInvoiceChargeLine> services = serviceUsages.stream()
+                        .filter(u -> detail.getDetailId().equalsIgnoreCase(u.getReservationDetailId()))
+                        .map(u -> {
+                            BigDecimal q = BigDecimal.valueOf(Math.max(1, u.getQuantity()));
+                            BigDecimal unitAmount = u.getUnitPrice() != null ? u.getUnitPrice() : BigDecimal.ZERO;
+                            BigDecimal lineTotal = unitAmount.multiply(q);
+                            String name = u.getRemarks() != null && !u.getRemarks().isBlank() ? u.getRemarks() : u.getServiceId();
+                            return new CheckoutInvoiceChargeLine("ServiceCharge", u.getUsageId(), "Dịch vụ " + name, q, "Lần", unitAmount, lineTotal, u.getUsageTime(), u.getUsageTime(), null);
+                        })
+                        .toList();
+                List<CheckoutInvoiceChargeLine> deposits = depositReceiptDAO.listDepositReceiptsForDetail(detail.getDetailId()).stream()
+                        .map(dr -> new CheckoutInvoiceChargeLine("Deposit", dr.receiptId(), "Phiếu thu cọc " + dr.receiptId() + " (" + (dr.bankTransfer() ? "Chuyển khoản" : "Tiền mặt") + ")", BigDecimal.ONE, "Phiếu", dr.depositAmount(), dr.depositAmount(), null, null, "Khoản đã thu, được trừ khi thanh toán"))
+                        .toList();
+                List<CheckoutInvoiceChargeLine> surcharges = new ArrayList<>();
+                damageCharges.stream()
+                        .filter(c -> detail.getDetailId().equalsIgnoreCase(c.detailId()))
+                        .forEach(c -> {
+                            BigDecimal q = BigDecimal.valueOf(Math.max(1, c.quantity()));
+                            BigDecimal unitAmount = c.unitPrice() != null ? c.unitPrice() : BigDecimal.ZERO;
+                            surcharges.add(new CheckoutInvoiceChargeLine("DamageCharge", c.surchargeDetailId(), "Phụ thu hư hại " + c.assetName(), q, "Tài sản", unitAmount, unitAmount.multiply(q), c.createdAt(), c.createdAt(), c.remarks()));
+                        });
+                timeCharges.stream()
+                        .filter(c -> detail.getDetailId().equalsIgnoreCase(c.detailId()))
+                        .forEach(c -> {
+                            TimeChargeAmount amountInfo = timeChargeAmount(c);
+                            surcharges.add(new CheckoutInvoiceChargeLine("TimeSurcharge", c.surchargeDetailId(), "Phụ thu thời gian " + c.category(), BigDecimal.ONE, "Lần", amountInfo.totalAmount(), amountInfo.totalAmount(), c.createdAt(), c.createdAt(), "Cơ sở " + amountInfo.baseAmount().setScale(0, RoundingMode.HALF_UP) + "đ, tỷ lệ " + amountInfo.percent() + "%"));
+                        });
+                hourlyLateCharges.stream()
+                        .filter(c -> detail.getDetailId().equalsIgnoreCase(c.detail().getDetailId()))
+                        .forEach(c -> surcharges.add(new CheckoutInvoiceChargeLine("TimeSurcharge", c.detail().getDetailId(), "Phụ thu trả trễ thuê giờ", BigDecimal.valueOf(c.extraHours()), "Giờ", c.hourlyRate(), c.totalAmount(), res.getExpectedCheckOut(), c.detail().getActualCheckOutTime(), "Trễ " + c.lateMinutes() + " phút")));
+                List<CheckoutInvoiceChargeLine> adjustments = new ArrayList<>();
+                roomChanges.stream()
+                        .filter(rc -> detail.getDetailId().equalsIgnoreCase(rc.getReservationDetailId()))
+                        .forEach(rc -> {
+                            BigDecimal oldPrice = rc.getOldUnitPrice() != null ? rc.getOldUnitPrice() : BigDecimal.ZERO;
+                            BigDecimal newPrice = rc.getNewUnitPrice() != null ? rc.getNewUnitPrice() : BigDecimal.ZERO;
+                            BigDecimal delta = newPrice.subtract(oldPrice);
+                            if (delta.compareTo(BigDecimal.ZERO) > 0) {
+                                adjustments.add(new CheckoutInvoiceChargeLine("RoomChangeCharge", rc.getRecordId(), "Đổi phòng " + rc.getOldRoomId() + " → " + rc.getNewRoomId(), BigDecimal.ONE, "Lần", delta, delta, rc.getCreatedAt(), res.getExpectedCheckOut(), null));
+                            }
+                        });
+                breakdowns.add(new CheckoutInvoiceRoomBreakdown(detail.getDetailId(), detail.getRoomId(), roomName, roomCharges, services, deposits, surcharges, adjustments));
+            }
+            BigDecimal totalService = serviceUsages.stream()
+                    .map(u -> (u.getUnitPrice() != null ? u.getUnitPrice() : BigDecimal.ZERO).multiply(BigDecimal.valueOf(Math.max(1, u.getQuantity()))))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal totalSurcharge = totalDamageCharges(damageCharges)
+                    .add(totalTimeCharges(timeCharges))
+                    .add(hourlyLateCharges.stream().map(WalkInHourlyLateCharge::totalAmount).reduce(BigDecimal.ZERO, BigDecimal::add));
+            BigDecimal deposit = depositReceiptDAO.sumDepositAmountForReservation(rid);
+            BigDecimal refunded = refundReceiptDAO.sumRefundedForReservation(rid);
+            PromotionDiscount promotionDiscount = resolveAutomaticPromotionDiscount(totalRoom.add(totalService), issueTime);
+            BigDecimal discount = promotionDiscount.amount();
+            BigDecimal gross = totalRoom.add(totalService).add(totalSurcharge).subtract(discount).setScale(0, RoundingMode.HALF_UP);
+            BigDecimal net = gross.subtract(deposit).subtract(refunded).setScale(0, RoundingMode.HALF_UP);
+            if (net.compareTo(BigDecimal.ZERO) < 0) {
+                net = BigDecimal.ZERO;
+            }
+            PendingDepositRowDto representative = depositReceiptDAO.findPendingDepositRows().stream()
+                    .filter(r -> rid.equalsIgnoreCase(r.getReservationId()))
+                    .findFirst()
+                    .orElse(null);
+            CheckoutInvoiceTotals totals = new CheckoutInvoiceTotals(totalRoom, totalService, totalSurcharge, discount, deposit, refunded, gross, net);
+            return new CheckoutInvoiceDraft(
+                    BookingIds.prefixed("INV"),
+                    rid,
+                    res.getBookingType(),
+                    res.getStatusReservation(),
+                    staffId.trim(),
+                    staffId.trim(),
+                    representative != null ? representative.getRepresentativeGuestName() : null,
+                    representative != null ? representative.getRepresentativeGuestPhone() : null,
+                    issueTime,
+                    res.getExpectedCheckIn(),
+                    res.getExpectedCheckOut(),
+                    promotionDiscount.promoCode(),
+                    roomLines,
+                    breakdowns,
+                    totals);
+        } catch (ServiceException e) {
+            throw e;
+        } catch (SQLException e) {
+            throw new ServiceException("Không dựng được phiếu thanh toán: " + e.getMessage());
+        }
+    }
+
+    @Override
+    public String confirmCheckoutInvoicePayment(CheckoutPaymentRequest request) {
+        if (request == null) {
+            throw new ServiceException("Thiếu thông tin thanh toán.");
+        }
+        buildCheckoutInvoiceDraft(request.reservationId(), request.staffId());
+        issueInvoiceAndPay(request.reservationId(), request.staffId(), request.bankTransfer());
+        try {
+            return invoiceDAO.findInvoiceIdByReservation(request.reservationId()).orElse(null);
+        } catch (SQLException e) {
+            throw new ServiceException("Đã thanh toán nhưng không đọc được mã hóa đơn: " + e.getMessage());
+        }
+    }
+
+    private BigDecimal checkoutRoomQuantity(Reservation reservation, ReservationDetail detail) {
+        if (Boolean.TRUE.equals(detail.getRentalType())) {
+            LocalDateTime start = detail.getActualCheckInTime() != null ? detail.getActualCheckInTime() : reservation.getExpectedCheckIn();
+            LocalDateTime end = detail.getActualCheckOutTime() != null ? detail.getActualCheckOutTime() : reservation.getExpectedCheckOut();
+            if (start != null && end != null && end.isAfter(start)) {
+                long hours = Math.max(1, ChronoUnit.HOURS.between(start, end));
+                return BigDecimal.valueOf(hours);
+            }
+            return BigDecimal.ONE;
+        }
+        LocalDateTime start = detail.getActualCheckInTime() != null ? detail.getActualCheckInTime() : reservation.getExpectedCheckIn();
+        LocalDateTime end = detail.getActualCheckOutTime() != null ? detail.getActualCheckOutTime() : reservation.getExpectedCheckOut();
+        if (start != null && end != null && end.isAfter(start)) {
+            long days = Math.max(1, ChronoUnit.DAYS.between(start.toLocalDate(), end.toLocalDate()));
+            return BigDecimal.valueOf(days);
+        }
+        return BigDecimal.ONE;
     }
 
     @Override
