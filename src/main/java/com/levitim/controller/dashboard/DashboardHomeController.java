@@ -619,7 +619,16 @@ public class DashboardHomeController {
         }
         javafx.scene.Node parent = flowRoomTypeCards.getParent();
         if (parent instanceof Region reg && reg.getWidth() > 80) {
-            flowRoomTypeCards.setPrefWrapLength(Math.max(400, reg.getWidth() - 24));
+            double wrap = Math.min(704, Math.max(520, reg.getWidth() - 24));
+            flowRoomTypeCards.setPrefWrapLength(wrap);
+            double cardWidth = Math.max(244, (wrap - 16) / 2.0);
+            for (Node node : flowRoomTypeCards.getChildren()) {
+                if (node instanceof Region card) {
+                    card.setPrefWidth(cardWidth);
+                    card.setMinWidth(244);
+                    card.setMaxWidth(cardWidth);
+                }
+            }
         }
         flowRoomTypeCards.requestLayout();
     }
@@ -629,10 +638,9 @@ public class DashboardHomeController {
         card.getStyleClass().add("room-type-card");
         card.setCursor(Cursor.HAND);
         card.setOnMouseClicked(e -> openRoomTypeDetailsOverlay(r));
-        /* ~3 card/hàng với hgap 14: (wrap - 28) / 3 */
         card.setPrefWidth(244);
-        card.setMinWidth(232);
-        card.setMaxWidth(244);
+        card.setMinWidth(244);
+        card.setMaxWidth(344);
 
         Label title = new Label(r.getTypeName() != null ? r.getTypeName() : "Loại phòng");
         title.getStyleClass().add("room-type-name");

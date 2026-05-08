@@ -263,7 +263,9 @@ public class ReceptionistDashboardController {
         for (ReceptionRoomCard r : byType.values()) {
             VBox card = new VBox(8);
             card.getStyleClass().add("room-type-card");
-            card.setPrefWidth(230);
+            card.setPrefWidth(336);
+            card.setMinWidth(300);
+            card.setMaxWidth(336);
             Label name = new Label(r.roomTypeName());
             name.getStyleClass().add("room-type-name");
             Label hourly = new Label("Thuê giờ: " + formatVnd(r.hourlyPrice()));

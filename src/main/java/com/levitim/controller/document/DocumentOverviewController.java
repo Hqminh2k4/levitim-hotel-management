@@ -5,24 +5,32 @@ import com.levitim.dto.document.DocumentRefundReceiptRow;
 import com.levitim.dto.document.DocumentReservationLookupRow;
 import com.levitim.dto.document.DocumentRoomChangeRow;
 import com.levitim.dto.document.DocumentStayExtensionRow;
+import com.levitim.entities.Invoice;
+import com.levitim.entities.InvoiceDetail;
 import com.levitim.services.ServiceException;
 import com.levitim.services.impl.DocumentLookupService;
+import com.levitim.services.impl.InvoiceCatalogService;
+import com.levitim.services.impl.InvoicePdfExportService;
 import com.levitim.utils.ModalUtils;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
+import javafx.scene.control.Alert;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser;
 import javafx.stage.Window;
 
+import java.io.File;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.LocalDateTime;
@@ -39,6 +47,8 @@ public class DocumentOverviewController {
     private static final NumberFormat MONEY = NumberFormat.getNumberInstance(new Locale("vi", "VN"));
 
     private final DocumentLookupService lookupService = new DocumentLookupService();
+    private final InvoiceCatalogService invoiceService = new InvoiceCatalogService();
+    private final InvoicePdfExportService invoicePdfExportService = new InvoicePdfExportService();
 
     @FXML
     private StackPane rootStack;
@@ -55,6 +65,8 @@ public class DocumentOverviewController {
     @FXML
     private ToggleButton tabRefund;
     @FXML
+    private ToggleButton tabInvoice;
+    @FXML
     private VBox panelReservation;
     @FXML
     private VBox panelDeposit;
@@ -64,6 +76,8 @@ public class DocumentOverviewController {
     private VBox panelExtension;
     @FXML
     private VBox panelRefund;
+    @FXML
+    private VBox panelInvoice;
 
     @FXML
     private TextField fResId;
@@ -115,6 +129,15 @@ public class DocumentOverviewController {
     private TableView<DocumentRefundReceiptRow> tableRef;
 
     @FXML
+    private TextField fInvCode;
+    @FXML
+    private DatePicker dpInvFrom;
+    @FXML
+    private DatePicker dpInvTo;
+    @FXML
+    private TableView<Invoice> tableInv;
+
+    @FXML
     public void initialize() {
         if (cbResBookingType != null) {
             cbResBookingType.getItems().setAll("", "PreBooked", "WalkIn");
@@ -138,6 +161,7 @@ public class DocumentOverviewController {
         setupRoomChangeTable();
         setupExtensionTable();
         setupRefundTable();
+        setupInvoiceTable();
         docTabGroup.selectToggle(tabReservation);
         showPanelForSelection();
         runSearchReservation(null);
@@ -156,6 +180,8 @@ public class DocumentOverviewController {
                 runSearchExtension(null);
             } else if (n == tabRefund) {
                 runSearchRefund(null);
+            } else if (n == tabInvoice) {
+                runSearchInvoice(null);
             }
         });
     }
@@ -172,6 +198,8 @@ public class DocumentOverviewController {
         panelExtension.setManaged(sel == tabExtension);
         panelRefund.setVisible(sel == tabRefund);
         panelRefund.setManaged(sel == tabRefund);
+        panelInvoice.setVisible(sel == tabInvoice);
+        panelInvoice.setManaged(sel == tabInvoice);
     }
 
     private Window owner() {
@@ -310,6 +338,41 @@ public class DocumentOverviewController {
         tableRef.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
     }
 
+    private void setupInvoiceTable() {
+        TableColumn<Invoice, String> c0 = new TableColumn<>("Mã HĐ");
+        c0.setCellValueFactory(c -> new SimpleStringProperty(str(c.getValue().getInvoiceId())));
+        TableColumn<Invoice, String> c1 = new TableColumn<>("Ngày lập");
+        c1.setCellValueFactory(c -> new SimpleStringProperty(fmtDt(c.getValue().getIssueDate())));
+        TableColumn<Invoice, String> c2 = new TableColumn<>("Mã ca");
+        c2.setCellValueFactory(c -> new SimpleStringProperty(str(c.getValue().getShiftRecordId())));
+        TableColumn<Invoice, String> c3 = new TableColumn<>("Mã phiếu đặt");
+        c3.setCellValueFactory(c -> new SimpleStringProperty(str(c.getValue().getReservationId())));
+        TableColumn<Invoice, String> c4 = new TableColumn<>("Ngày thanh toán");
+        c4.setCellValueFactory(c -> new SimpleStringProperty(fmtDt(c.getValue().getPaymentDate())));
+        TableColumn<Invoice, String> c5 = new TableColumn<>("KM");
+        c5.setCellValueFactory(c -> new SimpleStringProperty(str(c.getValue().getPromoCode())));
+        TableColumn<Invoice, String> c6 = new TableColumn<>("Tiền phòng");
+        c6.setCellValueFactory(c -> new SimpleStringProperty(fmtMoney(c.getValue().getTotalRoomCharge())));
+        TableColumn<Invoice, String> c7 = new TableColumn<>("Dịch vụ");
+        c7.setCellValueFactory(c -> new SimpleStringProperty(fmtMoney(c.getValue().getTotalServiceCharge())));
+        TableColumn<Invoice, String> c8 = new TableColumn<>("Phụ thu");
+        c8.setCellValueFactory(c -> new SimpleStringProperty(fmtMoney(c.getValue().getTotalSurcharge())));
+        TableColumn<Invoice, String> c9 = new TableColumn<>("Giảm giá");
+        c9.setCellValueFactory(c -> new SimpleStringProperty(fmtMoney(c.getValue().getTotalDiscount())));
+        TableColumn<Invoice, String> c10 = new TableColumn<>("Cọc đã thu");
+        c10.setCellValueFactory(c -> new SimpleStringProperty(fmtMoney(c.getValue().getTotalDepositCollected())));
+        TableColumn<Invoice, String> c11 = new TableColumn<>("Đã hoàn");
+        c11.setCellValueFactory(c -> new SimpleStringProperty(fmtMoney(c.getValue().getTotalRefunded())));
+        TableColumn<Invoice, String> c12 = new TableColumn<>("Phải trả");
+        c12.setCellValueFactory(c -> new SimpleStringProperty(fmtMoney(c.getValue().getNetPayableAmount())));
+        TableColumn<Invoice, String> c13 = new TableColumn<>("PTTT");
+        c13.setCellValueFactory(c -> new SimpleStringProperty(Boolean.TRUE.equals(c.getValue().getPaymentMethod()) ? "Chuyển khoản" : "Tiền mặt"));
+        TableColumn<Invoice, String> c14 = new TableColumn<>("Ghi chú");
+        c14.setCellValueFactory(c -> new SimpleStringProperty(str(c.getValue().getRemarks())));
+        tableInv.getColumns().setAll(c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14);
+        tableInv.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
+    }
+
     private static String str(String s) {
         return s == null || s.isBlank() ? "—" : s;
     }
@@ -386,6 +449,102 @@ public class DocumentOverviewController {
         } catch (ServiceException ex) {
             ModalUtils.showError(owner(), "Chứng từ", "Không tải được", ex.getMessage(), null);
         }
+    }
+
+    @FXML
+    public void runSearchInvoice(ActionEvent e) {
+        try {
+            List<Invoice> list = invoiceService.searchInvoicesByPaymentDate(
+                    textOrNull(fInvCode),
+                    dpInvFrom.getValue(),
+                    dpInvTo.getValue(),
+                    300
+            );
+            tableInv.setItems(FXCollections.observableArrayList(list));
+        } catch (ServiceException ex) {
+            ModalUtils.showError(owner(), "Hóa đơn", "Không tải được", ex.getMessage(), null);
+        }
+    }
+
+    @FXML
+    public void showInvoiceDetails(ActionEvent e) {
+        Invoice selected = tableInv.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            ModalUtils.showError(owner(), "Hóa đơn", "Chưa chọn hóa đơn", "Vui lòng chọn một dòng hóa đơn.", null);
+            return;
+        }
+        try {
+            List<InvoiceDetail> lines = invoiceService.listLines(selected.getInvoiceId());
+            TextArea area = new TextArea(formatInvoiceLines(lines));
+            area.setEditable(false);
+            area.setWrapText(false);
+            area.setPrefWidth(980);
+            area.setPrefHeight(520);
+            Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            alert.initOwner(owner());
+            alert.setTitle("Chi tiết hóa đơn");
+            alert.setHeaderText("Hóa đơn " + selected.getInvoiceId());
+            alert.getDialogPane().setContent(area);
+            alert.showAndWait();
+        } catch (ServiceException ex) {
+            ModalUtils.showError(owner(), "Hóa đơn", "Không tải được chi tiết", ex.getMessage(), null);
+        }
+    }
+
+    @FXML
+    public void printInvoicePdf(ActionEvent e) {
+        Invoice selected = tableInv.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            ModalUtils.showError(owner(), "Hóa đơn", "Chưa chọn hóa đơn", "Vui lòng chọn một dòng hóa đơn.", null);
+            return;
+        }
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Lưu hóa đơn PDF");
+        chooser.setInitialFileName("HoaDon_" + safeFileName(selected.getInvoiceId()) + ".pdf");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PDF", "*.pdf"));
+        File target = chooser.showSaveDialog(owner());
+        if (target == null) {
+            return;
+        }
+        try {
+            List<InvoiceDetail> lines = invoiceService.listLines(selected.getInvoiceId());
+            invoicePdfExportService.export(selected, lines, target);
+            ModalUtils.showInfo(owner(), "Hóa đơn", "Xuất PDF thành công", target.getAbsolutePath(), null);
+        } catch (ServiceException ex) {
+            ModalUtils.showError(owner(), "Hóa đơn", "Không xuất được PDF", ex.getMessage(), null);
+        }
+    }
+
+    private String safeFileName(String value) {
+        if (value == null || value.isBlank()) {
+            return "hoa_don";
+        }
+        return value.trim().replaceAll("[^a-zA-Z0-9._-]", "_");
+    }
+
+    private String formatInvoiceLines(List<InvoiceDetail> lines) {
+        if (lines == null || lines.isEmpty()) {
+            return "Không có dòng chi tiết hóa đơn.";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (InvoiceDetail line : lines) {
+            sb.append("lineItemId: ").append(str(line.getLineItemId())).append('\n');
+            sb.append("invoiceId: ").append(str(line.getInvoiceId())).append('\n');
+            sb.append("reservationDetailId: ").append(str(line.getReservationDetailId())).append('\n');
+            sb.append("lineType: ").append(str(line.getLineType())).append('\n');
+            sb.append("referenceId: ").append(str(line.getReferenceId())).append('\n');
+            sb.append("descriptionText: ").append(str(line.getDescriptionText())).append('\n');
+            sb.append("quantity: ").append(line.getQuantity() == null ? "—" : line.getQuantity()).append('\n');
+            sb.append("unitOfMeasure: ").append(str(line.getUnitOfMeasure())).append('\n');
+            sb.append("unitPrice: ").append(fmtMoney(line.getUnitPrice())).append('\n');
+            sb.append("taxAmount: ").append(fmtMoney(line.getTaxAmount())).append('\n');
+            sb.append("totalAmount: ").append(fmtMoney(line.getTotalAmount())).append('\n');
+            sb.append("chargeStartTime: ").append(fmtDt(line.getChargeStartTime())).append('\n');
+            sb.append("chargeEndTime: ").append(fmtDt(line.getChargeEndTime())).append('\n');
+            sb.append("remarks: ").append(str(line.getRemarks())).append('\n');
+            sb.append("------------------------------------------------------------\n");
+        }
+        return sb.toString();
     }
 
     private static String textOrNull(TextField f) {

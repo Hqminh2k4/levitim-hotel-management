@@ -49,9 +49,9 @@
                     <Label text="Tình trạng phòng" styleClass="section-title"/>
                     <VBox fx:id="boxRoomStatus" spacing="8"/>
                 </VBox>
-                <VBox styleClass="chart-card" spacing="12" HBox.hgrow="ALWAYS">
+                <VBox styleClass="chart-card" spacing="12" prefWidth="780" maxWidth="Infinity" HBox.hgrow="ALWAYS">
                     <Label text="Loại phòng và giá tương ứng" styleClass="section-title"/>
-                    <FlowPane fx:id="flowRoomTypes" hgap="12" vgap="12" prefWrapLength="720"/>
+                    <FlowPane fx:id="flowRoomTypes" hgap="16" vgap="16" prefWrapLength="704"/>
                 </VBox>
             </HBox>
 

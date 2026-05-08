@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.sql.Time;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public interface ISurchargeRecordDAO {
 
@@ -27,4 +28,26 @@ public interface ISurchargeRecordDAO {
                                      String assetId,
                                      int quantity,
                                      BigDecimal unitPrice) throws SQLException;
+
+    List<DamageChargeRow> findDamageChargesByReservationId(String reservationId) throws SQLException;
+
+    List<TimeChargeRow> findTimeChargesByReservationId(String reservationId) throws SQLException;
+
+    record DamageChargeRow(String detailId,
+                           String surchargeDetailId,
+                           String assetName,
+                           int quantity,
+                           BigDecimal unitPrice,
+                           LocalDateTime createdAt,
+                           String remarks) {
+    }
+
+    record TimeChargeRow(String detailId,
+                         String surchargeDetailId,
+                         String category,
+                         BigDecimal penaltyPercentage,
+                         BigDecimal baseAmount,
+                         LocalDateTime createdAt,
+                         String remarks) {
+    }
 }

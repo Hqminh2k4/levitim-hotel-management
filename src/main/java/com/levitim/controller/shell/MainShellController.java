@@ -118,8 +118,6 @@ public class MainShellController {
     @FXML
     private Button btnCustomer;
     @FXML
-    private Button btnInvoice;
-    @FXML
     private Button btnService;
     @FXML
     private Button btnSurcharge;
@@ -202,13 +200,8 @@ public class MainShellController {
                 return;
             }
             String staffPosition = staff.getStaffPosition();
-            String roleName = user.getRoleName();
-            boolean receptionist = "Receptionist".equalsIgnoreCase(staffPosition)
-                    || "Receptionist".equalsIgnoreCase(roleName)
-                    || "Lễ tân".equalsIgnoreCase(roleName);
-            boolean manager = "Manager".equalsIgnoreCase(staffPosition)
-                    || "Manager".equalsIgnoreCase(roleName)
-                    || "Quản lý".equalsIgnoreCase(roleName);
+            boolean receptionist = isReceptionistPosition(staffPosition);
+            boolean manager = isManagerPosition(staffPosition);
             if (receptionist) {
                 currentUserReceptionist = true;
                 hideMenuGroup(btnHotelManagement, hotelSubMenu);
@@ -224,6 +217,22 @@ public class MainShellController {
         } catch (Exception ignored) {
             // non-fatal
         }
+    }
+
+    private boolean isReceptionistPosition(String value) {
+        if (value == null || value.isBlank()) {
+            return false;
+        }
+        String normalized = value.trim();
+        return "Receptionist".equalsIgnoreCase(normalized) || "Lễ tân".equalsIgnoreCase(normalized);
+    }
+
+    private boolean isManagerPosition(String value) {
+        if (value == null || value.isBlank()) {
+            return false;
+        }
+        String normalized = value.trim();
+        return "Manager".equalsIgnoreCase(normalized) || "Quản lý".equalsIgnoreCase(normalized);
     }
 
     private void hideMenuGroup(Button parent, VBox submenu) {
@@ -420,8 +429,6 @@ public class MainShellController {
         } else if (clickedBtn == btnCustomer) {
             loadContent(ViewRoutes.CUSTOMER_LIST);
             refreshCustomerGuestPickBanner();
-        } else if (clickedBtn == btnInvoice) {
-            loadContent(ViewRoutes.INVOICE_LIST);
         } else if (clickedBtn == btnDocument) {
             loadContent(ViewRoutes.DOCUMENT_HUB);
         } else if (clickedBtn == btnAccount) {

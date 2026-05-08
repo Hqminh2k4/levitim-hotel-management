@@ -410,7 +410,7 @@ CREATE TABLE ShiftRecord (
 -- --     soNguoi            INT           NOT NULL DEFAULT 1 CHECK (soNguoi >= 1),
 -- --     ghiChu             NVARCHAR(MAX),
 -- --     loaiKH             NVARCHAR(20)  NOT NULL CHECK(loaiKH IN (N'DATTRUOC', N'VANGLAI')),
--- --     trangThai          NVARCHAR(20)  NOT NULL DEFAULT N'ChoNhanPhong' CHECK (trangThai IN (N'ChoNhanPhong', N'DaHuy', N'HoanTatNhanPhong', N'HoanTatTraPhong')),
+-- --     trangThai          NVARCHAR(20)  NOT NULL DEFAULT N'ChoNhanPhong' CHECK (trangThai IN (N'ChoNhanPhong', N'DaHuy', N'HoanTatNhanPhong', N'HoanTatTraPhong', 'VangMat' )),
 -- --     CONSTRAINT CK_ThoiGianDatPhong CHECK (thoiGianNhanDuKien < thoiGianTraDuKien)
 -- -- );
 
@@ -425,7 +425,7 @@ CREATE TABLE Reservation (
     remarks            NVARCHAR(MAX),
     bookingType        NVARCHAR(20)  NOT NULL CHECK(bookingType IN ('PreBooked', 'WalkIn')),
     statusReservation             NVARCHAR(20)  NOT NULL DEFAULT 'Pending'
-        CHECK (statusReservation IN ('Pending', 'Cancelled', 'CheckedIn', 'CheckedOut')),
+        CHECK (statusReservation IN ('Pending', 'Cancelled', 'CheckedIn', 'CheckedOut','NoShow')),
     CONSTRAINT CK_ReservationDates CHECK (expectedCheckIn < expectedCheckOut)
 );
 

@@ -291,6 +291,53 @@ public class InvoiceDAO implements IInvoiceDAO {
     }
 
     @Override
+    public List<Invoice> searchInvoicesByPaymentDate(String invoiceId, LocalDate fromPaymentDate, LocalDate toPaymentDate, int limit) throws SQLException {
+        int cap = Math.max(1, Math.min(limit, 500));
+        StringBuilder sql = new StringBuilder("""
+                SELECT TOP (?) invoiceId, issueDate, shiftRecordId, reservationId, paymentDate, promoCode,
+                       totalRoomCharge, totalServiceCharge, totalSurcharge, totalDiscount,
+                       totalDepositCollected, totalRefunded, netPayableAmount, paymentMethod, remarks
+                FROM Invoice
+                WHERE 1 = 1
+                """);
+        List<Object> params = new ArrayList<>();
+        params.add(cap);
+        if (invoiceId != null && !invoiceId.isBlank()) {
+            sql.append(" AND invoiceId LIKE ? ");
+            params.add("%" + invoiceId.trim() + "%");
+        }
+        if (fromPaymentDate != null) {
+            sql.append(" AND paymentDate >= ? ");
+            params.add(Timestamp.valueOf(fromPaymentDate.atStartOfDay()));
+        }
+        if (toPaymentDate != null) {
+            sql.append(" AND paymentDate < ? ");
+            params.add(Timestamp.valueOf(toPaymentDate.plusDays(1).atStartOfDay()));
+        }
+        sql.append(" ORDER BY paymentDate DESC, issueDate DESC");
+        List<Invoice> list = new ArrayList<>();
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            for (int i = 0; i < params.size(); i++) {
+                Object o = params.get(i);
+                if (o instanceof Integer in) {
+                    ps.setInt(i + 1, in);
+                } else if (o instanceof Timestamp ts) {
+                    ps.setTimestamp(i + 1, ts);
+                } else {
+                    ps.setString(i + 1, (String) o);
+                }
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(mapInvoice(rs));
+                }
+            }
+        }
+        return list;
+    }
+
+    @Override
     public boolean existsForReservation(String reservationId) throws SQLException {
         return findInvoiceIdByReservation(reservationId).isPresent();
     }

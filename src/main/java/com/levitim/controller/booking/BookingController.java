@@ -55,7 +55,6 @@ import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
-import javafx.scene.control.TextInputDialog;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -2633,7 +2632,7 @@ public class BookingController {
         }
         try {
             bookingService.markNoShowPreBookedDetail(row.getReservationDetailId(), staffId);
-            ModalUtils.showInfo("Thành công", "Đã đánh dấu vắng mặt (NoShow). Nếu toàn bộ phiếu NoShow, hệ thống đã lập hóa đơn giữ 100% cọc.");
+            ModalUtils.showInfo("Thành công", "Đã đánh dấu vắng mặt và ghi nhận 100% tiền cọc của phòng này vào hóa đơn doanh thu.");
             reloadData();
         } catch (ServiceException ex) {
             ModalUtils.showError("Vắng mặt", ex.getMessage());
@@ -2651,9 +2650,14 @@ public class BookingController {
         if (row == null) {
             return;
         }
+        String staffId = currentStaffIdOrNull();
+        if (staffId == null) {
+            ModalUtils.showError("Thiếu phiên", "Không xác định được nhân viên đăng nhập.");
+            return;
+        }
         try {
-            bookingService.startRoomInspection(row.getReservationDetailId());
-            ModalUtils.showInfo("Thành công", "Đã chuyển sang kiểm tra phòng (CheckingOut), ghi nhận thời điểm trả.");
+            bookingService.startRoomInspection(row.getReservationDetailId(), staffId);
+            ModalUtils.showInfo("Thành công", "Đã chuyển sang kiểm tra phòng, ghi nhận thời điểm trả và phụ thu nếu có.");
             reloadData();
         } catch (ServiceException ex) {
             ModalUtils.showError("Kiểm tra phòng", ex.getMessage());
@@ -2666,7 +2670,7 @@ public class BookingController {
         }
         try {
             bookingService.completeCheckout(row.getReservationDetailId());
-            ModalUtils.showInfo("Thành công", "Đã trả phòng (CheckedOut).");
+            ModalUtils.showInfo("Thành công", "Đã trả phòng.");
             reloadData();
         } catch (ServiceException ex) {
             ModalUtils.showError("Trả phòng", ex.getMessage());
@@ -2902,7 +2906,7 @@ public class BookingController {
         }
         try {
             bookingService.issueInvoiceAndPay(row.getReservationId(), staffId, false);
-            ModalUtils.showInfo("Thành công", "Đã lập hóa đơn và ghi nhận thanh toán tiền mặt (snapshot tối thiểu).");
+            ModalUtils.showInfo("Thành công", "Đã lập hóa đơn và ghi nhận thanh toán tiền mặt. Khuyến mãi đủ điều kiện đã được tự động áp dụng.");
             reloadData();
         } catch (ServiceException ex) {
             ModalUtils.showError("Hóa đơn", ex.getMessage());
@@ -6890,7 +6894,7 @@ public class BookingController {
 
     @FXML
     public void applyCheckoutPromoCode(ActionEvent event) {
-        ModalUtils.showInfo("Khuyến mãi", "Promotion.promoCode — nối service sau.");
+        ModalUtils.showInfo("Khuyến mãi", "Hệ thống tự động áp dụng khuyến mãi đủ điều kiện khi lập hóa đơn; nhân viên không cần nhập mã.");
     }
 
     @FXML

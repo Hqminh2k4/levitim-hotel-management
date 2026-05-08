@@ -21,6 +21,14 @@ public class RefundReceiptDAO implements IRefundReceiptDAO {
             WHERE dr.reservationDetailId = ?
             """;
 
+    private static final String SUM_FOR_RESERVATION = """
+            SELECT COALESCE(SUM(rr.refundAmount), 0) AS t
+            FROM RefundReceipt rr
+            INNER JOIN DepositReceipt dr ON dr.receiptId = rr.receiptId
+            INNER JOIN ReservationDetail rd ON rd.detailId = dr.reservationDetailId
+            WHERE rd.reservationId = ?
+            """;
+
     private static final String INSERT = """
             INSERT INTO RefundReceipt (refundId, staffId, receiptId, refundAmount, refundDate, refundMethod, remarks)
             VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -34,6 +42,23 @@ public class RefundReceiptDAO implements IRefundReceiptDAO {
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(SUM_FOR_DETAIL)) {
             ps.setString(1, reservationDetailId.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getBigDecimal("t");
+                }
+                return BigDecimal.ZERO;
+            }
+        }
+    }
+
+    @Override
+    public BigDecimal sumRefundedForReservation(String reservationId) throws SQLException {
+        if (reservationId == null || reservationId.isBlank()) {
+            return BigDecimal.ZERO;
+        }
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(SUM_FOR_RESERVATION)) {
+            ps.setString(1, reservationId.trim());
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     return rs.getBigDecimal("t");

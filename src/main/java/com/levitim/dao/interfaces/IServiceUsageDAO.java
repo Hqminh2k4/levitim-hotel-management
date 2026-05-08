@@ -11,4 +11,6 @@ public interface IServiceUsageDAO {
     void insertAll(List<ServiceUsage> usages) throws SQLException;
 
     List<ServiceUsageSummary> findSummariesByReservationDetailId(String reservationDetailId) throws SQLException;
+
+    List<ServiceUsage> findByReservationId(String reservationId) throws SQLException;
 }

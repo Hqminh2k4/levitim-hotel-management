@@ -11,6 +11,7 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import javafx.stage.StageStyle;
 import javafx.stage.Window;
 
 import java.util.Objects;
@@ -80,13 +81,15 @@ public final class ModalUtils {
             String typeClass
     ) {
         Dialog<Void> dialog = new Dialog<>();
+        dialog.initStyle(StageStyle.TRANSPARENT);
         if (owner != null) {
             dialog.initOwner(owner);
         }
         dialog.setTitle(Objects.requireNonNullElse(title, "Thông báo"));
         String decoratedHeader = decorateHeader(typeClass, headline != null ? headline : title);
         dialog.setHeaderText(decoratedHeader);
-        dialog.getDialogPane().getButtonTypes().setAll(ButtonType.OK);
+        ButtonType okType = new ButtonType("Đã hiểu", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().setAll(okType);
 
         VBox content = new VBox(10);
         if (summary != null && !summary.isBlank()) {
@@ -120,9 +123,12 @@ public final class ModalUtils {
 
     public static boolean showConfirmation(String title, String content) {
         Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.initStyle(StageStyle.TRANSPARENT);
         dialog.setTitle(title != null ? title : "Xác nhận");
         dialog.setHeaderText("Xác nhận thao tác");
-        dialog.getDialogPane().getButtonTypes().setAll(ButtonType.OK, ButtonType.CANCEL);
+        ButtonType okType = new ButtonType("Xác nhận", ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelType = new ButtonType("Hủy", ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getDialogPane().getButtonTypes().setAll(okType, cancelType);
         Label label = new Label(content != null ? content : "");
         label.setWrapText(true);
         label.getStyleClass().add("app-alert-prompt-label");
@@ -132,7 +138,7 @@ public final class ModalUtils {
         dialog.getDialogPane().setMinWidth(400);
         dialog.setOnShown(e -> styleSecondaryButtons(dialog.getDialogPane()));
         Optional<ButtonType> result = dialog.showAndWait();
-        return result.isPresent() && result.get() == ButtonType.OK;
+        return result.isPresent() && result.get() == okType;
     }
 
     private static void styleSecondaryButtons(DialogPane pane) {
@@ -167,6 +173,7 @@ public final class ModalUtils {
                                               String promptLabel,
                                               String initialValue) {
         Dialog<String> dialog = new Dialog<>();
+        dialog.initStyle(StageStyle.TRANSPARENT);
         dialog.initOwner(owner);
         dialog.setTitle(title != null ? title : "Nhập liệu");
         dialog.setHeaderText(header);

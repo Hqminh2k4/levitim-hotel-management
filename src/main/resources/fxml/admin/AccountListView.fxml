@@ -7,55 +7,26 @@
             fx:controller="com.levitim.controller.admin.AccountListController"
             styleClass="page-root" stylesheets="@../../css/app.css">
     <top>
-        <VBox spacing="8" style="-fx-padding: 0 0 16 0;">
+        <VBox spacing="10" style="-fx-padding: 0 0 16 0;">
             <Label text="Quản lý tài khoản" styleClass="title-text"/>
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <Button fx:id="btnNew" text="Tạo tài khoản" onAction="#onNew" styleClass="guest-toolbar-btn-emerald"/>
+                <Button fx:id="btnToggleActive" text="Khóa/Mở tài khoản" onAction="#onToggleActive" styleClass="guest-toolbar-btn-slate"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button text="Tải lại" onAction="#refresh" styleClass="guest-toolbar-btn-slate"/>
+            </HBox>
+            <Label fx:id="lblHint" wrapText="true" styleClass="footer-text"/>
         </VBox>
     </top>
     <center>
-        <SplitPane dividerPositions="0.5">
-            <VBox spacing="10" style="-fx-padding: 0 12 0 0;">
-                <TableView fx:id="table" prefHeight="520" styleClass="guest-master-table">
-                    <columns>
-                        <TableColumn fx:id="colUser" text="Đăng nhập" prefWidth="120"/>
-                        <TableColumn fx:id="colRole" text="Vai trò" prefWidth="70"/>
-                        <TableColumn fx:id="colActive" text="Hoạt động" prefWidth="80"/>
-                        <TableColumn fx:id="colStaff" text="Nhân viên" prefWidth="160"/>
-                    </columns>
-                </TableView>
-                <HBox spacing="10">
-                    <Button fx:id="btnNew" text="Tạo tài khoản" onAction="#onNew" styleClass="guest-toolbar-btn-emerald"/>
-                    <Button fx:id="btnDelete" text="Xóa TK" onAction="#onDelete" styleClass="booking-danger-btn"/>
-                    <Region HBox.hgrow="ALWAYS"/>
-                    <Button text="Tải lại" onAction="#refresh" styleClass="guest-toolbar-btn-slate"/>
-                </HBox>
-            </VBox>
-            <ScrollPane fitToWidth="true" style="-fx-background: transparent;">
-                <VBox spacing="14" style="-fx-padding: 8 0 24 12;">
-                    <Label text="Biểu mẫu" styleClass="section-title"/>
-                    <GridPane hgap="12" vgap="12">
-                        <columnConstraints>
-                            <ColumnConstraints percentWidth="36"/>
-                            <ColumnConstraints percentWidth="64"/>
-                        </columnConstraints>
-                        <Label text="Mã tài khoản" styleClass="form-label" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
-                        <TextField fx:id="txtAccountId" editable="false" GridPane.rowIndex="0" GridPane.columnIndex="1" styleClass="modern-input"/>
-                        <Label text="Nhân viên" styleClass="form-label" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
-                        <ComboBox fx:id="cbStaff" GridPane.rowIndex="1" GridPane.columnIndex="1" styleClass="modern-input" maxWidth="Infinity"/>
-                        <Label text="Tên đăng nhập" styleClass="form-label" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
-                        <TextField fx:id="txtUsername" GridPane.rowIndex="2" GridPane.columnIndex="1" styleClass="modern-input"/>
-                        <Label text="Mật khẩu (chỉ khi tạo mới)" styleClass="form-label" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
-                        <PasswordField fx:id="txtPassword" GridPane.rowIndex="3" GridPane.columnIndex="1" styleClass="modern-input"/>
-                        <Label text="Vai trò" styleClass="form-label" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
-                        <ComboBox fx:id="cbRole" GridPane.rowIndex="4" GridPane.columnIndex="1" styleClass="modern-input" maxWidth="Infinity"/>
-                        <Label text="Kích hoạt" styleClass="form-label" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
-                        <CheckBox fx:id="chkActive" text="Đang sử dụng" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
-                    </GridPane>
-                    <HBox alignment="CENTER_RIGHT">
-                        <Button fx:id="btnSave" text="Lưu" onAction="#onSave" styleClass="guest-toolbar-btn-emerald" prefWidth="120"/>
-                    </HBox>
-                    <Label fx:id="lblHint" wrapText="true" styleClass="footer-text"/>
-                </VBox>
-            </ScrollPane>
-        </SplitPane>
+        <TableView fx:id="table" prefHeight="620" styleClass="guest-master-table">
+            <columns>
+                <TableColumn fx:id="colAccountId" text="Mã tài khoản" prefWidth="130"/>
+                <TableColumn fx:id="colStaffId" text="Mã nhân viên" prefWidth="120"/>
+                <TableColumn fx:id="colRole" text="Vai trò" prefWidth="110"/>
+                <TableColumn fx:id="colUser" text="Tên đăng nhập" prefWidth="170"/>
+                <TableColumn fx:id="colActive" text="Kích hoạt" prefWidth="100"/>
+            </columns>
+        </TableView>
     </center>
 </BorderPane>

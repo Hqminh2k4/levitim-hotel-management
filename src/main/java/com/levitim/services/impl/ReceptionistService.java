@@ -42,7 +42,8 @@ public class ReceptionistService {
             if (open != null) {
                 return Optional.of(open);
             }
-            String recordId = findTodayAssignedRecordWithoutOpenTime(conn, staffId);
+            LocalDateTime now = LocalDateTime.now();
+            String recordId = findAssignedRecordContaining(conn, staffId, now);
             if (recordId == null) {
                 return Optional.empty();
             }
@@ -51,7 +52,7 @@ public class ReceptionistService {
                     SET actualOpenTime = COALESCE(actualOpenTime, ?)
                     WHERE recordId = ?
                     """)) {
-                ps.setTimestamp(1, Timestamp.valueOf(LocalDateTime.now()));
+                ps.setTimestamp(1, Timestamp.valueOf(now));
                 ps.setString(2, recordId);
                 ps.executeUpdate();
             }
@@ -99,28 +100,10 @@ public class ReceptionistService {
 
     public Optional<ShiftScheduleRow> nextShiftForReceptionist(String currentStaffId) {
         LocalDateTime now = LocalDateTime.now();
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement("""
-                     SELECT TOP 1 sr.recordId, sr.shiftId, sr.staffId, s.fullName, sr.workingDate,
-                            sh.startTime, sh.endTime, sr.actualOpenTime, sr.actualCloseTime,
-                            sr.cashCollected, sr.transferCollected, sr.transferPaidOut, sr.remarks
-                     FROM ShiftRecord sr
-                     INNER JOIN Shift sh ON sh.shiftId = sr.shiftId
-                     INNER JOIN Staff s ON s.staffId = sr.staffId
-                     WHERE (s.staffPosition = 'Receptionist' OR s.staffPosition = N'Lễ tân')
-                       AND sr.staffId <> ?
-                       AND DATEADD(SECOND, DATEDIFF(SECOND, CAST('00:00:00' AS time), CAST(sh.startTime AS time)),
-                           CAST(CAST(sr.workingDate AS date) AS datetime)) >= ?
-                     ORDER BY CAST(sr.workingDate AS date), sh.startTime, sr.recordId
-                     """)) {
-            ps.setString(1, currentStaffId == null ? "" : currentStaffId.trim());
-            ps.setTimestamp(2, Timestamp.valueOf(now.minusHours(1)));
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return Optional.of(mapScheduleRow(rs));
-                }
-            }
-            return Optional.empty();
+        String excludedStaffId = currentStaffId == null ? "" : currentStaffId.trim();
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            LocalDateTime currentShiftEnd = findCurrentShiftEnd(conn, now).orElse(now);
+            return findNextReceptionistShift(conn, excludedStaffId, currentShiftEnd);
         } catch (SQLException e) {
             throw new ServiceException("Không tải được ca sau: " + e.getMessage());
         }
@@ -329,21 +312,82 @@ public class ReceptionistService {
         return null;
     }
 
-    private String findTodayAssignedRecordWithoutOpenTime(Connection conn, String staffId) throws SQLException {
+    private String findAssignedRecordContaining(Connection conn, String staffId, LocalDateTime now) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement("""
-                SELECT TOP 1 sr.recordId
+                SELECT sr.recordId, sr.workingDate, sh.startTime, sh.endTime
                 FROM ShiftRecord sr
                 INNER JOIN Shift sh ON sh.shiftId = sr.shiftId
                 WHERE sr.staffId = ?
-                  AND CAST(sr.workingDate AS date) = CAST(GETDATE() AS date)
                   AND sr.actualOpenTime IS NULL
-                ORDER BY sh.startTime, sr.recordId
+                  AND sr.actualCloseTime IS NULL
+                  AND CAST(sr.workingDate AS date) BETWEEN ? AND ?
+                ORDER BY CAST(sr.workingDate AS date), sh.startTime, sr.recordId
                 """)) {
             ps.setString(1, staffId.trim());
+            ps.setDate(2, java.sql.Date.valueOf(now.toLocalDate().minusDays(1)));
+            ps.setDate(3, java.sql.Date.valueOf(now.toLocalDate().plusDays(1)));
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? rs.getString("recordId") : null;
+                while (rs.next()) {
+                    LocalDateTime start = shiftStart(rs.getTimestamp("workingDate"), rs.getTime("startTime"));
+                    LocalDateTime end = shiftEnd(rs.getTimestamp("workingDate"), rs.getTime("startTime"), rs.getTime("endTime"));
+                    if (containsInstant(start, end, now)) {
+                        return rs.getString("recordId");
+                    }
+                }
             }
         }
+        return null;
+    }
+
+    private Optional<LocalDateTime> findCurrentShiftEnd(Connection conn, LocalDateTime now) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("""
+                SELECT sr.workingDate, sh.startTime, sh.endTime
+                FROM ShiftRecord sr
+                INNER JOIN Shift sh ON sh.shiftId = sr.shiftId
+                WHERE CAST(sr.workingDate AS date) BETWEEN ? AND ?
+                ORDER BY CAST(sr.workingDate AS date), sh.startTime, sr.recordId
+                """)) {
+            ps.setDate(1, java.sql.Date.valueOf(now.toLocalDate().minusDays(1)));
+            ps.setDate(2, java.sql.Date.valueOf(now.toLocalDate().plusDays(1)));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    LocalDateTime start = shiftStart(rs.getTimestamp("workingDate"), rs.getTime("startTime"));
+                    LocalDateTime end = shiftEnd(rs.getTimestamp("workingDate"), rs.getTime("startTime"), rs.getTime("endTime"));
+                    if (containsInstant(start, end, now)) {
+                        return Optional.of(end);
+                    }
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    private Optional<ShiftScheduleRow> findNextReceptionistShift(Connection conn, String excludedStaffId, LocalDateTime currentShiftEnd) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("""
+                SELECT TOP 200 sr.recordId, sr.shiftId, sr.staffId, s.fullName, sr.workingDate,
+                       sh.startTime, sh.endTime, sr.actualOpenTime, sr.actualCloseTime,
+                       sr.cashCollected, sr.transferCollected, sr.transferPaidOut, sr.remarks
+                FROM ShiftRecord sr
+                INNER JOIN Shift sh ON sh.shiftId = sr.shiftId
+                INNER JOIN Staff s ON s.staffId = sr.staffId
+                WHERE (s.staffPosition = 'Receptionist' OR s.staffPosition = N'Lễ tân')
+                  AND sr.staffId <> ?
+                  AND sr.actualCloseTime IS NULL
+                  AND CAST(sr.workingDate AS date) >= ?
+                ORDER BY CAST(sr.workingDate AS date), sh.startTime, sr.staffId, sr.recordId
+                """)) {
+            ps.setString(1, excludedStaffId == null ? "" : excludedStaffId);
+            ps.setDate(2, java.sql.Date.valueOf(currentShiftEnd.toLocalDate().minusDays(1)));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    LocalDateTime start = shiftStart(rs.getTimestamp("workingDate"), rs.getTime("startTime"));
+                    if (start != null && !start.isBefore(currentShiftEnd)) {
+                        return Optional.of(mapScheduleRow(rs));
+                    }
+                }
+            }
+        }
+        return Optional.empty();
     }
 
     private ShiftHandoverSnapshot findShiftByRecordId(Connection conn, String recordId) throws SQLException {
@@ -372,8 +416,8 @@ public class ReceptionistService {
                         rs.getString("email"),
                         toLdt(rs.getTimestamp("workingDate")),
                         rs.getString("floatConfigId"),
-                        combineDateTime(rs.getTimestamp("workingDate"), rs.getTime("startTime") == null ? null : rs.getTime("startTime").toLocalTime()),
-                        combineDateTime(rs.getTimestamp("workingDate"), rs.getTime("endTime") == null ? null : rs.getTime("endTime").toLocalTime()),
+                        shiftStart(rs.getTimestamp("workingDate"), rs.getTime("startTime")),
+                        shiftEnd(rs.getTimestamp("workingDate"), rs.getTime("startTime"), rs.getTime("endTime")),
                         toLdt(rs.getTimestamp("actualOpenTime")),
                         toLdt(rs.getTimestamp("actualCloseTime")),
                         cash,
@@ -454,8 +498,8 @@ public class ReceptionistService {
                 rs.getString("staffId"),
                 rs.getString("fullName"),
                 workingDate,
-                combineDateTime(rs.getTimestamp("workingDate"), rs.getTime("startTime") == null ? null : rs.getTime("startTime").toLocalTime()),
-                combineDateTime(rs.getTimestamp("workingDate"), rs.getTime("endTime") == null ? null : rs.getTime("endTime").toLocalTime()),
+                shiftStart(rs.getTimestamp("workingDate"), rs.getTime("startTime")),
+                shiftEnd(rs.getTimestamp("workingDate"), rs.getTime("startTime"), rs.getTime("endTime")),
                 open,
                 close,
                 revenue,
@@ -464,12 +508,29 @@ public class ReceptionistService {
         );
     }
 
-    private static LocalDateTime combineDateTime(Timestamp workingDate, LocalTime time) {
-        if (workingDate == null || time == null) {
+    private static LocalDateTime shiftStart(Timestamp workingDate, java.sql.Time startTime) {
+        if (workingDate == null || startTime == null) {
             return null;
         }
-        LocalDate date = workingDate.toLocalDateTime().toLocalDate();
-        return LocalDateTime.of(date, time);
+        return LocalDateTime.of(workingDate.toLocalDateTime().toLocalDate(), startTime.toLocalTime());
+    }
+
+    private static LocalDateTime shiftEnd(Timestamp workingDate, java.sql.Time startTime, java.sql.Time endTime) {
+        LocalDateTime start = shiftStart(workingDate, startTime);
+        if (start == null || endTime == null) {
+            return null;
+        }
+        LocalDate endDate = start.toLocalDate();
+        LocalTime startLocalTime = startTime.toLocalTime();
+        LocalTime endLocalTime = endTime.toLocalTime();
+        if (!endLocalTime.isAfter(startLocalTime)) {
+            endDate = endDate.plusDays(1);
+        }
+        return LocalDateTime.of(endDate, endLocalTime);
+    }
+
+    private static boolean containsInstant(LocalDateTime start, LocalDateTime end, LocalDateTime instant) {
+        return start != null && end != null && instant != null && !instant.isBefore(start) && instant.isBefore(end);
     }
 
     private static LocalDateTime toLdt(Timestamp ts) {

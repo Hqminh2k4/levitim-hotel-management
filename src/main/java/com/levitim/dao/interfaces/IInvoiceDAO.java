@@ -54,6 +54,8 @@ public interface IInvoiceDAO {
      */
     List<Invoice> searchInvoices(String keyword, LocalDate fromIssueDate, LocalDate toIssueDate, int limit) throws SQLException;
 
+    List<Invoice> searchInvoicesByPaymentDate(String invoiceId, LocalDate fromPaymentDate, LocalDate toPaymentDate, int limit) throws SQLException;
+
     boolean existsForReservation(String reservationId) throws SQLException;
 
     Optional<String> findInvoiceIdByReservation(String reservationId) throws SQLException;

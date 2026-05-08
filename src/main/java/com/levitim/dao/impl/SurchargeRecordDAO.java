@@ -6,10 +6,13 @@ import com.levitim.dao.interfaces.ISurchargeRecordDAO;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Time;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 public class SurchargeRecordDAO implements ISurchargeRecordDAO {
 
@@ -26,6 +29,27 @@ public class SurchargeRecordDAO implements ISurchargeRecordDAO {
     private static final String INSERT_DAMAGE_DETAIL = """
             INSERT INTO DamageSurchargeDetail (detailId, surchargeId, assetId, quantity, unitPrice)
             VALUES (?, ?, ?, ?, ?)
+            """;
+
+    private static final String FIND_DAMAGE_BY_RESERVATION = """
+            SELECT sr.reservationDetailId, dsd.detailId, COALESCE(ra.assetName, dsd.assetId) AS assetName,
+                   dsd.quantity, dsd.unitPrice, sr.createdAt, sr.remarks
+            FROM DamageSurchargeDetail dsd
+            INNER JOIN SurchargeRecord sr ON sr.surchargeId = dsd.surchargeId
+            INNER JOIN ReservationDetail rd ON rd.detailId = sr.reservationDetailId
+            LEFT JOIN RoomAsset ra ON ra.assetId = dsd.assetId
+            WHERE rd.reservationId = ?
+            ORDER BY sr.createdAt, dsd.detailId
+            """;
+
+    private static final String FIND_TIME_BY_RESERVATION = """
+            SELECT sr.reservationDetailId, tsd.detailId, tsd.surchargeCategory, tsd.penaltyPercentage,
+                   rd.actualRentalPrice AS baseAmount, sr.createdAt, sr.remarks
+            FROM TimeSurchargeDetail tsd
+            INNER JOIN SurchargeRecord sr ON sr.surchargeId = tsd.surchargeId
+            INNER JOIN ReservationDetail rd ON rd.detailId = sr.reservationDetailId
+            WHERE rd.reservationId = ?
+            ORDER BY sr.createdAt, tsd.detailId
             """;
 
     @Override
@@ -83,5 +107,57 @@ public class SurchargeRecordDAO implements ISurchargeRecordDAO {
             ps.setBigDecimal(5, unitPrice);
             ps.executeUpdate();
         }
+    }
+
+    @Override
+    public List<DamageChargeRow> findDamageChargesByReservationId(String reservationId) throws SQLException {
+        List<DamageChargeRow> result = new ArrayList<>();
+        if (reservationId == null || reservationId.isBlank()) {
+            return result;
+        }
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(FIND_DAMAGE_BY_RESERVATION)) {
+            ps.setString(1, reservationId.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Timestamp createdAt = rs.getTimestamp("createdAt");
+                    result.add(new DamageChargeRow(
+                            rs.getString("reservationDetailId"),
+                            rs.getString("detailId"),
+                            rs.getString("assetName"),
+                            rs.getInt("quantity"),
+                            rs.getBigDecimal("unitPrice"),
+                            createdAt == null ? null : createdAt.toLocalDateTime(),
+                            rs.getString("remarks")));
+                }
+            }
+        }
+        return result;
+    }
+
+    @Override
+    public List<TimeChargeRow> findTimeChargesByReservationId(String reservationId) throws SQLException {
+        List<TimeChargeRow> result = new ArrayList<>();
+        if (reservationId == null || reservationId.isBlank()) {
+            return result;
+        }
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(FIND_TIME_BY_RESERVATION)) {
+            ps.setString(1, reservationId.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Timestamp createdAt = rs.getTimestamp("createdAt");
+                    result.add(new TimeChargeRow(
+                            rs.getString("reservationDetailId"),
+                            rs.getString("detailId"),
+                            rs.getString("surchargeCategory"),
+                            rs.getBigDecimal("penaltyPercentage"),
+                            rs.getBigDecimal("baseAmount"),
+                            createdAt == null ? null : createdAt.toLocalDateTime(),
+                            rs.getString("remarks")));
+                }
+            }
+        }
+        return result;
     }
 }

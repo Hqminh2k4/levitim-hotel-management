@@ -13,6 +13,7 @@ import com.levitim.dto.dashboard.DashboardCheckInRow;
 import com.levitim.entities.Reservation;
 import com.levitim.entities.ReservationDetail;
 import com.levitim.entities.Room;
+import com.levitim.entities.RoomRate;
 import com.levitim.services.ServiceException;
 import org.junit.jupiter.api.Test;
 
@@ -439,6 +440,11 @@ class BookingServiceTest {
         Map<String, Map<Integer, BigDecimal>> priceMap = Collections.emptyMap();
 
         @Override
+        public List<RoomRate> findAllOrdered() throws SQLException {
+            return Collections.emptyList();
+        }
+
+        @Override
         public List<IRoomRateDAO.RoomRateRow> findCurrentlyEffectiveRows() throws SQLException {
             return Collections.emptyList();
         }
@@ -446,6 +452,15 @@ class BookingServiceTest {
         @Override
         public Map<String, Map<Integer, BigDecimal>> findCurrentPriceMap() throws SQLException {
             return priceMap;
+        }
+
+        @Override
+        public void insert(RoomRate rate) throws SQLException {
+        }
+
+        @Override
+        public int update(RoomRate rate) throws SQLException {
+            return 0;
         }
     }
 

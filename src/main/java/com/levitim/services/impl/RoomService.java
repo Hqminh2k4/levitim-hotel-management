@@ -1,13 +1,18 @@
 package com.levitim.services.impl;
 
 import com.levitim.dao.impl.RoomDAO;
+import com.levitim.dao.impl.RoomRateDAO;
 import com.levitim.dao.impl.RoomTypeDAO;
 import com.levitim.dao.interfaces.IRoomDAO;
+import com.levitim.dao.interfaces.IRoomRateDAO;
 import com.levitim.dao.interfaces.IRoomTypeDAO;
 import com.levitim.entities.Room;
+import com.levitim.entities.RoomRate;
 import com.levitim.services.ServiceException;
+import com.levitim.utils.BookingIds;
 import com.levitim.services.interfaces.IRoomService;
 
+import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,14 +22,20 @@ public class RoomService implements IRoomService {
 
     private final IRoomDAO roomDAO;
     private final IRoomTypeDAO roomTypeDAO;
+    private final IRoomRateDAO roomRateDAO;
 
     public RoomService() {
-        this(new RoomDAO(), new RoomTypeDAO());
+        this(new RoomDAO(), new RoomTypeDAO(), new RoomRateDAO());
     }
 
     public RoomService(IRoomDAO roomDAO, IRoomTypeDAO roomTypeDAO) {
+        this(roomDAO, roomTypeDAO, new RoomRateDAO());
+    }
+
+    public RoomService(IRoomDAO roomDAO, IRoomTypeDAO roomTypeDAO, IRoomRateDAO roomRateDAO) {
         this.roomDAO = roomDAO;
         this.roomTypeDAO = roomTypeDAO;
+        this.roomRateDAO = roomRateDAO;
     }
 
     @Override
@@ -156,6 +167,46 @@ public class RoomService implements IRoomService {
             }
         } catch (SQLException e) {
             throw new ServiceException("Lỗi lưu loại phòng: " + e.getMessage());
+        }
+    }
+
+    @Override
+    public List<RoomRate> listRoomRates() throws ServiceException {
+        try {
+            return roomRateDAO.findAllOrdered();
+        } catch (SQLException e) {
+            throw new ServiceException("Không tải được bảng giá phòng: " + e.getMessage());
+        }
+    }
+
+    @Override
+    public void saveRoomRate(RoomRate rate, boolean isNew) throws ServiceException {
+        if (rate == null) {
+            throw new ServiceException("Thiếu bảng giá phòng.");
+        }
+        if (rate.getRoomTypeId() == null || rate.getRoomTypeId().isBlank()) {
+            throw new ServiceException("Chọn loại phòng.");
+        }
+        if (rate.getRentalType() == null) {
+            throw new ServiceException("Chọn hình thức thuê.");
+        }
+        if (rate.getBasePrice() == null || rate.getBasePrice().compareTo(BigDecimal.ZERO) < 0) {
+            throw new ServiceException("Đơn giá không hợp lệ.");
+        }
+        if (rate.getValidFrom() == null) {
+            throw new ServiceException("Chọn ngày hiệu lực từ.");
+        }
+        try {
+            if (isNew) {
+                if (rate.getRateId() == null || rate.getRateId().isBlank()) {
+                    rate.setRateId(BookingIds.prefixed("RR"));
+                }
+                roomRateDAO.insert(rate);
+            } else if (roomRateDAO.update(rate) == 0) {
+                throw new ServiceException("Không cập nhật được bảng giá phòng.");
+            }
+        } catch (SQLException e) {
+            throw new ServiceException("Lỗi lưu bảng giá phòng: " + e.getMessage());
         }
     }
 }

@@ -766,11 +766,7 @@
                                 <Label fx:id="lblInvTienKM" text="-0đ" style="-fx-font-weight: bold; -fx-text-fill: #10b981;"/>
                             </HBox>
                             <HBox spacing="8" alignment="CENTER_LEFT">
-                                <Label text="Mã khuyến mãi:" style="-fx-text-fill: #64748b;"/>
-                                <TextField fx:id="txtCheckoutPromoCode" promptText="Nhập mã KM" prefWidth="180"
-                                           style="-fx-background-color: white; -fx-border-color: #cbd5e1; -fx-border-radius: 6; -fx-padding: 6;"/>
-                                <Button text="Áp dụng" onAction="#applyCheckoutPromoCode"
-                                        style="-fx-background-color: #10b981; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 6 12; -fx-background-radius: 6;"/>
+                                <Label text="Khuyến mãi được tự động áp dụng khi tổng tiền phòng + dịch vụ đạt điều kiện tối thiểu." style="-fx-text-fill: #64748b;" wrapText="true"/>
                             </HBox>
                             <HBox>
                                 <Label text="Tiền cọc đã đặt:" style="-fx-text-fill: #10b981;" HBox.hgrow="ALWAYS"/>

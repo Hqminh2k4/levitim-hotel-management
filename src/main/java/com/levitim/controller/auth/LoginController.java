@@ -345,15 +345,21 @@ public class LoginController {
         try {
             Staff staff = adminService.findStaffById(account.getStaffId());
             String position = staff != null ? staff.getStaffPosition() : "";
-            boolean receptionist = "Receptionist".equalsIgnoreCase(position)
-                    || "Receptionist".equalsIgnoreCase(account.getRoleName())
-                    || "Lễ tân".equalsIgnoreCase(account.getRoleName());
+            boolean receptionist = isReceptionistPosition(position);
             if (receptionist) {
                 receptionistService.markOpenShiftOnLogin(account.getStaffId());
             }
         } catch (Exception ignored) {
             // Không chặn đăng nhập nếu ca làm chưa được xếp lịch hoặc DB ca làm tạm lỗi.
         }
+    }
+
+    private boolean isReceptionistPosition(String value) {
+        if (value == null || value.isBlank()) {
+            return false;
+        }
+        String normalized = value.trim();
+        return "Receptionist".equalsIgnoreCase(normalized) || "Lễ tân".equalsIgnoreCase(normalized);
     }
 
     private String toVietnameseRole(String roleName) {

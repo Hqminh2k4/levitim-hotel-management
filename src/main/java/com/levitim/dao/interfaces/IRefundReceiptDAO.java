@@ -9,6 +9,8 @@ public interface IRefundReceiptDAO {
     /** Tổng đã hoàn (theo phiếu thu cọc thuộc chi tiết). */
     BigDecimal sumRefundedForReservationDetail(String reservationDetailId) throws SQLException;
 
+    BigDecimal sumRefundedForReservation(String reservationId) throws SQLException;
+
     void insert(String refundId,
                 String staffId,
                 String receiptId,

@@ -3,7 +3,8 @@
     "allow": [
       "PowerShell(mvn test *)",
       "PowerShell(mvn clean *)",
-      "PowerShell(mvn *)"
+      "PowerShell(mvn *)",
+      "mcp__ide__getDiagnostics"
     ]
   }
 }

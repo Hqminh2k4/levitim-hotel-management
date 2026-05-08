@@ -34,6 +34,16 @@ public class ServiceUsageDAO implements IServiceUsageDAO {
             ORDER BY su.usageTime DESC, su.usageId DESC
             """;
 
+    private static final String FIND_BY_RESERVATION = """
+            SELECT su.usageId, su.reservationDetailId, su.serviceId, su.quantity, su.unitPrice, su.usageTime,
+                   COALESCE(su.remarks, es.serviceName) AS remarks
+            FROM ServiceUsage su
+            INNER JOIN ReservationDetail rd ON rd.detailId = su.reservationDetailId
+            LEFT JOIN ExtraService es ON es.serviceId = su.serviceId
+            WHERE rd.reservationId = ?
+            ORDER BY su.usageTime, su.usageId
+            """;
+
     @Override
     public void insertAll(List<ServiceUsage> usages) throws SQLException {
         if (usages == null || usages.isEmpty()) {
@@ -87,6 +97,33 @@ public class ServiceUsageDAO implements IServiceUsageDAO {
                             unitPrice,
                             totalAmount,
                             usageTime == null ? null : usageTime.toLocalDateTime()));
+                }
+            }
+        }
+        return result;
+    }
+
+    @Override
+    public List<ServiceUsage> findByReservationId(String reservationId) throws SQLException {
+        List<ServiceUsage> result = new ArrayList<>();
+        if (reservationId == null || reservationId.isBlank()) {
+            return result;
+        }
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(FIND_BY_RESERVATION)) {
+            ps.setString(1, reservationId.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    ServiceUsage usage = new ServiceUsage();
+                    usage.setUsageId(rs.getString("usageId"));
+                    usage.setReservationDetailId(rs.getString("reservationDetailId"));
+                    usage.setServiceId(rs.getString("serviceId"));
+                    usage.setQuantity(rs.getInt("quantity"));
+                    usage.setUnitPrice(rs.getBigDecimal("unitPrice"));
+                    Timestamp usageTime = rs.getTimestamp("usageTime");
+                    usage.setUsageTime(usageTime == null ? null : usageTime.toLocalDateTime());
+                    usage.setRemarks(rs.getString("remarks"));
+                    result.add(usage);
                 }
             }
         }

@@ -86,6 +86,8 @@ public interface IBookingService {
 
     void startRoomInspection(String reservationDetailId);
 
+    void startRoomInspection(String reservationDetailId, String staffId);
+
     void completeCheckout(String reservationDetailId);
 
     /**

@@ -2,6 +2,7 @@ package com.levitim.services.interfaces;
 
 import com.levitim.dao.interfaces.IRoomTypeDAO;
 import com.levitim.entities.Room;
+import com.levitim.entities.RoomRate;
 import com.levitim.services.ServiceException;
 
 import java.util.List;
@@ -27,4 +28,8 @@ public interface IRoomService {
     void updateRoomStatus(String roomId, String statusRoom) throws ServiceException;
 
     void saveRoomType(String roomTypeId, String typeName, int maxOccupancy, boolean isActive) throws ServiceException;
+
+    List<RoomRate> listRoomRates() throws ServiceException;
+
+    void saveRoomRate(RoomRate rate, boolean isNew) throws ServiceException;
 }

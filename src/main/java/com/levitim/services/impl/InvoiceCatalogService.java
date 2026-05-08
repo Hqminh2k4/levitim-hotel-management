@@ -62,6 +62,15 @@ public class InvoiceCatalogService implements IInvoiceCatalogService {
     }
 
     @Override
+    public List<Invoice> searchInvoicesByPaymentDate(String invoiceId, LocalDate fromPaymentDate, LocalDate toPaymentDate, int limit) throws ServiceException {
+        try {
+            return invoiceDAO.searchInvoicesByPaymentDate(invoiceId, fromPaymentDate, toPaymentDate, limit);
+        } catch (SQLException e) {
+            throw new ServiceException("Tra cứu hóa đơn thất bại: " + e.getMessage());
+        }
+    }
+
+    @Override
     public List<InvoiceSummaryDto> searchInvoices(String keyword,
                                                   LocalDate fromIssueDate,
                                                   LocalDate toIssueDate,

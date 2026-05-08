@@ -9,184 +9,91 @@
     <top>
         <VBox spacing="6" styleClass="page-header">
             <Label text="Quản lý ca làm" styleClass="page-title"/>
-            <Label text="Thiết lập khung giờ ca và phân công nhân viên theo ngày" styleClass="page-subtitle"/>
+            <Label text="Mỗi tab là một bảng chính; tạo/sửa dùng hộp thoại, không xóa dữ liệu từ GUI." styleClass="page-subtitle"/>
         </VBox>
     </top>
     <center>
         <TabPane tabClosingPolicy="UNAVAILABLE" styleClass="document-tab-pane">
             <Tab text="Ca làm">
                 <content>
-                    <SplitPane dividerPositions="0.56" styleClass="surface-panel">
-                        <VBox spacing="14" style="-fx-padding: 18 12 18 18;">
-                            <VBox spacing="3" style="-fx-background-color: linear-gradient(to right, #eef2ff, #f8fafc); -fx-background-radius: 18; -fx-padding: 16 18; -fx-border-color: #c7d2fe; -fx-border-radius: 18;">
-                                <Label text="Danh sách ca" style="-fx-font-size: 17px; -fx-font-weight: 900; -fx-text-fill: #4338ca;"/>
-                                <Label text="Quản lý các khung giờ ca đang áp dụng" styleClass="sub-text"/>
-                            </VBox>
-                            <HBox alignment="CENTER_LEFT" spacing="10" styleClass="filter-toolbar">
-                                <Label text="Trạng thái" styleClass="sub-text"/>
-                                <ComboBox fx:id="cbShiftStatusFilter" prefWidth="150" styleClass="modern-input"/>
-                                <Region HBox.hgrow="ALWAYS"/>
-                            </HBox>
-                            <TableView fx:id="table" prefHeight="390" minHeight="240" styleClass="guest-master-table">
-                                <columns>
-                                    <TableColumn fx:id="colId" text="Mã ca" prefWidth="100"/>
-                                    <TableColumn fx:id="colStart" text="Bắt đầu" prefWidth="110"/>
-                                    <TableColumn fx:id="colEnd" text="Kết thúc" prefWidth="110"/>
-                                    <TableColumn fx:id="colActive" text="Trạng thái" prefWidth="130"/>
-                                </columns>
-                            </TableView>
-                            <HBox spacing="10">
-                                <Button fx:id="btnNew" text="+ Thêm ca" onAction="#onNew" styleClass="booking-primary-btn"/>
-                                <Button fx:id="btnDel" text="Ngưng hoạt động" onAction="#onDelete" styleClass="booking-danger-btn"/>
-                                <Region HBox.hgrow="ALWAYS"/>
-                                <Button text="Tải lại" onAction="#refresh" styleClass="booking-neutral-btn"/>
-                            </HBox>
-                        </VBox>
-                        <ScrollPane fitToWidth="true" >
-                            <VBox spacing="16" style="-fx-padding: 18 18 26 12;">
-                                <VBox spacing="8" style="-fx-background-color: linear-gradient(to right, #eef2ff, #ffffff); -fx-background-radius: 22; -fx-border-color: #c7d2fe; -fx-border-radius: 22; -fx-padding: 22; -fx-effect: dropshadow(three-pass-box, rgba(79,70,229,0.10), 16, 0, 0, 5);">
-                                    <Label text="Thông tin ca" style="-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: #4338ca;"/>
-                                    <Label text="Nhập giờ bắt đầu và kết thúc theo định dạng HH:mm" wrapText="true" style="-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: #64748b;"/>
-                                </VBox>
-                                <VBox spacing="14" style="-fx-background-color: #ffffff; -fx-background-radius: 20; -fx-border-color: #e0e7ff; -fx-border-radius: 20; -fx-padding: 20;">
-                                    <GridPane hgap="12" vgap="14">
-                                        <columnConstraints><ColumnConstraints percentWidth="36"/><ColumnConstraints percentWidth="64"/></columnConstraints>
-                                        <Label text="Mã ca" styleClass="form-label" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
-                                        <TextField fx:id="txtId" editable="false" promptText="Tự sinh khi thêm mới" GridPane.rowIndex="0" GridPane.columnIndex="1" styleClass="modern-input"/>
-                                        <Label text="Bắt đầu" styleClass="form-label" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
-                                        <TextField fx:id="txtStart" promptText="06:00" GridPane.rowIndex="1" GridPane.columnIndex="1" styleClass="modern-input"/>
-                                        <Label text="Kết thúc" styleClass="form-label" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
-                                        <TextField fx:id="txtEnd" promptText="14:00" GridPane.rowIndex="2" GridPane.columnIndex="1" styleClass="modern-input"/>
-                                        <Label text="Hoạt động" styleClass="form-label" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
-                                        <CheckBox fx:id="chkActive" text="Đang dùng" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
-                                    </GridPane>
-                                    <HBox alignment="CENTER_RIGHT">
-                                        <Button fx:id="btnSave" text="Lưu ca làm" onAction="#onSave" styleClass="booking-primary-large-btn booking-primary-btn"/>
-                                    </HBox>
-                                    <Label fx:id="lblHint" styleClass="footer-text" wrapText="true"/>
-                                </VBox>
-                            </VBox>
-                        </ScrollPane>
-                    </SplitPane>
+                    <VBox spacing="10" styleClass="surface-panel">
+                        <HBox alignment="CENTER_LEFT" spacing="10" styleClass="filter-toolbar">
+                            <Label text="Trạng thái" styleClass="sub-text"/>
+                            <ComboBox fx:id="cbShiftStatusFilter" prefWidth="150" styleClass="modern-input"/>
+                            <Button fx:id="btnNew" text="+ Thêm ca" onAction="#onNew" styleClass="booking-primary-btn"/>
+                            <Button fx:id="btnEdit" text="Sửa" onAction="#onEdit" styleClass="booking-neutral-btn"/>
+                            <Button fx:id="btnToggleActive" text="Khóa/Mở" onAction="#onToggleActive" styleClass="booking-neutral-btn"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Button text="Tải lại" onAction="#refresh" styleClass="booking-neutral-btn"/>
+                        </HBox>
+                        <TableView fx:id="table" VBox.vgrow="ALWAYS" prefHeight="540" minHeight="260" styleClass="guest-master-table">
+                            <columns>
+                                <TableColumn fx:id="colId" text="Mã ca" prefWidth="130"/>
+                                <TableColumn fx:id="colStart" text="Giờ bắt đầu" prefWidth="130"/>
+                                <TableColumn fx:id="colEnd" text="Giờ kết thúc" prefWidth="130"/>
+                                <TableColumn fx:id="colActive" text="Hoạt động" prefWidth="130"/>
+                            </columns>
+                        </TableView>
+                        <Label fx:id="lblHint" styleClass="footer-text" wrapText="true"/>
+                    </VBox>
                 </content>
             </Tab>
             <Tab text="Phân công nhân viên">
                 <content>
-                    <SplitPane dividerPositions="0.60" styleClass="surface-panel">
-                        <VBox spacing="14" style="-fx-padding: 18 12 18 18;">
-                            <VBox spacing="3" style="-fx-background-color: linear-gradient(to right, #ecfdf5, #f8fafc); -fx-background-radius: 18; -fx-padding: 16 18; -fx-border-color: #bbf7d0; -fx-border-radius: 18;">
-                                <Label text="Danh sách phân công" style="-fx-font-size: 17px; -fx-font-weight: 900; -fx-text-fill: #047857;"/>
-                                <Label text="Thêm phân công và chốt nộp két cho ca đã hoàn tất" styleClass="sub-text"/>
-                            </VBox>
-                            <HBox alignment="CENTER_LEFT" spacing="10" styleClass="filter-toolbar">
-                                <Label text="Ngày" styleClass="sub-text"/>
-                                <DatePicker fx:id="dpRecordDateFilter" prefWidth="145"/>
-                                <Label text="Nhân viên" styleClass="sub-text"/>
-                                <TextField fx:id="txtRecordStaffFilter" promptText="Mã / tên nhân viên" prefWidth="180" styleClass="modern-filter-input"/>
-                                <Label text="Nộp két" styleClass="sub-text"/>
-                                <ComboBox fx:id="cbRecordVaultFilter" prefWidth="135" styleClass="modern-input"/>
-                                <Region HBox.hgrow="ALWAYS"/>
-                            </HBox>
-                            <TableView fx:id="tblRecord" prefHeight="390" minHeight="260" styleClass="guest-master-table">
-                                <columns>
-                                    <TableColumn fx:id="colRecordId" text="Mã" prefWidth="95"/>
-                                    <TableColumn fx:id="colRecordDate" text="Ngày" prefWidth="95"/>
-                                    <TableColumn fx:id="colRecordShift" text="Ca" prefWidth="145"/>
-                                    <TableColumn fx:id="colRecordStaff" text="Nhân viên" prefWidth="190"/>
-                                    <TableColumn fx:id="colRecordVaulted" text="Nộp két" prefWidth="90"/>
-                                </columns>
-                            </TableView>
-                            <HBox spacing="10">
-                                <Button fx:id="btnRecordNew" text="+ Làm mới form" onAction="#onRecordNew" styleClass="booking-soft-btn"/>
-                                <Region HBox.hgrow="ALWAYS"/>
-                                <Button text="Tải lại" onAction="#refreshRecords" styleClass="booking-neutral-btn"/>
-                            </HBox>
-                        </VBox>
-                        <ScrollPane fitToWidth="true">
-                            <VBox spacing="16" style="-fx-padding: 18 18 26 12;">
-                                <VBox spacing="8" style="-fx-background-color: linear-gradient(to right, #ecfdf5, #ffffff); -fx-background-radius: 22; -fx-border-color: #bbf7d0; -fx-border-radius: 22; -fx-padding: 22; -fx-effect: dropshadow(three-pass-box, rgba(16,185,129,0.10), 16, 0, 0, 5);">
-                                    <Label text="Thêm nhân viên vào ca" style="-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: #047857;"/>
-                                    <Label text="Điền thông tin phân công mới cho ngày làm việc" wrapText="true" style="-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: #64748b;"/>
-                                </VBox>
-                                <VBox spacing="14" style="-fx-background-color: #ffffff; -fx-background-radius: 20; -fx-border-color: #bbf7d0; -fx-border-radius: 20; -fx-padding: 20;">
-                                    <GridPane hgap="12" vgap="14">
-                                        <columnConstraints><ColumnConstraints percentWidth="36"/><ColumnConstraints percentWidth="64"/></columnConstraints>
-                                        <Label text="Mã phân công" styleClass="form-label" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
-                                        <TextField fx:id="txtRecordId" editable="false" promptText="Tự sinh khi lưu" GridPane.rowIndex="0" GridPane.columnIndex="1" styleClass="modern-input"/>
-                                        <Label text="Ca làm" styleClass="form-label" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
-                                        <ComboBox fx:id="cboRecordShift" GridPane.rowIndex="1" GridPane.columnIndex="1" maxWidth="Infinity" styleClass="modern-input"/>
-                                        <Label text="Nhân viên" styleClass="form-label" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
-                                        <ComboBox fx:id="cboRecordStaff" GridPane.rowIndex="2" GridPane.columnIndex="1" maxWidth="Infinity" styleClass="modern-input"/>
-                                        <Label text="Tiền định mức" styleClass="form-label" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
-                                        <ComboBox fx:id="cboFloatConfig" GridPane.rowIndex="3" GridPane.columnIndex="1" maxWidth="Infinity" styleClass="modern-input"/>
-                                        <Label text="Ngày làm" styleClass="form-label" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
-                                        <DatePicker fx:id="dpWorkingDate" GridPane.rowIndex="4" GridPane.columnIndex="1" maxWidth="Infinity"/>
-                                    </GridPane>
-                                    <HBox alignment="CENTER_RIGHT">
-                                        <Button fx:id="btnRecordSave" text="Thêm phân công" onAction="#onRecordSave" styleClass="booking-primary-large-btn booking-primary-btn"/>
-                                    </HBox>
-                                    <Label fx:id="lblRecordHint" styleClass="footer-text" wrapText="true"/>
-                                </VBox>
-                            </VBox>
-                        </ScrollPane>
-                    </SplitPane>
+                    <VBox spacing="10" styleClass="surface-panel">
+                        <HBox alignment="CENTER_LEFT" spacing="10" styleClass="filter-toolbar">
+                            <Label text="Ngày" styleClass="sub-text"/>
+                            <DatePicker fx:id="dpRecordDateFilter" prefWidth="145"/>
+                            <Label text="Nhân viên" styleClass="sub-text"/>
+                            <TextField fx:id="txtRecordStaffFilter" promptText="Mã / tên nhân viên" prefWidth="180" styleClass="modern-filter-input"/>
+                            <Label text="Nộp két" styleClass="sub-text"/>
+                            <ComboBox fx:id="cbRecordVaultFilter" prefWidth="135" styleClass="modern-input"/>
+                            <Button fx:id="btnRecordNew" text="+ Thêm phân công" onAction="#onRecordNew" styleClass="booking-primary-btn"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Button text="Tải lại" onAction="#refreshRecords" styleClass="booking-neutral-btn"/>
+                        </HBox>
+                        <TableView fx:id="tblRecord" VBox.vgrow="ALWAYS" prefHeight="540" minHeight="260" styleClass="guest-master-table">
+                            <columns>
+                                <TableColumn fx:id="colRecordId" text="Mã phân công" prefWidth="110"/>
+                                <TableColumn fx:id="colRecordShift" text="Mã ca" prefWidth="110"/>
+                                <TableColumn fx:id="colRecordStaff" text="Mã nhân viên" prefWidth="180"/>
+                                <TableColumn fx:id="colRecordDate" text="Ngày làm" prefWidth="140"/>
+                                <TableColumn fx:id="colRecordFloat" text="Mã tiền định mức" prefWidth="130"/>
+                                <TableColumn fx:id="colRecordOpen" text="Giờ mở ca thực tế" prefWidth="160"/>
+                                <TableColumn fx:id="colRecordClose" text="Giờ kết ca thực tế" prefWidth="160"/>
+                                <TableColumn fx:id="colRecordCash" text="Tiền mặt đã thu" prefWidth="140"/>
+                                <TableColumn fx:id="colRecordTransfer" text="Chuyển khoản đã thu" prefWidth="150"/>
+                                <TableColumn fx:id="colRecordPaidOut" text="Chuyển khoản đã chi" prefWidth="150"/>
+                                <TableColumn fx:id="colRecordRemarks" text="Ghi chú" prefWidth="220"/>
+                                <TableColumn fx:id="colRecordVaulted" text="Đã nộp két" prefWidth="100"/>
+                            </columns>
+                        </TableView>
+                        <Label fx:id="lblRecordHint" styleClass="footer-text" wrapText="true"/>
+                    </VBox>
                 </content>
             </Tab>
             <Tab text="Tiền định mức ca">
                 <content>
-                    <SplitPane dividerPositions="0.56" styleClass="surface-panel">
-                        <VBox spacing="14" style="-fx-padding: 18 12 18 18;">
-                            <VBox spacing="3" style="-fx-background-color: linear-gradient(to right, #fff7ed, #ffffff); -fx-background-radius: 18; -fx-padding: 16 18; -fx-border-color: #fed7aa; -fx-border-radius: 18;">
-                                <Label text="Tiền định mức ca" style="-fx-font-size: 17px; -fx-font-weight: 900; -fx-text-fill: #c2410c;"/>
-                                <Label text="Cấu hình số tiền đầu ca để dùng khi phân công nhân viên" styleClass="sub-text"/>
-                            </VBox>
-                            <HBox alignment="CENTER_LEFT" spacing="10" styleClass="filter-toolbar">
-                                <Label text="Ngày hiệu lực" styleClass="sub-text"/>
-                                <DatePicker fx:id="dpFloatEffectiveFilter" prefWidth="145"/>
-                                <Region HBox.hgrow="ALWAYS"/>
-                            </HBox>
-                            <TableView fx:id="tblFloat" prefHeight="390" minHeight="240" styleClass="guest-master-table">
-                                <columns>
-                                    <TableColumn fx:id="colFloatId" text="Mã" prefWidth="100"/>
-                                    <TableColumn fx:id="colFloatAmount" text="Số tiền" prefWidth="140"/>
-                                    <TableColumn fx:id="colFloatFrom" text="Hiệu lực từ" prefWidth="120"/>
-                                    <TableColumn fx:id="colFloatTo" text="Hiệu lực đến" prefWidth="120"/>
-                                </columns>
-                            </TableView>
-                            <HBox spacing="10">
-                                <Button fx:id="btnFloatNew" text="+ Thêm cấu hình" onAction="#onFloatNew" styleClass="booking-warn-btn"/>
-                                <Region HBox.hgrow="ALWAYS"/>
-                                <Button text="Tải lại" onAction="#refreshFloatConfigs" styleClass="booking-neutral-btn"/>
-                            </HBox>
-                        </VBox>
-                        <ScrollPane fitToWidth="true" >
-                            <VBox spacing="16" style="-fx-padding: 18 18 26 12;">
-                                <VBox spacing="8" style="-fx-background-color: linear-gradient(to right, #fff7ed, #ffffff); -fx-background-radius: 22; -fx-border-color: #fed7aa; -fx-border-radius: 22; -fx-padding: 22; -fx-effect: dropshadow(three-pass-box, rgba(245,158,11,0.10), 16, 0, 0, 5);">
-                                    <Label text="Thông tin tiền định mức" style="-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: #c2410c;"/>
-                                    <Label text="Số tiền đầu ca và khoảng thời gian hiệu lực" wrapText="true" style="-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: #64748b;"/>
-                                </VBox>
-                                <VBox spacing="14" style="-fx-background-color: #ffffff; -fx-background-radius: 20; -fx-border-color: #fed7aa; -fx-border-radius: 20; -fx-padding: 20;">
-                                    <GridPane hgap="12" vgap="14">
-                                        <columnConstraints><ColumnConstraints percentWidth="36"/><ColumnConstraints percentWidth="64"/></columnConstraints>
-                                        <Label text="Mã cấu hình" styleClass="form-label" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
-                                        <TextField fx:id="txtFloatId" editable="false" promptText="Tự sinh khi thêm mới" GridPane.rowIndex="0" GridPane.columnIndex="1" styleClass="modern-input"/>
-                                        <Label text="Số tiền" styleClass="form-label" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
-                                        <TextField fx:id="txtFloatAmount" promptText="500000" GridPane.rowIndex="1" GridPane.columnIndex="1" styleClass="modern-input"/>
-                                        <Label text="Hiệu lực từ" styleClass="form-label" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
-                                        <DatePicker fx:id="dpFloatFrom" GridPane.rowIndex="2" GridPane.columnIndex="1" maxWidth="Infinity"/>
-                                        <Label text="Hiệu lực đến" styleClass="form-label" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
-                                        <DatePicker fx:id="dpFloatTo" GridPane.rowIndex="3" GridPane.columnIndex="1" maxWidth="Infinity"/>
-                                        <Label text="Ghi chú" styleClass="form-label" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
-                                        <TextArea fx:id="txtFloatRemarks" prefRowCount="3" wrapText="true" promptText="Ghi chú nếu có" GridPane.rowIndex="4" GridPane.columnIndex="1" styleClass="modern-input"/>
-                                    </GridPane>
-                                    <HBox alignment="CENTER_RIGHT">
-                                        <Button fx:id="btnFloatSave" text="Lưu cấu hình" onAction="#onFloatSave" styleClass="booking-warn-btn"/>
-                                    </HBox>
-                                    <Label fx:id="lblFloatHint" styleClass="footer-text" wrapText="true"/>
-                                </VBox>
-                            </VBox>
-                        </ScrollPane>
-                    </SplitPane>
+                    <VBox spacing="10" styleClass="surface-panel">
+                        <HBox alignment="CENTER_LEFT" spacing="10" styleClass="filter-toolbar">
+                            <Label text="Ngày hiệu lực" styleClass="sub-text"/>
+                            <DatePicker fx:id="dpFloatEffectiveFilter" prefWidth="145"/>
+                            <Button fx:id="btnFloatNew" text="+ Thêm cấu hình" onAction="#onFloatNew" styleClass="booking-warn-btn"/>
+                            <Button fx:id="btnFloatEdit" text="Sửa" onAction="#onFloatEdit" styleClass="booking-neutral-btn"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Button text="Tải lại" onAction="#refreshFloatConfigs" styleClass="booking-neutral-btn"/>
+                        </HBox>
+                        <TableView fx:id="tblFloat" VBox.vgrow="ALWAYS" prefHeight="540" minHeight="260" styleClass="guest-master-table">
+                            <columns>
+                                <TableColumn fx:id="colFloatId" text="Mã cấu hình" prefWidth="120"/>
+                                <TableColumn fx:id="colFloatAmount" text="Số tiền định mức" prefWidth="150"/>
+                                <TableColumn fx:id="colFloatFrom" text="Hiệu lực từ" prefWidth="150"/>
+                                <TableColumn fx:id="colFloatTo" text="Hiệu lực đến" prefWidth="150"/>
+                                <TableColumn fx:id="colFloatRemarks" text="Ghi chú" prefWidth="260"/>
+                            </columns>
+                        </TableView>
+                        <Label fx:id="lblFloatHint" styleClass="footer-text" wrapText="true"/>
+                    </VBox>
                 </content>
             </Tab>
         </TabPane>
