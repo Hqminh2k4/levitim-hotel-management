@@ -10,6 +10,7 @@ public final class SessionManager {
     private static final SessionManager INSTANCE = new SessionManager();
 
     private UserAccount currentUser;
+    private String currentPassword;
 
     private SessionManager() {
     }
@@ -26,7 +27,16 @@ public final class SessionManager {
         this.currentUser = currentUser;
     }
 
+    public String getCurrentPassword() {
+        return currentPassword;
+    }
+
+    public void setCurrentPassword(String currentPassword) {
+        this.currentPassword = currentPassword;
+    }
+
     public void logout() {
         this.currentUser = null;
+        this.currentPassword = null;
     }
 }

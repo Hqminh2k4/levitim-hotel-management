@@ -20,6 +20,9 @@ public record ShiftHandoverSnapshot(
         BigDecimal transferPaidOut,
         BigDecimal shiftRevenue,
         String remarks,
-        boolean vaulted
+        boolean vaulted,
+        BigDecimal activeDepositTotal,
+        BigDecimal activeDepositCash,
+        BigDecimal activeDepositTransfer
 ) {
 }

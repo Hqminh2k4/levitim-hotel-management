@@ -478,12 +478,12 @@ public final class GuestExcelTemplateUtil {
             checkCellSafety(genderRaw, "Giới tính", issues);
             checkCellSafety(dobRaw, "Ngày sinh", issues);
 
-            String name = ExcelCellGuards.trimToMax(nameRaw, 100);
-            String cccd = ExcelCellGuards.trimToMax(cccdRaw, 15);
-            String phone = ExcelCellGuards.trimToMax(phoneRaw.replaceAll("\\s+", ""), 15);
-            String email = trimOrNull(ExcelCellGuards.trimToMax(emailRaw, 100));
-            String addr = trimOrNull(ExcelCellGuards.trimToMax(addrRaw, 255));
-            String nat = trimOrNull(ExcelCellGuards.trimToMax(natRaw, 50));
+            String name = PersonalInfoValidator.normalizeName(ExcelCellGuards.trimToMax(nameRaw, 100));
+            String cccd = PersonalInfoValidator.normalizeIdentity(ExcelCellGuards.trimToMax(cccdRaw, 15));
+            String phone = PersonalInfoValidator.normalizePhone(ExcelCellGuards.trimToMax(phoneRaw, 20));
+            String email = trimOrNull(PersonalInfoValidator.normalizeEmail(ExcelCellGuards.trimToMax(emailRaw, 100)));
+            String addr = trimOrNull(PersonalInfoValidator.normalizeFreeText(ExcelCellGuards.trimToMax(addrRaw, 255), 255));
+            String nat = trimOrNull(PersonalInfoValidator.normalizeName(ExcelCellGuards.trimToMax(natRaw, 50)));
 
             addIfNonNull(issues, validateRequiredName(name));
             addIfNonNull(issues, validateCccd(cccd));
@@ -609,49 +609,19 @@ public final class GuestExcelTemplateUtil {
     }
 
     private static String validateRequiredName(String name) {
-        if (name == null || name.isBlank()) {
-            return "Thiếu họ và tên.";
-        }
-        return null;
+        return PersonalInfoValidator.validateRequiredName(name, "họ và tên");
     }
 
     private static String validateCccd(String c) {
-        if (c == null || c.isBlank()) {
-            return "Thiếu số CCCD hoặc số hộ chiếu.";
-        }
-        if (c.length() > 15) {
-            return "CCCD / hộ chiếu quá dài (tối đa 15 ký tự).";
-        }
-        if (!c.matches("[\\dA-Za-z]+")) {
-            return "CCCD / hộ chiếu chỉ gồm chữ và số (không dấu cách).";
-        }
-        return null;
+        return PersonalInfoValidator.validateGuestIdentity(c);
     }
 
     private static String validatePhone(String p) {
-        if (p == null || p.isBlank()) {
-            return "Thiếu số điện thoại.";
-        }
-        if (p.length() > 15) {
-            return "Số điện thoại quá dài (tối đa 15 ký tự).";
-        }
-        if (!p.matches("0\\d{7,14}")) {
-            return "Số điện thoại chỉ gồm chữ số, bắt đầu bằng số 0, độ dài 8-15 ký tự.";
-        }
-        return null;
+        return PersonalInfoValidator.validateRequiredPhone(p);
     }
 
     private static String validateEmail(String email) {
-        if (email == null || email.isBlank()) {
-            return null;
-        }
-        if (email.length() > 100) {
-            return "Email quá dài (tối đa 100 ký tự).";
-        }
-        if (!email.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
-            return "Email không đúng định dạng.";
-        }
-        return null;
+        return PersonalInfoValidator.validateOptionalEmail(email);
     }
 
     private static String strictGenderFeedback(String raw) {

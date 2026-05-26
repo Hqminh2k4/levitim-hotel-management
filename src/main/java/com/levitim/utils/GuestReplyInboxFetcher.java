@@ -1,7 +1,7 @@
 package com.levitim.utils;
 
 import com.levitim.config.EnvReader;
-import com.levitim.dto.customer.GuestReplyMailRow;
+import com.levitim.dto.GuestDTO.GuestReplyMailRow;
 
 import javax.mail.FetchProfile;
 import javax.mail.Folder;

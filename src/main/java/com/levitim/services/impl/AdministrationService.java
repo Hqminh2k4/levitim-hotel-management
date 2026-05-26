@@ -13,6 +13,7 @@ import com.levitim.dao.interfaces.IUserAccountDAO;
 import com.levitim.dao.impl.CashFloatConfigDAO;
 import com.levitim.dao.impl.ExtraServiceDAO;
 import com.levitim.dao.impl.PromotionDAO;
+import com.levitim.dao.impl.RoomDAO;
 import com.levitim.dao.impl.RoomAssetDAO;
 import com.levitim.dao.impl.RoomTypeDAO;
 import com.levitim.dao.impl.ShiftDAO;
@@ -24,6 +25,7 @@ import com.levitim.dto.admin.UserAccountTableRow;
 import com.levitim.entities.CashFloatConfig;
 import com.levitim.entities.ExtraService;
 import com.levitim.entities.Promotion;
+import com.levitim.entities.Room;
 import com.levitim.entities.RoomAsset;
 import com.levitim.entities.Shift;
 import com.levitim.entities.ShiftRecord;
@@ -32,10 +34,15 @@ import com.levitim.entities.SurchargePolicy;
 import com.levitim.entities.UserAccount;
 import com.levitim.services.ServiceException;
 import com.levitim.utils.BookingIds;
+import com.levitim.utils.EffectiveDateRanges;
 import com.levitim.utils.PasswordUtils;
+import com.levitim.utils.PersonalInfoValidator;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 
 /**
@@ -135,18 +142,35 @@ public class AdministrationService {
     }
 
     private static void validateStaff(Staff s) {
-        if (s.getIdentityCard() == null || s.getIdentityCard().isBlank()) {
-            throw new ServiceException("Thiếu CCCD.");
+        String identity = PersonalInfoValidator.normalizeIdentity(s.getIdentityCard());
+        String identityError = PersonalInfoValidator.validateVietnamCccd(identity, "CCCD nhân viên");
+        if (identityError != null) {
+            throw new ServiceException(identityError);
         }
-        if (s.getFullName() == null || s.getFullName().isBlank()) {
-            throw new ServiceException("Thiếu họ tên.");
+        s.setIdentityCard(identity);
+        String nameError = PersonalInfoValidator.validateRequiredName(s.getFullName(), "họ tên nhân viên");
+        if (nameError != null) {
+            throw new ServiceException(nameError);
         }
+        s.setFullName(PersonalInfoValidator.normalizeName(s.getFullName()));
         if (s.getDateOfBirth() == null || s.getHireDate() == null) {
             throw new ServiceException("Thiếu ngày sinh hoặc ngày vào làm.");
         }
-        if (s.getPhone() == null || s.getPhone().isBlank() || s.getEmail() == null || s.getEmail().isBlank()) {
-            throw new ServiceException("Thiếu SĐT hoặc email.");
+        String phone = PersonalInfoValidator.normalizePhone(s.getPhone());
+        String phoneError = PersonalInfoValidator.validateRequiredPhone(phone);
+        if (phoneError != null) {
+            throw new ServiceException(phoneError);
         }
+        s.setPhone(phone);
+        String email = PersonalInfoValidator.normalizeEmail(s.getEmail());
+        if (email.isBlank()) {
+            throw new ServiceException("Nhập thư điện tử.");
+        }
+        String emailError = PersonalInfoValidator.validateOptionalEmail(email);
+        if (emailError != null) {
+            throw new ServiceException(emailError);
+        }
+        s.setEmail(email);
         if (s.getStaffPosition() == null || s.getStaffPosition().isBlank()) {
             throw new ServiceException("Thiếu chức vụ.");
         }
@@ -167,6 +191,17 @@ public class AdministrationService {
                     .toList();
         } catch (SQLException e) {
             throw new ServiceException("Không tải được tài khoản: " + e.getMessage(), e);
+        }
+    }
+
+    public boolean hasActiveAccountForStaff(String staffId) {
+        if (staffId == null || staffId.isBlank()) {
+            return false;
+        }
+        try {
+            return userAccountDAO.hasActiveAccountForStaff(staffId.trim());
+        } catch (SQLException e) {
+            throw new ServiceException("Không kiểm tra được tài khoản nhân viên: " + e.getMessage(), e);
         }
     }
 
@@ -387,6 +422,7 @@ public class AdministrationService {
     public void saveCashFloatConfig(CashFloatConfig config, boolean isNew) {
         validateCashFloatConfig(config);
         try {
+            ensureNoOverlappingCashFloatConfig(config, isNew);
             if (isNew) {
                 if (config.getConfigId() == null || config.getConfigId().isBlank()) {
                     config.setConfigId(BookingIds.prefixed("CF"));
@@ -435,6 +471,11 @@ public class AdministrationService {
     public void saveShiftRecord(ShiftRecord record, boolean isNew) {
         validateShiftRecord(record);
         try {
+            Shift shift = shiftDAO.findById(record.getShiftId().trim())
+                    .orElseThrow(() -> new ServiceException("Ca làm không tồn tại."));
+            ensureStaffCanBeAssignedToShift(record.getStaffId());
+            ensureShiftRecordStillAssignable(record, shift);
+            ensureCurrentCashFloatConfig(record);
             String excludingRecordId = isNew ? null : record.getRecordId();
             if (shiftRecordDAO.existsAssignment(record.getStaffId(), record.getShiftId(), record.getWorkingDate(), excludingRecordId)) {
                 throw new ServiceException("Nhân viên đã được phân công vào ca này trong ngày đã chọn.");
@@ -454,6 +495,62 @@ public class AdministrationService {
         }
     }
 
+    private void ensureNoOverlappingCashFloatConfig(CashFloatConfig config, boolean isNew) throws SQLException {
+        for (CashFloatConfig existing : cashFloatConfigDAO.findAllOrdered()) {
+            if (sameText(existing.getConfigId(), config.getConfigId())) {
+                continue;
+            }
+            if (dateRangesOverlap(existing.getValidFrom(), existing.getValidTo(), config.getValidFrom(), config.getValidTo())) {
+                if (isNew && existing.getValidTo() == null
+                        && existing.getValidFrom() != null
+                        && config.getValidFrom().isAfter(existing.getValidFrom())) {
+                    CashFloatConfig closed = new CashFloatConfig();
+                    closed.setConfigId(existing.getConfigId());
+                    closed.setFloatAmount(existing.getFloatAmount());
+                    closed.setValidFrom(existing.getValidFrom());
+                    closed.setValidTo(config.getValidFrom().minusSeconds(1));
+                    closed.setRemarks(existing.getRemarks());
+                    cashFloatConfigDAO.update(closed);
+                    continue;
+                }
+                throw new ServiceException("Đã có cấu hình tiền định mức hiệu lực trùng khoảng thời gian.");
+            }
+        }
+    }
+
+    private void ensureStaffCanBeAssignedToShift(String staffId) throws SQLException {
+        Staff staff = staffDAO.findById(staffId);
+        if (staff == null) {
+            throw new ServiceException("Nhân viên không tồn tại.");
+        }
+        if (!"Receptionist".equalsIgnoreCase(staff.getStaffPosition())
+                && !"Lễ tân".equalsIgnoreCase(staff.getStaffPosition())) {
+            throw new ServiceException("Chỉ nhân viên lễ tân mới được phân công vào ca lễ tân.");
+        }
+        if (!userAccountDAO.hasActiveAccountForStaff(staffId)) {
+            throw new ServiceException("Nhân viên " + staff.getStaffId()
+                    + " chưa có tài khoản đang hoạt động, không thể phân công hoặc chuyển giao ca.");
+        }
+    }
+
+    private static void ensureShiftRecordStillAssignable(ShiftRecord record, Shift shift) {
+        LocalDateTime shiftEnd = shiftEnd(record.getWorkingDate(), shift.getStartTime(), shift.getEndTime());
+        if (shiftEnd != null && !shiftEnd.isAfter(LocalDateTime.now())) {
+            throw new ServiceException("Ca làm này đã qua giờ kết thúc, không thể phân công hoặc chuyển giao.");
+        }
+    }
+
+    private static LocalDateTime shiftEnd(LocalDateTime workingDate, LocalTime startTime, LocalTime endTime) {
+        if (workingDate == null || startTime == null || endTime == null) {
+            return null;
+        }
+        LocalDate date = workingDate.toLocalDate();
+        if (!endTime.isAfter(startTime)) {
+            date = date.plusDays(1);
+        }
+        return LocalDateTime.of(date, endTime);
+    }
+
     public void deleteShiftRecord(String recordId) {
         try {
             if (shiftRecordDAO.deleteById(recordId) == 0) {
@@ -461,6 +558,14 @@ public class AdministrationService {
             }
         } catch (SQLException e) {
             throw new ServiceException("Lỗi xóa phân công ca: " + e.getMessage(), e);
+        }
+    }
+
+    private void ensureCurrentCashFloatConfig(ShiftRecord record) throws SQLException {
+        CashFloatConfig config = cashFloatConfigDAO.findById(record.getFloatConfigId())
+                .orElseThrow(() -> new ServiceException("Cấu hình tiền đầu ca không tồn tại."));
+        if (!EffectiveDateRanges.isEffectiveNow(config.getValidFrom(), config.getValidTo())) {
+            throw new ServiceException("Cấu hình tiền đầu ca đã ngoài khoảng hiệu lực.");
         }
     }
 
@@ -526,6 +631,7 @@ public class AdministrationService {
     public void saveSurchargePolicy(SurchargePolicy p, boolean isNew) {
         validateSurchargePolicy(p);
         try {
+            ensureNoOverlappingSurchargePolicy(p, isNew);
             if (isNew) {
                 if (p.getPolicyId() == null || p.getPolicyId().isBlank()) {
                     p.setPolicyId(BookingIds.prefixed("SP"));
@@ -559,20 +665,86 @@ public class AdministrationService {
             throw new ServiceException("Chọn loại phụ thu thời gian.");
         }
         if (p.getPenaltyPercent() == null
-                || p.getPenaltyPercent().doubleValue() < 0
+                || p.getPenaltyPercent().doubleValue() <= 0
                 || p.getPenaltyPercent().doubleValue() > 100) {
-            throw new ServiceException("Phần trăm phạt phải trong [0, 100].");
+            throw new ServiceException("Phần trăm phụ thu phải trong (0, 100].");
+        }
+        if (!"EarlyCheckIn".equalsIgnoreCase(p.getSurchargeType())
+                && (p.getMinSafeTime() == null || p.getMinSafeTime() < 0)) {
+            throw new ServiceException("Nhập thời gian miễn phí cho phụ thu trả trễ.");
         }
         if (p.getValidFrom() == null) {
             throw new ServiceException("Thiếu ngày hiệu lực từ.");
         }
+        if (p.getValidTo() != null && !p.getValidTo().isAfter(p.getValidFrom())) {
+            throw new ServiceException("Ngày hiệu lực đến phải sau ngày hiệu lực từ.");
+        }
     }
+
 
     public List<RoomAsset> listRoomAssets() {
         try {
             return roomAssetDAO.findAllOrdered();
         } catch (SQLException e) {
             throw new ServiceException("Không tải danh mục tài sản: " + e.getMessage(), e);
+        }
+    }
+
+    private void ensureNoOverlappingSurchargePolicy(SurchargePolicy policy, boolean isNew) throws SQLException {
+        for (SurchargePolicy existing : surchargePolicyDAO.findAllOrdered()) {
+            if (sameText(existing.getPolicyId(), policy.getPolicyId())) {
+                continue;
+            }
+            if (!sameText(existing.getRoomTypeId(), policy.getRoomTypeId())
+                    || !sameText(existing.getSurchargeType(), policy.getSurchargeType())) {
+                continue;
+            }
+            if (dateRangesOverlap(existing.getValidFrom(), existing.getValidTo(), policy.getValidFrom(), policy.getValidTo())) {
+                if (isNew && existing.getValidTo() == null
+                        && existing.getValidFrom() != null
+                        && policy.getValidFrom().isAfter(existing.getValidFrom())) {
+                    SurchargePolicy closed = new SurchargePolicy();
+                    closed.setPolicyId(existing.getPolicyId());
+                    closed.setRoomTypeId(existing.getRoomTypeId());
+                    closed.setSurchargeType(existing.getSurchargeType());
+                    closed.setTimeFrom(existing.getTimeFrom());
+                    closed.setTimeTo(existing.getTimeTo());
+                    closed.setMinSafeTime(existing.getMinSafeTime());
+                    closed.setPenaltyPercent(existing.getPenaltyPercent());
+                    closed.setValidFrom(existing.getValidFrom());
+                    closed.setValidTo(policy.getValidFrom().minusSeconds(1));
+                    surchargePolicyDAO.update(closed);
+                    continue;
+                }
+                throw new ServiceException("Đã có chính sách phụ thu hiệu lực trùng khoảng thời gian cho cùng loại phòng và loại phụ thu.");
+            }
+        }
+    }
+
+    private static boolean dateRangesOverlap(LocalDateTime aFrom, LocalDateTime aTo,
+                                             LocalDateTime bFrom, LocalDateTime bTo) {
+        LocalDateTime aEnd = aTo == null ? LocalDateTime.MAX : aTo;
+        LocalDateTime bEnd = bTo == null ? LocalDateTime.MAX : bTo;
+        return !aEnd.isBefore(bFrom) && !bEnd.isBefore(aFrom);
+    }
+
+    private static boolean sameText(String a, String b) {
+        return a != null && b != null && a.trim().equalsIgnoreCase(b.trim());
+    }
+
+    public List<Room> listAllRooms() {
+        try {
+            return new RoomDAO().findRoomsOrdered(false);
+        } catch (SQLException e) {
+            throw new ServiceException("Không tải danh sách phòng: " + e.getMessage(), e);
+        }
+    }
+
+    public List<RoomAsset> listRoomAssetDetails(String assetId) {
+        try {
+            return roomAssetDAO.findRoomDetailsByAssetId(assetId);
+        } catch (SQLException e) {
+            throw new ServiceException("Không tải chi tiết tài sản theo phòng: " + e.getMessage(), e);
         }
     }
 
@@ -589,6 +761,7 @@ public class AdministrationService {
                     throw new ServiceException("Không cập nhật được tài sản.");
                 }
             }
+            roomAssetDAO.replaceRoomDetails(a.getAssetId(), a.getRoomAssignments());
         } catch (SQLException e) {
             throw new ServiceException("Lỗi lưu tài sản: " + e.getMessage(), e);
         }
@@ -613,6 +786,14 @@ public class AdministrationService {
         }
         if (a.getConditionStatus() == null || a.getConditionStatus().isBlank()) {
             throw new ServiceException("Chọn trạng thái tài sản.");
+        }
+        if (a.getRoomAssignments() == null || a.getRoomAssignments().isEmpty()) {
+            throw new ServiceException("Chọn ít nhất một phòng áp dụng tài sản.");
+        }
+        for (Integer amount : a.getRoomAssignments().values()) {
+            if (amount == null || amount <= 0) {
+                throw new ServiceException("Số lượng tài sản theo phòng phải lớn hơn 0.");
+            }
         }
     }
 }

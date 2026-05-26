@@ -42,4 +42,6 @@ public interface IRoomDAO {
     int updateRoom(String roomId, String roomName, String roomTypeId, String statusRoom, boolean isActive) throws SQLException;
 
     int updateRoomActive(String roomId, boolean isActive) throws SQLException;
+
+    int updateRoomsActiveByType(String roomTypeId, boolean isActive) throws SQLException;
 }

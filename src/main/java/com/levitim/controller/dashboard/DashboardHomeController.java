@@ -24,6 +24,7 @@ import javafx.scene.chart.XYChart;
 import javafx.scene.Cursor;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.effect.DropShadow;
@@ -98,6 +99,8 @@ public class DashboardHomeController {
     @FXML
     private VBox boxTopServices;
     @FXML
+    private ScrollPane scrollRoomTypeCards;
+    @FXML
     private javafx.scene.layout.FlowPane flowRoomTypeCards;
     @FXML
     private VBox boxCheckOuts;
@@ -124,7 +127,14 @@ public class DashboardHomeController {
             btnYear2025.setText(String.valueOf(chartYear - 1));
         }
         syncYearChipStyles();
+        if (scrollRoomTypeCards != null) {
+            scrollRoomTypeCards.viewportBoundsProperty().addListener((obs, oldBounds, newBounds) -> syncRoomTypeFlowWrapWidth());
+        }
         Platform.runLater(this::reloadSafely);
+    }
+
+    public void refresh() {
+        reloadSafely();
     }
 
     @FXML
@@ -149,7 +159,7 @@ public class DashboardHomeController {
         if (overlayRoomTypeDetails == null || type == null) {
             return;
         }
-        String name = type.getTypeName() != null ? type.getTypeName() : "Loại phòng";
+        String name = displayRoomTypeName(type.getTypeName());
         if (lblDashRoomTypeTitle != null) {
             lblDashRoomTypeTitle.setText(name.toUpperCase(Locale.ROOT));
         }
@@ -309,11 +319,7 @@ public class DashboardHomeController {
             lblKpiOccupancy.setText("%.1f %%".formatted(s.occupancyPercent()));
             fitKpiValue(lblKpiOccupancy);
         }
-        applyPctBadgeLong(
-                lblBadgeOccupancy,
-                s.reservationDetailsBookedInChartYear(),
-                s.reservationDetailsBookedInChartPrevYear()
-        );
+        applyRatePointBadge(lblBadgeOccupancy, s.occupancyPercent(), s.occupancyPrevYearPercent());
     }
 
     private void bindFbKpi(DashboardSnapshot s) {
@@ -357,6 +363,20 @@ public class DashboardHomeController {
         String sign = pct >= 0 ? "+" : "";
         String cls = pct >= 0 ? "badge-green" : "badge-red";
         styleBadge(lbl, cls, sign + pct + "%");
+    }
+
+    private void applyRatePointBadge(Label lbl, double cur, double prev) {
+        if (lbl == null) {
+            return;
+        }
+        if (prev <= 0.0) {
+            styleBadgeNeutral(lbl, "-");
+            return;
+        }
+        double diff = Math.round((cur - prev) * 10.0) / 10.0;
+        String sign = diff >= 0 ? "+" : "";
+        String cls = diff >= 0 ? "badge-green" : "badge-red";
+        styleBadge(lbl, cls, sign + String.format(Locale.ROOT, "%.1f", diff) + "%");
     }
 
     private static void styleBadgeNeutral(Label lbl, String text) {
@@ -563,8 +583,6 @@ public class DashboardHomeController {
             row.setStyle("-fx-background-color: #f8fafc; -fx-background-radius: 10; -fx-border-color: #e2e8f0; -fx-border-radius: 10;");
             HBox topLine = new HBox(8);
             topLine.setAlignment(Pos.CENTER_LEFT);
-            Label rank = new Label("#" + (i + 1));
-            rank.setStyle("-fx-font-size: 11px; -fx-font-weight: 900; -fx-text-fill: #4f46e5; -fx-background-color: #eef2ff; -fx-background-radius: 999; -fx-padding: 3 7;");
             Label name = new Label(r.descriptionText() != null ? r.descriptionText() : "—");
             name.setWrapText(true);
             name.setStyle("-fx-text-fill: #334155; -fx-font-size: 12px; -fx-font-weight: 800;");
@@ -573,7 +591,7 @@ public class DashboardHomeController {
             Label rev = new Label(vnd.format(nz(r.totalAmount())) + "đ");
             rev.setAlignment(Pos.CENTER_RIGHT);
             rev.setStyle("-fx-font-weight: 900; -fx-text-fill: #0f172a; -fx-font-size: 12px;");
-            topLine.getChildren().addAll(rank, name, rev);
+            topLine.getChildren().addAll(name, rev);
             StackPane barTrack = new StackPane();
             barTrack.setMinHeight(7);
             barTrack.setMaxHeight(7);
@@ -617,11 +635,18 @@ public class DashboardHomeController {
         if (flowRoomTypeCards == null) {
             return;
         }
+        double viewportWidth = scrollRoomTypeCards != null
+                ? scrollRoomTypeCards.getViewportBounds().getWidth()
+                : 0;
         javafx.scene.Node parent = flowRoomTypeCards.getParent();
-        if (parent instanceof Region reg && reg.getWidth() > 80) {
-            double wrap = Math.min(704, Math.max(520, reg.getWidth() - 24));
+        if (viewportWidth <= 80 && parent instanceof Region reg) {
+            viewportWidth = reg.getWidth();
+        }
+        if (viewportWidth > 80) {
+            double wrap = Math.max(520, viewportWidth - 24);
             flowRoomTypeCards.setPrefWrapLength(wrap);
-            double cardWidth = Math.max(244, (wrap - 16) / 2.0);
+            int columns = wrap >= 820 ? 3 : 2;
+            double cardWidth = Math.max(244, (wrap - (columns - 1) * 16) / columns);
             for (Node node : flowRoomTypeCards.getChildren()) {
                 if (node instanceof Region card) {
                     card.setPrefWidth(cardWidth);
@@ -642,7 +667,7 @@ public class DashboardHomeController {
         card.setMinWidth(244);
         card.setMaxWidth(344);
 
-        Label title = new Label(r.getTypeName() != null ? r.getTypeName() : "Loại phòng");
+        Label title = new Label(displayRoomTypeName(r.getTypeName()));
         title.getStyleClass().add("room-type-name");
         title.setWrapText(true);
 
@@ -657,6 +682,11 @@ public class DashboardHomeController {
 
         card.getChildren().addAll(title, occupancy, hourly, nightly);
         return card;
+    }
+
+    private static String displayRoomTypeName(String raw) {
+        String name = raw != null && !raw.isBlank() ? raw.trim() : "Loại phòng";
+        return name.replaceAll("(?i)\\s*\\([^)]*king[^)]*\\)", "").trim();
     }
 
     private void fillTodayMovementLists() {
@@ -687,7 +717,7 @@ public class DashboardHomeController {
         }
         if (boxCheckIns != null) {
             if (checkIns.isEmpty()) {
-                Label empty = new Label("Không có check-in hôm nay.");
+                Label empty = new Label("Không có lượt nhận phòng hôm nay.");
                 empty.getStyleClass().add("sub-text");
                 boxCheckIns.getChildren().add(empty);
             } else {
@@ -698,7 +728,7 @@ public class DashboardHomeController {
         }
         if (boxCheckOuts != null) {
             if (checkOuts.isEmpty()) {
-                Label empty = new Label("Không có check-out hôm nay.");
+                Label empty = new Label("Không có lượt trả phòng hôm nay.");
                 empty.getStyleClass().add("sub-text");
                 boxCheckOuts.getChildren().add(empty);
             } else {

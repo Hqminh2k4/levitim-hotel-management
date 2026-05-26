@@ -42,8 +42,9 @@ public class DepositReceiptDAO implements IDepositReceiptDAO {
                 FROM GuestDetail gd
                 INNER JOIN Guest g ON g.guestId = gd.guestId
                 WHERE gd.reservationId = rd.reservationId
-                  AND (gd.detailId = rd.detailId OR gd.detailId IS NULL)
-                ORDER BY CASE WHEN gd.guestRole = 'LEADER' THEN 0 ELSE 1 END, gd.guestDetailId
+                ORDER BY CASE WHEN gd.guestRole = 'LEADER' THEN 0 ELSE 1 END,
+                         CASE WHEN gd.detailId = rd.detailId OR gd.detailId IS NULL THEN 0 ELSE 1 END,
+                         gd.guestDetailId
             ) rep
             LEFT JOIN DepositReceipt dr ON dr.reservationDetailId = rd.detailId
             WHERE rd.statusRD <> 'Cancelled'
@@ -59,14 +60,17 @@ public class DepositReceiptDAO implements IDepositReceiptDAO {
             """;
 
     private static final String INSERT_DEPOSIT_RECEIPT = """
-            INSERT INTO DepositReceipt (receiptId, staffId, reservationDetailId, depositAmount, paymentTime, paymentMethod, remarks)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO DepositReceipt (receiptId, staffId, shiftRecordId, reservationDetailId, depositAmount, paymentTime, paymentMethod, remarks)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
     private static final String RESERVATION_PAYMENT_READY = """
             SELECT
                 COALESCE(SUM(CASE WHEN statusRD <> 'Cancelled' THEN 1 ELSE 0 END), 0) AS nActive,
-                COALESCE(SUM(CASE WHEN statusRD <> 'Cancelled' AND statusRD <> 'CheckedOut' THEN 1 ELSE 0 END), 0) AS nNotCheckedOut
+                COALESCE(SUM(CASE
+                    WHEN statusRD <> 'Cancelled'
+                     AND statusRD NOT IN ('CheckedOut', 'NoShow')
+                    THEN 1 ELSE 0 END), 0) AS nNotTerminal
             FROM ReservationDetail
             WHERE reservationId = ?
             """;
@@ -112,8 +116,8 @@ public class DepositReceiptDAO implements IDepositReceiptDAO {
                     return false;
                 }
                 int nActive = rs.getInt("nActive");
-                int nNotCheckedOut = rs.getInt("nNotCheckedOut");
-                return nActive > 0 && nNotCheckedOut == 0;
+                int nNotTerminal = rs.getInt("nNotTerminal");
+                return nActive > 0 && nNotTerminal == 0;
             }
         }
     }
@@ -121,6 +125,7 @@ public class DepositReceiptDAO implements IDepositReceiptDAO {
     @Override
     public void insertDepositReceipt(String receiptId,
                                      String staffId,
+                                     String shiftRecordId,
                                      String reservationDetailId,
                                      BigDecimal depositAmount,
                                      boolean bankTransfer,
@@ -130,11 +135,12 @@ public class DepositReceiptDAO implements IDepositReceiptDAO {
              PreparedStatement ps = conn.prepareStatement(INSERT_DEPOSIT_RECEIPT)) {
             ps.setString(1, receiptId);
             ps.setString(2, staffId);
-            ps.setString(3, reservationDetailId);
-            ps.setBigDecimal(4, depositAmount);
-            ps.setTimestamp(5, Timestamp.valueOf(paymentTime != null ? paymentTime : LocalDateTime.now()));
-            ps.setBoolean(6, bankTransfer);
-            ps.setString(7, remarks);
+            ps.setString(3, shiftRecordId);
+            ps.setString(4, reservationDetailId);
+            ps.setBigDecimal(5, depositAmount);
+            ps.setTimestamp(6, Timestamp.valueOf(paymentTime != null ? paymentTime : LocalDateTime.now()));
+            ps.setBoolean(7, bankTransfer);
+            ps.setString(8, remarks);
             ps.executeUpdate();
         }
     }

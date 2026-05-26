@@ -3,10 +3,12 @@ package com.levitim.dao.impl;
 import com.levitim.config.DatabaseConnection;
 import com.levitim.dao.interfaces.IDocumentLookupDAO;
 import com.levitim.dto.document.DocumentDepositReceiptRow;
+import com.levitim.dto.document.DocumentExpenseVoucherRow;
 import com.levitim.dto.document.DocumentRefundReceiptRow;
 import com.levitim.dto.document.DocumentReservationLookupRow;
 import com.levitim.dto.document.DocumentRoomChangeRow;
 import com.levitim.dto.document.DocumentStayExtensionRow;
+import com.levitim.dto.document.DocumentSurchargeRow;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -341,6 +343,164 @@ public class DocumentLookupDAO implements IDocumentLookupDAO {
                             toLdt(rs.getTimestamp("refundDate")),
                             bank ? "Chuyển khoản" : "Tiền mặt",
                             rs.getString("staffId")
+                    ));
+                }
+            }
+        }
+        return out;
+    }
+
+    @Override
+    public List<DocumentSurchargeRow> searchSurcharges(
+            String anyCodeContains,
+            LocalDate fromDateOrNull,
+            LocalDate toDateOrNull
+    ) throws SQLException {
+        String q = norm(anyCodeContains);
+        String like = likePat(anyCodeContains);
+        boolean useFrom = fromDateOrNull != null;
+        boolean useTo = toDateOrNull != null;
+        String sql = """
+                SELECT TOP 400
+                    sr.surchargeId, sr.reservationDetailId, rd.reservationId,
+                    sr.createdAt, sr.createdByStaffId, sr.remarks,
+                    COALESCE(t.timeLineCount, 0) AS timeLineCount,
+                    COALESCE(d.damageLineCount, 0) AS damageLineCount,
+                    COALESCE(rd.actualRentalPrice, 0) * COALESCE(t.penaltyPercentTotal, 0) / 100.0 AS timeAmount,
+                    COALESCE(d.damageAmount, 0) AS damageAmount,
+                    COALESCE(rd.actualRentalPrice, 0) * COALESCE(t.penaltyPercentTotal, 0) / 100.0
+                        + COALESCE(d.damageAmount, 0) AS totalAmount
+                FROM SurchargeRecord sr
+                INNER JOIN ReservationDetail rd ON rd.detailId = sr.reservationDetailId
+                OUTER APPLY (
+                    SELECT COUNT(*) AS timeLineCount,
+                           SUM(COALESCE(tsd.penaltyPercentage, 0)) AS penaltyPercentTotal
+                    FROM TimeSurchargeDetail tsd
+                    WHERE tsd.surchargeId = sr.surchargeId
+                ) t
+                OUTER APPLY (
+                    SELECT COUNT(*) AS damageLineCount,
+                           SUM(COALESCE(dsd.quantity, 0) * COALESCE(dsd.unitPrice, 0)) AS damageAmount
+                    FROM DamageSurchargeDetail dsd
+                    WHERE dsd.surchargeId = sr.surchargeId
+                ) d
+                WHERE (? = '' OR sr.surchargeId LIKE ? OR sr.reservationDetailId LIKE ? OR rd.reservationId LIKE ?)
+                  AND (? = 0 OR CAST(sr.createdAt AS DATE) >= ?)
+                  AND (? = 0 OR CAST(sr.createdAt AS DATE) <= ?)
+                ORDER BY sr.createdAt DESC
+                """;
+        List<DocumentSurchargeRow> out = new ArrayList<>();
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            int i = 1;
+            ps.setString(i++, q);
+            ps.setString(i++, like);
+            ps.setString(i++, like);
+            ps.setString(i++, like);
+            ps.setInt(i++, useFrom ? 1 : 0);
+            if (useFrom) {
+                ps.setDate(i++, Date.valueOf(fromDateOrNull));
+            } else {
+                ps.setDate(i++, null);
+            }
+            ps.setInt(i++, useTo ? 1 : 0);
+            if (useTo) {
+                ps.setDate(i++, Date.valueOf(toDateOrNull));
+            } else {
+                ps.setDate(i++, null);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add(new DocumentSurchargeRow(
+                            rs.getString("surchargeId"),
+                            rs.getString("reservationDetailId"),
+                            rs.getString("reservationId"),
+                            toLdt(rs.getTimestamp("createdAt")),
+                            rs.getString("createdByStaffId"),
+                            rs.getInt("timeLineCount"),
+                            rs.getInt("damageLineCount"),
+                            nz(rs.getBigDecimal("timeAmount")),
+                            nz(rs.getBigDecimal("damageAmount")),
+                            nz(rs.getBigDecimal("totalAmount")),
+                            rs.getString("remarks")
+                    ));
+                }
+            }
+        }
+        return out;
+    }
+
+    @Override
+    public List<DocumentExpenseVoucherRow> searchExpenseVouchers(
+            String anyCodeContains,
+            String approvalStatusOrBlank,
+            LocalDate fromDateOrNull,
+            LocalDate toDateOrNull
+    ) throws SQLException {
+        String q = norm(anyCodeContains);
+        String like = likePat(anyCodeContains);
+        String status = norm(approvalStatusOrBlank);
+        boolean useFrom = fromDateOrNull != null;
+        boolean useTo = toDateOrNull != null;
+        String sql = """
+                SELECT TOP 400
+                    ev.voucherId, ev.shiftRecordId, sr.staffId AS requesterStaffId,
+                    requester.fullName AS requesterName, ev.expenseAmount, ev.expenseDate, ev.remarks,
+                    ev.approvalStatus, ev.approvedByStaffId, approver.fullName AS approvedByName,
+                    ev.approvedAt, ev.approvalRemarks
+                FROM ExpenseVoucher ev
+                LEFT JOIN ShiftRecord sr ON sr.recordId = ev.shiftRecordId
+                LEFT JOIN Staff requester ON requester.staffId = sr.staffId
+                LEFT JOIN Staff approver ON approver.staffId = ev.approvedByStaffId
+                WHERE ev.approvalStatus IN ('Approved', 'Rejected')
+                  AND (? = '' OR ev.approvalStatus = ?)
+                  AND (? = '' OR ev.voucherId LIKE ? OR ev.shiftRecordId LIKE ?
+                       OR sr.staffId LIKE ? OR requester.fullName LIKE ?
+                       OR ev.approvedByStaffId LIKE ? OR approver.fullName LIKE ?)
+                  AND (? = 0 OR CAST(ev.expenseDate AS DATE) >= ?)
+                  AND (? = 0 OR CAST(ev.expenseDate AS DATE) <= ?)
+                ORDER BY ev.expenseDate DESC, ev.voucherId DESC
+                """;
+        List<DocumentExpenseVoucherRow> out = new ArrayList<>();
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            int i = 1;
+            ps.setString(i++, status);
+            ps.setString(i++, status);
+            ps.setString(i++, q);
+            ps.setString(i++, like);
+            ps.setString(i++, like);
+            ps.setString(i++, like);
+            ps.setString(i++, like);
+            ps.setString(i++, like);
+            ps.setString(i++, like);
+            ps.setInt(i++, useFrom ? 1 : 0);
+            if (useFrom) {
+                ps.setDate(i++, Date.valueOf(fromDateOrNull));
+            } else {
+                ps.setDate(i++, null);
+            }
+            ps.setInt(i++, useTo ? 1 : 0);
+            if (useTo) {
+                ps.setDate(i++, Date.valueOf(toDateOrNull));
+            } else {
+                ps.setDate(i++, null);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add(new DocumentExpenseVoucherRow(
+                            rs.getString("voucherId"),
+                            rs.getString("shiftRecordId"),
+                            rs.getString("requesterStaffId"),
+                            rs.getString("requesterName"),
+                            nz(rs.getBigDecimal("expenseAmount")),
+                            toLdt(rs.getTimestamp("expenseDate")),
+                            rs.getString("remarks"),
+                            rs.getString("approvalStatus"),
+                            rs.getString("approvedByStaffId"),
+                            rs.getString("approvedByName"),
+                            toLdt(rs.getTimestamp("approvedAt")),
+                            rs.getString("approvalRemarks")
                     ));
                 }
             }

@@ -18,6 +18,8 @@ public class InvoiceDetail {
     private LocalDateTime chargeStartTime;
     private LocalDateTime chargeEndTime;
     private String remarks;
+    private String roomId;
+    private String roomName;
 
     public InvoiceDetail() {
     }
@@ -149,5 +151,21 @@ public class InvoiceDetail {
 
     public void setRemarks(String remarks) {
         this.remarks = remarks;
+    }
+
+    public String getRoomId() {
+        return roomId;
+    }
+
+    public void setRoomId(String roomId) {
+        this.roomId = roomId;
+    }
+
+    public String getRoomName() {
+        return roomName;
+    }
+
+    public void setRoomName(String roomName) {
+        this.roomName = roomName;
     }
 }

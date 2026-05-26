@@ -3,6 +3,7 @@ package com.levitim.controller.shell;
 import com.levitim.app.MainApp;
 import com.levitim.config.ViewRoutes;
 import com.levitim.controller.admin.AccountListController;
+import com.levitim.controller.auth.LoginController;
 import com.levitim.controller.admin.PromoCatalogController;
 import com.levitim.controller.admin.ServiceCatalogController;
 import com.levitim.controller.admin.SurchargeHubController;
@@ -11,10 +12,16 @@ import com.levitim.controller.admin.StaffListController;
 import com.levitim.controller.admin.StatisticsDashboardController;
 import com.levitim.controller.booking.BookingController;
 import com.levitim.controller.customer.CustomerListController;
+import com.levitim.controller.dashboard.DashboardHomeController;
+import com.levitim.controller.reception.ReceptionistDashboardController;
+import com.levitim.dao.impl.ExpenseVoucherDAO;
+import com.levitim.entities.ExpenseVoucher;
 import com.levitim.entities.Staff;
 import com.levitim.entities.UserAccount;
 import com.levitim.services.AuthService;
 import com.levitim.services.impl.AdministrationService;
+import com.levitim.services.impl.LocalNotificationServer;
+import com.levitim.services.impl.ReceptionistService;
 import com.levitim.utils.ModalUtils;
 import com.levitim.utils.BookingGuestPickerContext;
 import com.levitim.utils.SessionManager;
@@ -32,16 +39,29 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.PasswordField;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Rectangle;
 import javafx.util.Duration;
 
+import javax.mail.MessagingException;
+import java.awt.Desktop;
+import java.math.BigDecimal;
 import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -55,9 +75,6 @@ public class MainShellController {
     public static MainShellController getInstance() {
         return instance;
     }
-
-    @FXML
-    private VBox menuContainer;
     @FXML
     private StackPane contentArea;
     @FXML
@@ -76,6 +93,34 @@ public class MainShellController {
     private PasswordField txtConfirmPass;
     @FXML
     private Label lblClock;
+    @FXML
+    private StackPane notificationBell;
+    @FXML
+    private Label lblNotificationBadge;
+    @FXML
+    private VBox chatPanel;
+    @FXML
+    private StackPane chatFloatingButton;
+    @FXML
+    private Label lblChatBadge;
+    @FXML
+    private Label lblChatStatus;
+    @FXML
+    private ScrollPane chatScrollPane;
+    @FXML
+    private VBox chatThreadsBox;
+    @FXML
+    private VBox chatMessagesBox;
+    @FXML
+    private TextField txtChatMessage;
+    @FXML
+    private StackPane expenseOverlay;
+    @FXML
+    private TextField txtExpenseAmount;
+    @FXML
+    private TextArea txtExpenseRemarks;
+    @FXML
+    private Label lblExpenseStatus;
 
     @FXML
     private Button btnDashboard;
@@ -128,6 +173,8 @@ public class MainShellController {
     @FXML
     private Button btnDocument;
     @FXML
+    private Button btnExpenseRequest;
+    @FXML
     private Button btnPromo;
     @FXML
     private Button btnStat;
@@ -138,12 +185,23 @@ public class MainShellController {
 
     private Button currentActiveBtn;
     private ContextMenu profileMenu;
+    private ContextMenu notificationMenu;
     private final Map<String, Parent> viewCache = new HashMap<>();
     private final Map<String, Object> controllerCache = new HashMap<>();
     private final AuthService authService = new AuthService();
     private final AdministrationService adminService = new AdministrationService();
+    private final ReceptionistService receptionistService = new ReceptionistService();
     private boolean sidebarCollapsed = false;
     private boolean currentUserReceptionist = false;
+    private boolean currentUserManager = false;
+    private long renderedChatRevision = -1;
+    private int unreadChatCount = 0;
+    private String activeChatConversationId;
+    private double chatDragParentX;
+    private double chatDragParentY;
+    private double chatButtonStartLeft;
+    private double chatButtonStartTop;
+    private boolean chatDragged;
 
     @FXML
     public void initialize() {
@@ -153,16 +211,26 @@ public class MainShellController {
         contentClip.widthProperty().bind(contentArea.widthProperty());
         contentClip.heightProperty().bind(contentArea.heightProperty());
         contentArea.setClip(contentClip);
+        if (expenseOverlay != null) {
+            expenseOverlay.managedProperty().bind(expenseOverlay.visibleProperty());
+        }
+        if (chatPanel != null) {
+            chatPanel.managedProperty().bind(chatPanel.visibleProperty());
+        }
+        setupDraggableChatButton();
 
         UserAccount currentUser = SessionManager.getInstance().getCurrentUser();
         if (currentUser != null) {
             lblUserName.setText(currentUser.getRoleName() + " — " + currentUser.getUsername());
+            configureLocalNotificationIdentity(currentUser);
             applyRoleBasedMenuVisibility(currentUser);
         }
 
         currentActiveBtn = btnDashboard;
         setupProfileMenu();
+        setupNotificationMenu();
         startRealtimeClock();
+        startNotificationPolling();
         loadContent(currentUserReceptionist ? ViewRoutes.RECEPTION_DASHBOARD : ViewRoutes.DASHBOARD_HOME);
         // LoginLoadingController already preloads module views before opening main shell.
         // Running a second warmup here reloads the same heavy screens and causes UI jank.
@@ -210,6 +278,7 @@ public class MainShellController {
                 hideMenuButtons(btnReceptionShiftSchedule, btnReceptionRoom);
             }
             if (manager) {
+                currentUserManager = true;
                 hideMenuButtons(btnReceptionShiftSchedule, btnReceptionRoom);
                 hideMenuGroup(btnBooking, bookingSubMenu);
                 hideMenuGroup(btnStayManagement, staySubMenu);
@@ -217,6 +286,24 @@ public class MainShellController {
         } catch (Exception ignored) {
             // non-fatal
         }
+        if (user.getRoleName() != null && user.getRoleName().toLowerCase().contains("admin")) {
+            currentUserManager = true;
+        }
+    }
+
+    private void configureLocalNotificationIdentity(UserAccount user) {
+        String staffPosition = "";
+        try {
+            if (user.getStaffId() != null && !user.getStaffId().isBlank()) {
+                Staff staff = adminService.findStaffById(user.getStaffId());
+                if (staff != null && staff.getStaffPosition() != null) {
+                    staffPosition = staff.getStaffPosition();
+                }
+            }
+        } catch (Exception ignored) {
+            // Identity is best-effort; roleName still lets ADMIN accounts receive manager notifications.
+        }
+        LocalNotificationServer.getInstance().setIdentity(user.getUsername(), user.getRoleName(), staffPosition);
     }
 
     private boolean isReceptionistPosition(String value) {
@@ -314,6 +401,22 @@ public class MainShellController {
         itemLogout.setOnAction(e -> {
             boolean confirm = ModalUtils.showConfirmation("Xác nhận", "Đăng xuất khỏi hệ thống?");
             if (confirm) {
+                // Hỏi lưu mật khẩu
+                UserAccount user = SessionManager.getInstance().getCurrentUser();
+                String password = SessionManager.getInstance().getCurrentPassword();
+                if (user != null && password != null && !password.isEmpty()) {
+                    boolean savePass = ModalUtils.showSavePasswordConfirmation();
+                    if (savePass) {
+                        LoginController.saveCredentials(user.getUsername(), password);
+                    } else {
+                        LoginController.clearCredentials();
+                    }
+                } else {
+                    LoginController.clearCredentials();
+                }
+
+                viewCache.clear();
+                controllerCache.clear();
                 SessionManager.getInstance().logout();
                 try {
                     MainApp.setRoot(ViewRoutes.LOGIN, "LeViTiM Hotel — Sign in", 1050, 700);
@@ -326,9 +429,212 @@ public class MainShellController {
         profileMenu.getItems().addAll(itemChangePass, itemProfile, itemLogout);
     }
 
+    private void setupNotificationMenu() {
+        notificationMenu = new ContextMenu();
+        notificationMenu.getStyleClass().add("profile-dropdown");
+        refreshNotificationMenu();
+    }
+
+    private void startNotificationPolling() {
+        updateNotificationBadge();
+        updateChatPanel(false);
+        Timeline notificationTimeline = new Timeline(new KeyFrame(Duration.seconds(2), e -> {
+            updateNotificationBadge();
+            updateChatPanel(false);
+        }));
+        notificationTimeline.setCycleCount(Animation.INDEFINITE);
+        notificationTimeline.play();
+    }
+
+    private void updateNotificationBadge() {
+        if (lblNotificationBadge == null) {
+            return;
+        }
+        long unread = LocalNotificationServer.getInstance().unreadCount();
+        lblNotificationBadge.setText(unread > 99 ? "99+" : Long.toString(unread));
+        lblNotificationBadge.setVisible(unread > 0);
+        lblNotificationBadge.setManaged(unread > 0);
+    }
+
+    private void refreshNotificationMenu() {
+        if (notificationMenu == null) {
+            return;
+        }
+        notificationMenu.getItems().clear();
+        var items = LocalNotificationServer.getInstance().latest();
+        if (items.isEmpty()) {
+            MenuItem empty = new MenuItem("Chưa có thông báo");
+            empty.setDisable(true);
+            notificationMenu.getItems().add(empty);
+            return;
+        }
+        int count = Math.min(8, items.size());
+        for (int i = 0; i < count; i++) {
+            LocalNotificationServer.Notification n = items.get(i);
+            MenuItem item = new MenuItem(n.title() + "\n" + n.message() + "\n" + n.createdAt());
+            item.setDisable(true);
+            notificationMenu.getItems().add(item);
+        }
+        notificationMenu.getItems().add(new SeparatorMenuItem());
+        MenuItem markRead = new MenuItem("Đánh dấu đã đọc");
+        markRead.setOnAction(e -> {
+            LocalNotificationServer.getInstance().markAllRead();
+            updateNotificationBadge();
+            refreshNotificationMenu();
+        });
+        notificationMenu.getItems().add(markRead);
+    }
+
     @FXML
     public void handleCloseChangePass(ActionEvent event) {
         overlayPane.setVisible(false);
+    }
+
+    private void showExpenseRequestOverlay() {
+        if (txtExpenseAmount != null) {
+            txtExpenseAmount.clear();
+        }
+        if (txtExpenseRemarks != null) {
+            txtExpenseRemarks.clear();
+        }
+        if (lblExpenseStatus != null) {
+            lblExpenseStatus.setText("Nhập số tiền và nội dung cần quản lý phê duyệt.");
+        }
+        if (expenseOverlay != null) {
+            expenseOverlay.setVisible(true);
+            expenseOverlay.toFront();
+        }
+    }
+
+    @FXML
+    public void handleCloseExpenseRequest(ActionEvent event) {
+        if (expenseOverlay != null) {
+            expenseOverlay.setVisible(false);
+        }
+    }
+
+    @FXML
+    public void handleSubmitExpenseRequest(ActionEvent event) {
+        UserAccount currentUser = SessionManager.getInstance().getCurrentUser();
+        if (currentUser == null || currentUser.getStaffId() == null || currentUser.getStaffId().isBlank()) {
+            ModalUtils.showError("Yêu cầu chi tiền", "Không tìm thấy nhân viên đăng nhập.");
+            return;
+        }
+        try {
+            BigDecimal amount = parseMoney(txtExpenseAmount != null ? txtExpenseAmount.getText() : null);
+            String voucherId = receptionistService.submitExpenseRequest(
+                    currentUser.getStaffId(),
+                    amount,
+                    txtExpenseRemarks != null ? txtExpenseRemarks.getText() : null);
+            if (lblExpenseStatus != null) {
+                lblExpenseStatus.setText("Đã ghi " + voucherId + " và gửi thư cho quản lý phê duyệt.");
+            }
+            ModalUtils.showInfo("Yêu cầu chi tiền", "Đã gửi yêu cầu và ghi nhận phiếu chi " + voucherId + ".");
+            if (currentUserReceptionist) {
+                loadContent(ViewRoutes.RECEPTION_DASHBOARD);
+                Object c = controllerCache.get(ViewRoutes.RECEPTION_DASHBOARD);
+                if (c instanceof ReceptionistDashboardController r) {
+                    r.refresh();
+                }
+            }
+        } catch (MessagingException ex) {
+            ModalUtils.showError("Gửi thư quản lý", ex.getMessage());
+        } catch (RuntimeException ex) {
+            ModalUtils.showError("Yêu cầu chi tiền", ex.getMessage());
+        }
+    }
+
+    private static BigDecimal parseMoney(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return BigDecimal.ZERO;
+        }
+        String digits = raw.replaceAll("[^0-9]", "");
+        return digits.isBlank() ? BigDecimal.ZERO : new BigDecimal(digits);
+    }
+
+    private void showExpenseApprovalDialog() {
+        try {
+            List<ExpenseVoucher> pending = new ExpenseVoucherDAO().findPendingApproval();
+            VBox list = new VBox(10);
+            list.setStyle("-fx-padding: 14;");
+            if (pending.isEmpty()) {
+                Label empty = new Label("Không có yêu cầu chi tiền đang chờ duyệt.");
+                empty.setStyle("-fx-text-fill: #64748b; -fx-font-weight: 800;");
+                list.getChildren().add(empty);
+            } else {
+                for (ExpenseVoucher voucher : pending) {
+                    list.getChildren().add(expenseApprovalRow(voucher));
+                }
+            }
+            ScrollPane scroll = new ScrollPane(list);
+            scroll.setFitToWidth(true);
+            scroll.setPrefViewportWidth(620);
+            scroll.setPrefViewportHeight(420);
+            javafx.scene.control.Dialog<Void> dialog = new javafx.scene.control.Dialog<>();
+            dialog.setTitle("Duyệt yêu cầu chi tiền");
+            dialog.getDialogPane().setContent(scroll);
+            dialog.getDialogPane().getButtonTypes().add(javafx.scene.control.ButtonType.CLOSE);
+            dialog.showAndWait();
+        } catch (SQLException ex) {
+            ModalUtils.showError("Phiếu chi", "Không tải được danh sách chờ duyệt: " + ex.getMessage());
+        }
+    }
+
+    private Node expenseApprovalRow(ExpenseVoucher voucher) {
+        VBox box = new VBox(8);
+        box.setStyle("-fx-background-color: white; -fx-border-color: #dbeafe; -fx-border-radius: 10; -fx-background-radius: 10; -fx-padding: 12;");
+        Label title = new Label(voucher.getVoucherId() + " - " + formatPlainMoney(voucher.getExpenseAmount()));
+        title.setStyle("-fx-font-weight: 900; -fx-text-fill: #0f172a; -fx-font-size: 14px;");
+        Label meta = new Label("Ca: " + nzText(voucher.getShiftRecordId()) + " | Gửi lúc: " + (voucher.getExpenseDate() == null ? "-" : voucher.getExpenseDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))));
+        meta.setStyle("-fx-text-fill: #64748b; -fx-font-weight: 700;");
+        Label remarks = new Label(nzText(voucher.getRemarks()));
+        remarks.setWrapText(true);
+        remarks.setStyle("-fx-text-fill: #334155;");
+        TextField approvalRemarks = new TextField();
+        approvalRemarks.setPromptText("Ghi chú duyệt/từ chối...");
+        approvalRemarks.getStyleClass().add("modern-input");
+        Button approve = new Button("Duyệt");
+        approve.getStyleClass().add("primary-btn");
+        Button reject = new Button("Từ chối");
+        reject.getStyleClass().add("secondary-btn");
+        approve.setOnAction(e -> approveExpense(voucher, approvalRemarks.getText(), true, box));
+        reject.setOnAction(e -> approveExpense(voucher, approvalRemarks.getText(), false, box));
+        HBox actions = new HBox(10, approvalRemarks, approve, reject);
+        actions.setAlignment(Pos.CENTER_RIGHT);
+        HBox.setHgrow(approvalRemarks, javafx.scene.layout.Priority.ALWAYS);
+        box.getChildren().addAll(title, meta, remarks, actions);
+        return box;
+    }
+
+    private void approveExpense(ExpenseVoucher voucher, String remarks, boolean approve, Node row) {
+        UserAccount currentUser = SessionManager.getInstance().getCurrentUser();
+        if (currentUser == null || currentUser.getStaffId() == null || currentUser.getStaffId().isBlank()) {
+            ModalUtils.showError("Phiếu chi", "Không tìm thấy nhân viên quản lý đang đăng nhập.");
+            return;
+        }
+        try {
+            if (approve) {
+                receptionistService.approveExpenseVoucher(voucher.getVoucherId(), currentUser.getStaffId(), remarks);
+            } else {
+                receptionistService.rejectExpenseVoucher(voucher.getVoucherId(), currentUser.getStaffId(), remarks);
+            }
+            row.setDisable(true);
+            row.setOpacity(0.55);
+            ModalUtils.showInfo("Phiếu chi", approve ? "Đã duyệt phiếu chi." : "Đã từ chối phiếu chi.");
+        } catch (RuntimeException ex) {
+            ModalUtils.showError("Phiếu chi", ex.getMessage());
+        }
+    }
+
+    private static String formatPlainMoney(BigDecimal value) {
+        if (value == null) {
+            return "0đ";
+        }
+        return String.format("%,.0fđ", value);
+    }
+
+    private static String nzText(String value) {
+        return value == null || value.isBlank() ? "-" : value.trim();
     }
 
     @FXML
@@ -356,6 +662,17 @@ public class MainShellController {
             authService.changePassword(currentUser.getUsername(), oldP, newP);
             ModalUtils.showInfo("Thành công", "Mật khẩu đã được đổi. Vui lòng đăng nhập lại.");
             overlayPane.setVisible(false);
+
+            // Hỏi lưu mật khẩu mới
+            boolean savePass = ModalUtils.showSavePasswordConfirmation();
+            if (savePass) {
+                LoginController.saveCredentials(currentUser.getUsername(), newP);
+            } else {
+                LoginController.clearCredentials();
+            }
+
+            viewCache.clear();
+            controllerCache.clear();
             SessionManager.getInstance().logout();
             MainApp.setRoot(ViewRoutes.LOGIN, "LeViTiM Hotel — Sign in", 1050, 700);
         } catch (Exception ex) {
@@ -367,6 +684,237 @@ public class MainShellController {
     public void handleProfileClick(MouseEvent event) {
         Node source = (Node) event.getSource();
         profileMenu.show(source, javafx.geometry.Side.BOTTOM, 0, 10);
+    }
+
+    @FXML
+    public void handleNotificationClick(MouseEvent event) {
+        refreshNotificationMenu();
+        LocalNotificationServer.getInstance().markAllRead();
+        updateNotificationBadge();
+        Node source = (Node) event.getSource();
+        notificationMenu.show(source, javafx.geometry.Side.BOTTOM, 0, 10);
+    }
+
+    @FXML
+    public void handleToggleChat() {
+        if (chatDragged) {
+            chatDragged = false;
+            return;
+        }
+        toggleChatPanel();
+    }
+
+    private void setupDraggableChatButton() {
+        if (chatFloatingButton == null) {
+            return;
+        }
+        chatFloatingButton.setOnMousePressed(event -> {
+            javafx.geometry.Point2D p = chatFloatingButton.getParent().sceneToLocal(event.getSceneX(), event.getSceneY());
+            chatDragParentX = p.getX();
+            chatDragParentY = p.getY();
+            chatButtonStartLeft = currentStackLeft(chatFloatingButton);
+            chatButtonStartTop = currentStackTop(chatFloatingButton);
+            chatDragged = false;
+        });
+        chatFloatingButton.setOnMouseDragged(event -> {
+            javafx.geometry.Point2D p = chatFloatingButton.getParent().sceneToLocal(event.getSceneX(), event.getSceneY());
+            double dx = p.getX() - chatDragParentX;
+            double dy = p.getY() - chatDragParentY;
+            if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+                chatDragged = true;
+            }
+            double nextLeft = clamp(chatButtonStartLeft + dx, 12, chatFloatingButton.getParent().getLayoutBounds().getWidth() - 72);
+            double nextTop = clamp(chatButtonStartTop + dy, 12, chatFloatingButton.getParent().getLayoutBounds().getHeight() - 72);
+            StackPane.setAlignment(chatFloatingButton, Pos.TOP_LEFT);
+            StackPane.setMargin(chatFloatingButton, new javafx.geometry.Insets(nextTop, 0, 0, nextLeft));
+            moveChatPanelWithFloatingButton();
+        });
+        chatFloatingButton.setOnMouseReleased(event -> moveChatPanelWithFloatingButton());
+    }
+
+    private void moveChatPanelWithFloatingButton() {
+        if (chatPanel == null || chatFloatingButton == null) {
+            return;
+        }
+        StackPane.setAlignment(chatPanel, Pos.TOP_LEFT);
+        double left = currentStackLeft(chatFloatingButton);
+        double top = currentStackTop(chatFloatingButton);
+        double parentW = chatFloatingButton.getParent().getLayoutBounds().getWidth();
+        double parentH = chatFloatingButton.getParent().getLayoutBounds().getHeight();
+        double panelW = chatPanel.getPrefWidth() > 0 ? chatPanel.getPrefWidth() : 540;
+        double panelH = chatPanel.getMaxHeight() > 0 ? chatPanel.getMaxHeight() : 540;
+        double panelLeft = clamp(left - panelW + 56, 12, Math.max(12, parentW - panelW - 12));
+        double panelTop = clamp(top - panelH - 12, 12, Math.max(12, parentH - panelH - 12));
+        StackPane.setMargin(chatPanel, new javafx.geometry.Insets(panelTop, 0, 0, panelLeft));
+    }
+
+    private double currentStackLeft(Node node) {
+        javafx.geometry.Insets margin = StackPane.getMargin(node);
+        if (margin != null && StackPane.getAlignment(node) == Pos.TOP_LEFT) {
+            return margin.getLeft();
+        }
+        double parentW = node.getParent() == null ? 0 : node.getParent().getLayoutBounds().getWidth();
+        return Math.max(12, parentW - 84);
+    }
+
+    private double currentStackTop(Node node) {
+        javafx.geometry.Insets margin = StackPane.getMargin(node);
+        if (margin != null && StackPane.getAlignment(node) == Pos.TOP_LEFT) {
+            return margin.getTop();
+        }
+        double parentH = node.getParent() == null ? 0 : node.getParent().getLayoutBounds().getHeight();
+        return Math.max(12, parentH - 84);
+    }
+
+    private double clamp(double value, double min, double max) {
+        return Math.max(min, Math.min(value, max));
+    }
+
+    private void toggleChatPanel() {
+        if (chatPanel == null) {
+            return;
+        }
+        boolean next = !chatPanel.isVisible();
+        chatPanel.setVisible(next);
+        if (next) {
+            unreadChatCount = 0;
+            updateChatBadge();
+            updateChatPanel(true);
+            if (txtChatMessage != null) {
+                txtChatMessage.requestFocus();
+            }
+        }
+    }
+
+    @FXML
+    public void handleSendChatMessage(ActionEvent event) {
+        if (txtChatMessage == null) {
+            return;
+        }
+        String text = txtChatMessage.getText();
+        if (text == null || text.isBlank()) {
+            return;
+        }
+        UserAccount user = SessionManager.getInstance().getCurrentUser();
+        String sender = user != null && user.getUsername() != null && !user.getUsername().isBlank()
+                ? user.getUsername()
+                : "LeViTiM";
+        LocalNotificationServer chat = LocalNotificationServer.getInstance();
+        String targetConversation = activeChatConversationId == null || activeChatConversationId.isBlank()
+                ? chat.defaultChatConversationId()
+                : activeChatConversationId;
+        if (chat.groupChatId().equals(targetConversation)) {
+            chat.sendGroupChat(sender, text.trim());
+        } else {
+            String recipient = chat.chatConversations().stream()
+                    .filter(c -> targetConversation.equals(c.id()))
+                    .map(LocalNotificationServer.ChatConversation::peer)
+                    .filter(peer -> peer != null && !peer.isBlank())
+                    .findFirst()
+                    .orElse("MANAGER");
+            chat.sendDirectChat(sender, recipient, text.trim());
+        }
+        txtChatMessage.clear();
+        updateChatPanel(true);
+    }
+
+    private void updateChatPanel(boolean forceRender) {
+        LocalNotificationServer chat = LocalNotificationServer.getInstance();
+        var conversations = chat.chatConversations();
+        if (activeChatConversationId == null || conversations.stream().noneMatch(c -> activeChatConversationId.equals(c.id()))) {
+            activeChatConversationId = chat.defaultChatConversationId();
+        }
+        long revision = chat.chatRevision();
+        if (!forceRender && revision == renderedChatRevision) {
+            return;
+        }
+        if (!forceRender && renderedChatRevision >= 0 && revision > renderedChatRevision
+                && (chatPanel == null || !chatPanel.isVisible())) {
+            unreadChatCount += (int) Math.min(99, revision - renderedChatRevision);
+        }
+        renderedChatRevision = revision;
+        renderChatThreads(conversations);
+        var messages = chat.latestChat(activeChatConversationId);
+        LocalNotificationServer.ChatConversation activeConversation = conversations.stream()
+                .filter(c -> activeChatConversationId.equals(c.id()))
+                .findFirst()
+                .orElse(null);
+        if (lblChatStatus != null) {
+            String title = activeConversation == null ? "Trao đổi" : activeConversation.title();
+            lblChatStatus.setText(title + " - " + messages.size() + " tin");
+        }
+        updateChatBadge();
+        if (chatMessagesBox == null) {
+            return;
+        }
+        chatMessagesBox.getChildren().clear();
+        if (messages.isEmpty()) {
+            Label empty = new Label("Chưa có tin nhắn.");
+            empty.getStyleClass().add("chat-bubble-meta");
+            chatMessagesBox.getChildren().add(empty);
+        } else {
+            for (LocalNotificationServer.ChatMessage msg : messages) {
+                chatMessagesBox.getChildren().add(chatBubble(msg));
+            }
+        }
+        if (chatScrollPane != null) {
+            chatScrollPane.applyCss();
+            chatScrollPane.layout();
+            chatScrollPane.setVvalue(1.0);
+        }
+    }
+
+    private void renderChatThreads(List<LocalNotificationServer.ChatConversation> conversations) {
+        if (chatThreadsBox == null) {
+            return;
+        }
+        chatThreadsBox.getChildren().clear();
+        for (LocalNotificationServer.ChatConversation conversation : conversations) {
+            VBox item = new VBox(2);
+            item.getStyleClass().add("chat-thread-item");
+            if (conversation.id().equals(activeChatConversationId)) {
+                item.getStyleClass().add("chat-thread-active");
+            }
+            Label title = new Label(conversation.title());
+            title.getStyleClass().add("chat-thread-title");
+            title.setMaxWidth(Double.MAX_VALUE);
+            Label meta = new Label(conversation.count() + " tin");
+            meta.getStyleClass().add("chat-thread-meta");
+            item.getChildren().addAll(title, meta);
+            item.setOnMouseClicked(e -> {
+                activeChatConversationId = conversation.id();
+                updateChatPanel(true);
+                if (txtChatMessage != null) {
+                    txtChatMessage.requestFocus();
+                }
+            });
+            chatThreadsBox.getChildren().add(item);
+        }
+    }
+
+    private Node chatBubble(LocalNotificationServer.ChatMessage msg) {
+        VBox bubble = new VBox(4);
+        bubble.getStyleClass().add("chat-bubble");
+        bubble.getStyleClass().add(msg.mine() ? "chat-bubble-mine" : "chat-bubble-peer");
+        Label meta = new Label(msg.sender() + " - " + msg.createdAt());
+        meta.getStyleClass().add("chat-bubble-meta");
+        Label text = new Label(msg.message());
+        text.getStyleClass().add("chat-bubble-text");
+        text.setWrapText(true);
+        bubble.getChildren().addAll(meta, text);
+
+        HBox row = new HBox(bubble);
+        row.setAlignment(msg.mine() ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
+        return row;
+    }
+
+    private void updateChatBadge() {
+        if (lblChatBadge == null) {
+            return;
+        }
+        lblChatBadge.setText(unreadChatCount > 99 ? "99+" : Integer.toString(unreadChatCount));
+        lblChatBadge.setVisible(unreadChatCount > 0);
+        lblChatBadge.setManaged(unreadChatCount > 0);
     }
 
     @FXML
@@ -396,6 +944,12 @@ public class MainShellController {
 
         if (clickedBtn == btnDashboard) {
             loadContent(currentUserReceptionist ? ViewRoutes.RECEPTION_DASHBOARD : ViewRoutes.DASHBOARD_HOME);
+            Object c = controllerCache.get(currentUserReceptionist ? ViewRoutes.RECEPTION_DASHBOARD : ViewRoutes.DASHBOARD_HOME);
+            if (c instanceof ReceptionistDashboardController r) {
+                r.refresh();
+            } else if (c instanceof DashboardHomeController d) {
+                d.refresh();
+            }
         } else if (clickedBtn == btnReceptionShiftSchedule) {
             loadContent(ViewRoutes.RECEPTION_SCHEDULE);
         } else if (clickedBtn == btnReceptionRoom) {
@@ -431,6 +985,12 @@ public class MainShellController {
             refreshCustomerGuestPickBanner();
         } else if (clickedBtn == btnDocument) {
             loadContent(ViewRoutes.DOCUMENT_HUB);
+        } else if (clickedBtn == btnExpenseRequest) {
+            if (currentUserManager) {
+                showExpenseApprovalDialog();
+            } else {
+                showExpenseRequestOverlay();
+            }
         } else if (clickedBtn == btnAccount) {
             loadContent(ViewRoutes.ACCOUNT_LIST);
             Object c = controllerCache.get(ViewRoutes.ACCOUNT_LIST);
@@ -473,9 +1033,10 @@ public class MainShellController {
             if (c instanceof StatisticsDashboardController s) {
                 s.refresh();
             }
-        } else if (clickedBtn == btnChatbot
-                || clickedBtn == btnHelp) {
-            showFeaturePlaceholder(clickedBtn.getText());
+        } else if (clickedBtn == btnChatbot) {
+            loadContent(ViewRoutes.CHATBOT);
+        } else if (clickedBtn == btnHelp) {
+            openHelpDocument();
         }
     }
 
@@ -507,6 +1068,23 @@ public class MainShellController {
         contentArea.getChildren().add(lbl);
     }
 
+    private void openHelpDocument() {
+        Path helpPath = Paths.get("docs", "help.html").toAbsolutePath().normalize();
+        if (!Files.exists(helpPath)) {
+            ModalUtils.showError("Trợ giúp", "Không tìm thấy file hướng dẫn: " + helpPath);
+            return;
+        }
+        if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
+            ModalUtils.showError("Trợ giúp", "Máy hiện tại không hỗ trợ mở trình duyệt tự động.\nFile hướng dẫn: " + helpPath);
+            return;
+        }
+        try {
+            Desktop.getDesktop().browse(helpPath.toUri());
+        } catch (Exception ex) {
+            ModalUtils.showError("Trợ giúp", "Không mở được tài liệu hướng dẫn: " + ex.getMessage());
+        }
+    }
+
     /**
      * Mở danh sách khách từ form đặt phòng (chọn nhiều khách rồi quay lại phiếu).
      */
@@ -526,7 +1104,14 @@ public class MainShellController {
         if (currentActiveBtn != null) {
             currentActiveBtn.getStyleClass().remove("active-menu-item");
         }
-        if (btnBooking != null) {
+        if (bookingSubMenu != null) {
+            bookingSubMenu.setVisible(true);
+            bookingSubMenu.setManaged(true);
+        }
+        if (btnBookingCreate != null) {
+            btnBookingCreate.getStyleClass().add("active-menu-item");
+            currentActiveBtn = btnBookingCreate;
+        } else if (btnBooking != null) {
             btnBooking.getStyleClass().add("active-menu-item");
             currentActiveBtn = btnBooking;
         }
@@ -556,6 +1141,13 @@ public class MainShellController {
             errorLbl.setStyle("-fx-font-size: 14px; -fx-text-fill: #ef4444; -fx-padding: 30;");
             errorLbl.setWrapText(true);
             contentArea.getChildren().add(errorLbl);
+        }
+    }
+
+    public void refreshDashboardHome() {
+        Object c = controllerCache.get(ViewRoutes.DASHBOARD_HOME);
+        if (c instanceof DashboardHomeController d) {
+            d.refresh();
         }
     }
 

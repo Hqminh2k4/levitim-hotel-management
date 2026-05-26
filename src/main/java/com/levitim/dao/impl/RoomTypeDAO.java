@@ -28,6 +28,10 @@ public class RoomTypeDAO implements IRoomTypeDAO {
             SET typeName = ?, maxOccupancy = ?, isActive = ?
             WHERE roomTypeId = ?
             """;
+    private static final String INSERT = """
+            INSERT INTO RoomType (roomTypeId, typeName, maxOccupancy, isActive)
+            VALUES (?, ?, ?, ?)
+            """;
 
     @Override
     public List<RoomTypeRow> findAllActive() throws SQLException {
@@ -47,6 +51,18 @@ public class RoomTypeDAO implements IRoomTypeDAO {
             ps.setInt(2, maxOccupancy);
             ps.setBoolean(3, isActive);
             ps.setString(4, roomTypeId);
+            return ps.executeUpdate();
+        }
+    }
+
+    @Override
+    public int insertRoomType(String roomTypeId, String typeName, int maxOccupancy, boolean isActive) throws SQLException {
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(INSERT)) {
+            ps.setString(1, roomTypeId.trim());
+            ps.setString(2, typeName.trim());
+            ps.setInt(3, maxOccupancy);
+            ps.setBoolean(4, isActive);
             return ps.executeUpdate();
         }
     }

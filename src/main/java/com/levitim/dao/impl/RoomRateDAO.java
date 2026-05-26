@@ -40,13 +40,6 @@ public class RoomRateDAO implements IRoomRateDAO {
               AND (validTo IS NULL OR validTo >= GETDATE())
             """;
 
-    private static final String SELECT_LATEST_ANY = """
-            SELECT roomTypeId, rentalType, basePrice, validFrom
-            FROM RoomRate
-            WHERE validFrom IS NOT NULL
-            ORDER BY validFrom DESC
-            """;
-
     @Override
     public List<RoomRate> findAllOrdered() throws SQLException {
         List<RoomRate> list = new ArrayList<>();
@@ -84,9 +77,6 @@ public class RoomRateDAO implements IRoomRateDAO {
     @Override
     public Map<String, Map<Integer, BigDecimal>> findCurrentPriceMap() throws SQLException {
         List<RoomRateRow> rows = findCurrentlyEffectiveRows();
-        if (rows.isEmpty()) {
-            rows = findLatestRowsAnyPeriod();
-        }
         Map<String, Map<Integer, RoomRateRow>> best = new HashMap<>();
         for (RoomRateRow r : rows) {
             best.computeIfAbsent(r.roomTypeId(), k -> new HashMap<>())
@@ -130,23 +120,6 @@ public class RoomRateDAO implements IRoomRateDAO {
             ps.setString(6, rate.getRateId());
             return ps.executeUpdate();
         }
-    }
-
-    private List<RoomRateRow> findLatestRowsAnyPeriod() throws SQLException {
-        List<RoomRateRow> list = new ArrayList<>();
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(SELECT_LATEST_ANY);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                list.add(new RoomRateRow(
-                        rs.getString("roomTypeId"),
-                        rs.getInt("rentalType"),
-                        rs.getBigDecimal("basePrice"),
-                        rs.getTimestamp("validFrom")
-                ));
-            }
-        }
-        return list;
     }
 
     private RoomRate mapRate(ResultSet rs) throws SQLException {

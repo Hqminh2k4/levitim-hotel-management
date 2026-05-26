@@ -50,9 +50,7 @@
                             </StackPane>
                         </VBox>
 
-                        <HBox alignment="CENTER_LEFT" styleClass="action-row">
-                            <CheckBox fx:id="chkRemember" text="Ghi nhớ tài khoản" styleClass="modern-checkbox"/>
-                            <Region HBox.hgrow="ALWAYS"/>
+                        <HBox alignment="CENTER_RIGHT" styleClass="action-row">
                             <Hyperlink onAction="#showForgotPassForm" styleClass="link-text" text="Quên mật khẩu?"/>
                         </HBox>
 
@@ -62,21 +60,21 @@
 
                     <VBox fx:id="paneForgotPass" spacing="15" visible="false">
                         <VBox spacing="5">
-                            <Label styleClass="form-label" text="Email"/>
-                            <TextField fx:id="txtForgotEmail" promptText="Nhập email của bạn" styleClass="modern-input"/>
+                            <Label styleClass="form-label" text="Thư điện tử"/>
+                            <TextField fx:id="txtForgotEmail" promptText="Nhập thư điện tử của bạn" styleClass="modern-input"/>
                         </VBox>
                         <Region prefHeight="5.0"/>
-                        <Button fx:id="btnSendOtp" onAction="#handleSendOtp" styleClass="primary-btn" text="Gửi mã OTP"
+                        <Button fx:id="btnSendOtp" onAction="#handleSendOtp" styleClass="primary-btn" text="Gửi mã xác nhận"
                                 maxWidth="Infinity" prefHeight="48.0"/>
                     </VBox>
 
                     <VBox fx:id="paneOtp" spacing="15" visible="false" alignment="CENTER">
                         <Label fx:id="lblOtpMessage" styleClass="sub-text"
-                               text="Mã bảo mật 6 số đã được gửi đến email của bạn." wrapText="true"
+                               text="Mã bảo mật 6 số đã được gửi đến thư điện tử của bạn." wrapText="true"
                                textAlignment="CENTER" style="-fx-text-fill: #059669; -fx-font-size: 13px;"/>
 
                         <VBox spacing="8" alignment="CENTER_LEFT">
-                            <Label styleClass="form-label" text="Nhập mã OTP"/>
+                            <Label styleClass="form-label" text="Nhập mã xác nhận"/>
                             <HBox spacing="10" alignment="CENTER">
                                 <TextField fx:id="txtOtp1" styleClass="otp-input"/>
                                 <TextField fx:id="txtOtp2" styleClass="otp-input"/>
@@ -89,7 +87,7 @@
                         <Button onAction="#handleVerifyOtp" styleClass="primary-btn" text="Xác nhận" maxWidth="Infinity"
                                 prefHeight="48.0"/>
                         <HBox alignment="CENTER" spacing="5">
-                            <Label styleClass="sub-text" text="Chưa nhận được mã OTP?"/>
+                            <Label styleClass="sub-text" text="Chưa nhận được mã?"/>
                             <Hyperlink onAction="#handleResendOtp" styleClass="link-text" text="Gửi lại"/>
                         </HBox>
                     </VBox>

@@ -19,6 +19,7 @@ public interface IDepositReceiptDAO {
 
     void insertDepositReceipt(String receiptId,
                               String staffId,
+                              String shiftRecordId,
                               String reservationDetailId,
                               BigDecimal depositAmount,
                               boolean bankTransfer,

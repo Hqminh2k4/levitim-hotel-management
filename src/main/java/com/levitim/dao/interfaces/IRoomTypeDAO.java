@@ -16,4 +16,6 @@ public interface IRoomTypeDAO {
     List<RoomTypeRow> findAllOrdered() throws SQLException;
 
     int updateRoomType(String roomTypeId, String typeName, int maxOccupancy, boolean isActive) throws SQLException;
+
+    int insertRoomType(String roomTypeId, String typeName, int maxOccupancy, boolean isActive) throws SQLException;
 }

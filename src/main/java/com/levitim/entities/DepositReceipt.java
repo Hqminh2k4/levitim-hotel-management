@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 public class DepositReceipt {
     private String receiptId;
     private String staffId;
+    private String shiftRecordId;
     private String reservationDetailId;
     private BigDecimal depositAmount;
     private LocalDateTime paymentTime;
@@ -15,9 +16,10 @@ public class DepositReceipt {
     public DepositReceipt() {
     }
 
-    public DepositReceipt(String receiptId, String staffId, String reservationDetailId, BigDecimal depositAmount, LocalDateTime paymentTime, Boolean paymentMethod, String remarks) {
+    public DepositReceipt(String receiptId, String staffId, String shiftRecordId, String reservationDetailId, BigDecimal depositAmount, LocalDateTime paymentTime, Boolean paymentMethod, String remarks) {
         this.receiptId = receiptId;
         this.staffId = staffId;
+        this.shiftRecordId = shiftRecordId;
         this.reservationDetailId = reservationDetailId;
         this.depositAmount = depositAmount;
         this.paymentTime = paymentTime;
@@ -39,6 +41,14 @@ public class DepositReceipt {
 
     public void setStaffId(String staffId) {
         this.staffId = staffId;
+    }
+
+    public String getShiftRecordId() {
+        return shiftRecordId;
+    }
+
+    public void setShiftRecordId(String shiftRecordId) {
+        this.shiftRecordId = shiftRecordId;
     }
 
     public String getReservationDetailId() {

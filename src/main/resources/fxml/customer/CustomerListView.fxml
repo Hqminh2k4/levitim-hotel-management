@@ -17,19 +17,19 @@
                 <VBox spacing="10" maxWidth="Infinity">
                     <HBox alignment="CENTER_LEFT" spacing="10" styleClass="guest-toolbar">
                         <Region HBox.hgrow="ALWAYS"/>
-                        <Button fx:id="btnSendToBooking" text="→ Phiếu đặt phòng" onAction="#handleSendGuestsToBooking"
+                        <Button fx:id="btnSendToBooking" text="Chọn khách và quay lại" onAction="#handleSendGuestsToBooking"
                                 styleClass="guest-toolbar-btn-violet" style="-fx-padding: 8 14;" visible="false" managed="false"/>
                         <Button text="Thêm khách" onAction="#handleAddGuest" styleClass="guest-toolbar-btn-emerald" style="-fx-padding: 8 14;"/>
-                        <Button text="Gửi Excel mẫu" onAction="#handleOpenSendGuestTemplate" styleClass="guest-toolbar-btn-amber" style="-fx-padding: 8 14;"/>
-                        <Button text="Nhập Excel khách gửi" onAction="#handleImportGuestsExcel" styleClass="guest-toolbar-btn-sky" style="-fx-padding: 8 14;"/>
-                        <TextField fx:id="txtSearch" promptText="Tên / CCCD · Hộ chiếu / SĐT / Email…" prefWidth="220" styleClass="modern-filter-input"/>
+                        <Button text="Gửi tệp mẫu" onAction="#handleOpenSendGuestTemplate" styleClass="guest-toolbar-btn-amber" style="-fx-padding: 8 14;"/>
+                        <Button text="Nhập tệp khách gửi" onAction="#handleImportGuestsExcel" styleClass="guest-toolbar-btn-sky" style="-fx-padding: 8 14;"/>
+                        <TextField fx:id="txtSearch" promptText="Tên / CCCD · Hộ chiếu / SĐT / thư điện tử…" prefWidth="220" styleClass="modern-filter-input"/>
                         <Button text="Tìm" onAction="#handleSearch" styleClass="guest-toolbar-btn-indigo" style="-fx-padding: 8 14;"/>
                         <Button text="Tải lại" onAction="#handleReload" styleClass="guest-toolbar-btn-slate" style="-fx-padding: 8 14;"/>
                     </HBox>
                     <HBox fx:id="pickerBanner" alignment="CENTER_LEFT" spacing="12" visible="false" managed="false"
                           styleClass="guest-pick-banner" maxWidth="Infinity">
                         <Label maxWidth="Infinity" HBox.hgrow="ALWAYS" wrapText="true"
-                               text="Đang chọn khách cho phiếu đặt phòng: dùng Ctrl/Shift + click để chọn nhiều dòng, sau đó bấm &quot;→ Phiếu đặt phòng&quot;."/>
+                               text="Đang chọn khách cho form trước đó: dùng Ctrl/Shift + click để chọn nhiều dòng, sau đó bấm &quot;Chọn khách và quay lại&quot; để đưa khách về form đang mở."/>
                     </HBox>
                 </VBox>
             </VBox>
@@ -66,7 +66,7 @@
                 <padding>
                     <Insets top="22" right="26" bottom="8" left="26"/>
                 </padding>
-                <Label text="(*) Trường bắt buộc" styleClass="guest-form-hint"/>
+                <Label text="(*) Trường bắt buộc. Với định danh khách, nhập một trong hai: CCCD hoặc hộ chiếu." styleClass="guest-form-hint"/>
                 <GridPane hgap="14" vgap="14" styleClass="guest-form-grid">
                     <columnConstraints>
                         <ColumnConstraints minWidth="96" prefWidth="108" hgrow="NEVER"/>
@@ -75,26 +75,29 @@
                     <Label text="Họ tên *" styleClass="guest-form-label" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
                     <TextField fx:id="txtFullName" promptText="Họ và tên đầy đủ" styleClass="guest-form-input"
                                GridPane.rowIndex="0" GridPane.columnIndex="1"/>
-                    <Label text="CCCD / Hộ chiếu *" styleClass="guest-form-label" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
-                    <TextField fx:id="txtCccd" promptText="Số CCCD hoặc số hộ chiếu (tối đa 15 ký tự)" styleClass="guest-form-input"
+                    <Label text="CCCD" styleClass="guest-form-label" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                    <TextField fx:id="txtCccd" promptText="12 chữ số CCCD" styleClass="guest-form-input"
                                GridPane.rowIndex="1" GridPane.columnIndex="1"/>
-                    <Label text="SĐT *" styleClass="guest-form-label" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
-                    <TextField fx:id="txtPhone" promptText="Ví dụ: 0909123456" styleClass="guest-form-input"
+                    <Label text="Hộ chiếu" styleClass="guest-form-label" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                    <TextField fx:id="txtPassport" promptText="6-15 ký tự chữ/số, có ít nhất 1 chữ cái" styleClass="guest-form-input"
                                GridPane.rowIndex="2" GridPane.columnIndex="1"/>
-                    <Label text="Email" styleClass="guest-form-label" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
-                    <TextField fx:id="txtEmail" promptText="Tùy chọn (có thể để trống)" styleClass="guest-form-input"
+                    <Label text="SĐT *" styleClass="guest-form-label" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                    <TextField fx:id="txtPhone" promptText="Ví dụ: 0909123456" styleClass="guest-form-input"
                                GridPane.rowIndex="3" GridPane.columnIndex="1"/>
-                    <Label text="Địa chỉ" styleClass="guest-form-label" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
-                    <TextField fx:id="txtAddress" promptText="Tùy chọn" styleClass="guest-form-input"
+                    <Label text="Thư điện tử" styleClass="guest-form-label" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+                    <TextField fx:id="txtEmail" promptText="Tùy chọn (có thể để trống)" styleClass="guest-form-input"
                                GridPane.rowIndex="4" GridPane.columnIndex="1"/>
-                    <Label text="Quốc tịch" styleClass="guest-form-label" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
-                    <TextField fx:id="txtNationality" promptText="Ví dụ: Việt Nam" styleClass="guest-form-input"
+                    <Label text="Địa chỉ" styleClass="guest-form-label" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
+                    <TextField fx:id="txtAddress" promptText="Tùy chọn" styleClass="guest-form-input"
                                GridPane.rowIndex="5" GridPane.columnIndex="1"/>
-                    <Label text="Giới tính" styleClass="guest-form-label" GridPane.rowIndex="6" GridPane.columnIndex="0"/>
+                    <Label text="Quốc tịch" styleClass="guest-form-label" GridPane.rowIndex="6" GridPane.columnIndex="0"/>
+                    <TextField fx:id="txtNationality" promptText="Ví dụ: Việt Nam" styleClass="guest-form-input"
+                               GridPane.rowIndex="6" GridPane.columnIndex="1"/>
+                    <Label text="Giới tính" styleClass="guest-form-label" GridPane.rowIndex="7" GridPane.columnIndex="0"/>
                     <ComboBox fx:id="cbGender" maxWidth="Infinity" styleClass="guest-form-input"
-                              GridPane.rowIndex="6" GridPane.columnIndex="1"/>
-                    <Label text="Ngày sinh" styleClass="guest-form-label" GridPane.rowIndex="7" GridPane.columnIndex="0"/>
-                    <DatePicker fx:id="dpDob" styleClass="guest-form-input" GridPane.rowIndex="7" GridPane.columnIndex="1"/>
+                              GridPane.rowIndex="7" GridPane.columnIndex="1"/>
+                    <Label text="Ngày sinh" styleClass="guest-form-label" GridPane.rowIndex="8" GridPane.columnIndex="0"/>
+                    <DatePicker fx:id="dpDob" styleClass="guest-form-input" GridPane.rowIndex="8" GridPane.columnIndex="1"/>
                 </GridPane>
             </VBox>
             <HBox spacing="12" alignment="CENTER_RIGHT" styleClass="guest-form-modal-footer">
@@ -116,7 +119,7 @@
                     <Insets top="18" right="20" bottom="18" left="22"/>
                 </padding>
                 <VBox spacing="4" HBox.hgrow="ALWAYS">
-                    <Label text="Gửi Excel mẫu khai báo khách" styleClass="guest-form-modal-title"/>
+                    <Label text="Gửi tệp mẫu khai báo khách" styleClass="guest-form-modal-title"/>
                 </VBox>
                 <Button text="✕" focusTraversable="false" onAction="#handleCloseSendTemplate" styleClass="guest-form-modal-close"/>
             </HBox>
@@ -125,7 +128,7 @@
                     <Insets top="22" right="26" bottom="8" left="26"/>
                 </padding>
                 <Label wrapText="true" maxWidth="460" styleClass="guest-form-hint"
-                       text="Nhập mã phiếu và email đại diện. Bấm Gửi — gửi email SMTP kèm Word (hướng dẫn, có dòng tiêu đề thư để copy) và Excel (bảng nhập); không lưu file trên máy khách sạn (mail như OTP)."/>
+                       text="Gửi mẫu khai báo khách đến địa chỉ thư điện tử của khách đại diện."/>
                 <GridPane hgap="14" vgap="14" styleClass="guest-form-grid">
                     <columnConstraints>
                         <ColumnConstraints minWidth="120" prefWidth="140" hgrow="NEVER"/>
@@ -134,8 +137,8 @@
                     <Label text="Mã phiếu đặt *" styleClass="guest-form-label" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
                     <TextField fx:id="txtSendReservationId" promptText="Ví dụ: RSV…" styleClass="guest-form-input"
                                GridPane.rowIndex="0" GridPane.columnIndex="1"/>
-                    <Label text="Email đại diện *" styleClass="guest-form-label" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
-                    <TextField fx:id="txtSendEmail" promptText="email@example.com" styleClass="guest-form-input"
+                    <Label text="Thư điện tử đại diện *" styleClass="guest-form-label" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                    <TextField fx:id="txtSendEmail" promptText="khach@example.com" styleClass="guest-form-input"
                                GridPane.rowIndex="1" GridPane.columnIndex="1"/>
                 </GridPane>
             </VBox>
@@ -158,7 +161,7 @@
                     <Insets top="18" right="20" bottom="18" left="22"/>
                 </padding>
                 <VBox spacing="4" HBox.hgrow="ALWAYS">
-                    <Label text="Đã gửi email kèm Word và Excel" styleClass="guest-form-modal-title"/>
+                    <Label text="Đã gửi mẫu khai báo khách" styleClass="guest-form-modal-title"/>
                 </VBox>
                 <Button text="✕" focusTraversable="false" onAction="#handleCloseSendTemplateSuccess" styleClass="guest-form-modal-close"/>
             </HBox>

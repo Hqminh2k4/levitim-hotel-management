@@ -30,8 +30,8 @@ public class RefundReceiptDAO implements IRefundReceiptDAO {
             """;
 
     private static final String INSERT = """
-            INSERT INTO RefundReceipt (refundId, staffId, receiptId, refundAmount, refundDate, refundMethod, remarks)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO RefundReceipt (refundId, staffId, shiftRecordId, receiptId, refundAmount, refundDate, refundMethod, remarks)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
     @Override
@@ -71,6 +71,7 @@ public class RefundReceiptDAO implements IRefundReceiptDAO {
     @Override
     public void insert(String refundId,
                        String staffId,
+                       String shiftRecordId,
                        String receiptId,
                        BigDecimal refundAmount,
                        LocalDateTime refundDate,
@@ -80,14 +81,15 @@ public class RefundReceiptDAO implements IRefundReceiptDAO {
              PreparedStatement ps = conn.prepareStatement(INSERT)) {
             ps.setString(1, refundId.trim());
             ps.setString(2, staffId.trim());
-            ps.setString(3, receiptId.trim());
-            ps.setBigDecimal(4, refundAmount);
-            ps.setTimestamp(5, Timestamp.valueOf(refundDate != null ? refundDate : LocalDateTime.now()));
-            ps.setBoolean(6, bankTransfer);
+            ps.setString(3, shiftRecordId.trim());
+            ps.setString(4, receiptId.trim());
+            ps.setBigDecimal(5, refundAmount);
+            ps.setTimestamp(6, Timestamp.valueOf(refundDate != null ? refundDate : LocalDateTime.now()));
+            ps.setBoolean(7, bankTransfer);
             if (remarks == null || remarks.isBlank()) {
-                ps.setNull(7, Types.NVARCHAR);
+                ps.setNull(8, Types.NVARCHAR);
             } else {
-                ps.setString(7, remarks.trim());
+                ps.setString(8, remarks.trim());
             }
             ps.executeUpdate();
         }

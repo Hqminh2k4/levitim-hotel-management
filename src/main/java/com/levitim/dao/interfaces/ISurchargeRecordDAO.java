@@ -29,6 +29,8 @@ public interface ISurchargeRecordDAO {
                                      int quantity,
                                      BigDecimal unitPrice) throws SQLException;
 
+    int sumDamageQuantityForDetailAsset(String reservationDetailId, String assetId) throws SQLException;
+
     List<DamageChargeRow> findDamageChargesByReservationId(String reservationId) throws SQLException;
 
     List<TimeChargeRow> findTimeChargesByReservationId(String reservationId) throws SQLException;

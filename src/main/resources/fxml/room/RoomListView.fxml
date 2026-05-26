@@ -25,6 +25,7 @@
                                 <Label text="Loại phòng" styleClass="sub-text"/>
                                 <ComboBox fx:id="cbFilterType" prefWidth="190" styleClass="modern-input"/>
                                 <Button text="Lọc" onAction="#handleApplyRoomFilter" styleClass="secondary-btn" style="-fx-padding: 8 14;"/>
+                                <Button text="Thêm phòng" onAction="#handleNewRoom" styleClass="guest-toolbar-btn-emerald" style="-fx-padding: 8 14;"/>
                                 <Button text="Sửa" onAction="#handleEditRoom" styleClass="guest-toolbar-btn-slate"/>
                                 <Button text="Khóa/Mở" onAction="#handleToggleRoomActive" styleClass="guest-toolbar-btn-slate"/>
                                 <Region HBox.hgrow="ALWAYS"/>
@@ -46,6 +47,11 @@
                     <content>
                         <VBox spacing="12" styleClass="chart-card">
                             <HBox alignment="CENTER_LEFT" spacing="10" styleClass="filter-toolbar">
+                                <TextField fx:id="txtSearchRoomType" promptText="Mã / tên loại phòng…" prefWidth="210" styleClass="modern-filter-input"/>
+                                <Label text="Kinh doanh" styleClass="sub-text"/>
+                                <ComboBox fx:id="cbFilterRoomTypeActive" prefWidth="170" styleClass="modern-input"/>
+                                <Button text="Lọc" onAction="#handleApplyRoomTypeFilter" styleClass="secondary-btn" style="-fx-padding: 8 14;"/>
+                                <Button text="Thêm loại" onAction="#handleNewRoomType" styleClass="guest-toolbar-btn-emerald" style="-fx-padding: 8 14;"/>
                                 <Button text="Sửa" onAction="#handleEditRoomType" styleClass="guest-toolbar-btn-slate"/>
                                 <Button text="Khóa/Mở" onAction="#handleToggleRoomTypeActive" styleClass="guest-toolbar-btn-slate"/>
                                 <Region HBox.hgrow="ALWAYS"/>
@@ -65,7 +71,14 @@
                 <Tab text="Bảng giá phòng" closable="false">
                     <content>
                         <VBox spacing="12" styleClass="guest-table-panel">
-                            <HBox alignment="CENTER_LEFT" spacing="10" styleClass="guest-toolbar">
+                            <HBox alignment="CENTER_LEFT" spacing="10" styleClass="filter-toolbar">
+                                <Label text="Loại phòng" styleClass="sub-text"/>
+                                <ComboBox fx:id="cbFilterRateType" prefWidth="180" styleClass="modern-input"/>
+                                <Label text="Hình thức" styleClass="sub-text"/>
+                                <ComboBox fx:id="cbFilterRateRentalType" prefWidth="130" styleClass="modern-input"/>
+                                <Label text="Hiệu lực" styleClass="sub-text"/>
+                                <ComboBox fx:id="cbFilterRateActive" prefWidth="140" styleClass="modern-input"/>
+                                <Button text="Lọc" onAction="#handleApplyRateFilter" styleClass="secondary-btn" style="-fx-padding: 8 14;"/>
                                 <Button text="Thêm giá" onAction="#handleNewRate" styleClass="guest-toolbar-btn-emerald" style="-fx-padding: 8 14;"/>
                                 <Button text="Sửa" onAction="#handleEditRate" styleClass="guest-toolbar-btn-slate" style="-fx-padding: 8 14;"/>
                                 <Button text="Khóa/Mở" onAction="#handleToggleRateActive" styleClass="guest-toolbar-btn-slate" style="-fx-padding: 8 14;"/>

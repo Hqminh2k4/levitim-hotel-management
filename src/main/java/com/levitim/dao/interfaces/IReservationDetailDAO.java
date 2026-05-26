@@ -45,7 +45,11 @@ public interface IReservationDetailDAO {
     /** Số dòng chi tiết đặt phòng còn hiệu lực có {@code YEAR(Reservation.bookingDate) = year}. */
     long countActiveReservationDetailsBookedInYear(int year) throws SQLException;
 
+    long sumOccupiedRoomNightsInYear(int year) throws SQLException;
+
     int countCheckInsOnDate(LocalDate date) throws SQLException;
 
     List<DashboardCheckInRow> findCheckInsOnDate(LocalDate date, int limit) throws SQLException;
+
+    Optional<java.time.LocalDateTime> findFirstPendingPreBookedCheckInForRoomOnDate(String roomId, LocalDate date) throws SQLException;
 }

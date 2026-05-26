@@ -4,6 +4,7 @@ import com.levitim.entities.RoomAsset;
 
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public interface IRoomAssetDAO {
@@ -12,6 +13,8 @@ public interface IRoomAssetDAO {
 
     List<RoomAsset> findCompensatableActiveByRoomId(String roomId) throws SQLException;
 
+    List<RoomAsset> findRoomDetailsByAssetId(String assetId) throws SQLException;
+
     Optional<RoomAsset> findById(String assetId) throws SQLException;
 
     List<RoomAsset> findAllOrdered() throws SQLException;
@@ -19,6 +22,8 @@ public interface IRoomAssetDAO {
     void insert(RoomAsset a) throws SQLException;
 
     int update(RoomAsset a) throws SQLException;
+
+    void replaceRoomDetails(String assetId, Map<String, Integer> roomAmounts) throws SQLException;
 
     int deleteById(String assetId) throws SQLException;
 }

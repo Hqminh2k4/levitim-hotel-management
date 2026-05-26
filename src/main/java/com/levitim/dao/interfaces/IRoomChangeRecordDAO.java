@@ -16,6 +16,7 @@ public interface IRoomChangeRecordDAO {
                 BigDecimal oldUnitPrice,
                 BigDecimal newUnitPrice,
                 String remarks,
+                LocalDateTime effectiveFrom,
                 LocalDateTime createdAt,
                 String staffId) throws SQLException;
 

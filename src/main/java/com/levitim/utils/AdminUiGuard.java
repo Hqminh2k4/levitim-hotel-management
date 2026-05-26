@@ -9,6 +9,6 @@ public final class AdminUiGuard {
 
     public static boolean isAdmin() {
         UserAccount u = SessionManager.getInstance().getCurrentUser();
-        return u != null && "ADMIN".equalsIgnoreCase(u.getRoleName());
+        return u != null && u.getRoleName() != null && "ADMIN".equalsIgnoreCase(u.getRoleName().trim());
     }
 }

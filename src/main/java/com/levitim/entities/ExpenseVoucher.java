@@ -9,6 +9,10 @@ public class ExpenseVoucher {
     private BigDecimal expenseAmount;
     private LocalDateTime expenseDate;
     private String remarks;
+    private String approvalStatus;
+    private String approvedByStaffId;
+    private LocalDateTime approvedAt;
+    private String approvalRemarks;
 
     public ExpenseVoucher() {
     }
@@ -19,6 +23,7 @@ public class ExpenseVoucher {
         this.expenseAmount = expenseAmount;
         this.expenseDate = expenseDate;
         this.remarks = remarks;
+        this.approvalStatus = "Pending";
     }
 
     public String getVoucherId() {
@@ -59,5 +64,37 @@ public class ExpenseVoucher {
 
     public void setRemarks(String remarks) {
         this.remarks = remarks;
+    }
+
+    public String getApprovalStatus() {
+        return approvalStatus;
+    }
+
+    public void setApprovalStatus(String approvalStatus) {
+        this.approvalStatus = approvalStatus;
+    }
+
+    public String getApprovedByStaffId() {
+        return approvedByStaffId;
+    }
+
+    public void setApprovedByStaffId(String approvedByStaffId) {
+        this.approvedByStaffId = approvedByStaffId;
+    }
+
+    public LocalDateTime getApprovedAt() {
+        return approvedAt;
+    }
+
+    public void setApprovedAt(LocalDateTime approvedAt) {
+        this.approvedAt = approvedAt;
+    }
+
+    public String getApprovalRemarks() {
+        return approvalRemarks;
+    }
+
+    public void setApprovalRemarks(String approvalRemarks) {
+        this.approvalRemarks = approvalRemarks;
     }
 }

@@ -1,6 +1,9 @@
 package com.levitim.app;
 
 import com.levitim.config.ViewRoutes;
+import com.levitim.config.DatabaseConnection;
+import com.levitim.services.impl.CustomerDisplayServer;
+import com.levitim.services.impl.LocalNotificationServer;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -36,6 +39,8 @@ public class MainApp extends Application {
         stage.setScene(scene);
         stage.centerOnScreen();
         stage.show();
+        CustomerDisplayServer.getInstance().start();
+        LocalNotificationServer.getInstance().start();
     }
 
     public static void applyStylesheet(Scene scene) {
@@ -87,5 +92,12 @@ public class MainApp extends Application {
 
     public static void main(String[] args) {
         launch(args);
+    }
+
+    @Override
+    public void stop() {
+        CustomerDisplayServer.getInstance().stop();
+        LocalNotificationServer.getInstance().stop();
+        DatabaseConnection.closePool();
     }
 }

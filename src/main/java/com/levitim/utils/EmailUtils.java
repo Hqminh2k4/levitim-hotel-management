@@ -83,9 +83,7 @@ public final class EmailUtils {
     public static MailSessionCredentials requireMailCredentials() throws MessagingException {
         configureFromEnvironment();
         if (username == null || username.trim().isEmpty() || password == null || password.trim().isEmpty()) {
-            throw new MessagingException(
-                    "Chưa cấu hình mail: đặt mail.username và mail.password (hoặc MAIL_USERNAME / MAIL_PASSWORD trong .env)."
-            );
+            throw new MessagingException("Chưa cấu hình gửi thư trong phần mềm.");
         }
         return new MailSessionCredentials(username.trim(), password);
     }
@@ -123,20 +121,17 @@ public final class EmailUtils {
     ) throws MessagingException, IOException {
         configureFromEnvironment();
         if (username == null || username.trim().isEmpty() || password == null || password.trim().isEmpty()) {
-            throw new MessagingException(
-                    "Chưa cấu hình SMTP: đặt mail.username và mail.password (hoặc MAIL_USERNAME / MAIL_PASSWORD trong .env), "
-                            + "giống phần gửi OTP đặt lại mật khẩu."
-            );
+            throw new MessagingException("Chưa cấu hình gửi thư trong phần mềm.");
         }
         if (recipientEmail == null || recipientEmail.isBlank()) {
-            throw new MessagingException("Thiếu email người nhận.");
+            throw new MessagingException("Thiếu thư điện tử người nhận.");
         }
         if (attachmentPaths == null || attachmentPaths.isEmpty()) {
-            throw new MessagingException("Thiếu file đính kèm.");
+            throw new MessagingException("Thiếu tệp đính kèm.");
         }
         for (Path p : attachmentPaths) {
             if (p == null || !Files.isRegularFile(p)) {
-                throw new MessagingException("File đính kèm không tồn tại hoặc không đọc được.");
+                throw new MessagingException("Tệp đính kèm không tồn tại hoặc không đọc được.");
             }
         }
 
@@ -193,7 +188,7 @@ public final class EmailUtils {
     public static void sendOtpEmail(String recipientEmail, String otpCode) throws MessagingException {
         configureFromEnvironment();
         if (username == null || username.trim().isEmpty() || password == null || password.trim().isEmpty()) {
-            throw new MessagingException("Configure mail.username and mail.password (or MAIL_USERNAME / MAIL_PASSWORD in .env).");
+            throw new MessagingException("Chưa cấu hình gửi thư trong phần mềm.");
         }
 
         Properties prop = new Properties();
@@ -212,15 +207,15 @@ public final class EmailUtils {
         Message message = new MimeMessage(session);
         message.setFrom(new InternetAddress(username));
         message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(recipientEmail));
-        message.setSubject("[LeViTiM Hotel] Password reset verification code");
+        message.setSubject("[LeViTiM Hotel] Mã xác nhận đặt lại mật khẩu");
 
         String htmlContent = "<div style='font-family: Arial, sans-serif; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 10px; padding: 20px;'>"
-                + "<h2 style='color: #0066FF; text-align: center;'>LeViTiM Hotel Management</h2>"
-                + "<p>Hello,</p>"
-                + "<p>You requested a password reset for your LeViTiM account.</p>"
-                + "<p>Your one-time verification code (OTP) is:</p>"
+                + "<h2 style='color: #0066FF; text-align: center;'>LeViTiM Hotel</h2>"
+                + "<p>Xin chào,</p>"
+                + "<p>Bạn vừa yêu cầu đặt lại mật khẩu cho tài khoản LeViTiM.</p>"
+                + "<p>Mã xác nhận của bạn là:</p>"
                 + "<h1 style='background: #f1f5f9; padding: 15px; text-align: center; border-radius: 5px; color: #4e32d6; letter-spacing: 5px;'><b>" + otpCode + "</b></h1>"
-                + "<p style='color: red;'><i>Do not share this code with anyone.</i></p>"
+                + "<p style='color: red;'><i>Không chia sẻ mã này cho người khác.</i></p>"
                 + "<hr>"
                 + "<p style='font-size: 12px; color: #94a3b8; text-align: center;'>&copy; LeViTiM Hotel</p>"
                 + "</div>";
@@ -229,10 +224,46 @@ public final class EmailUtils {
         Transport.send(message);
     }
 
+    public static void sendPlainEmail(String recipientEmail, String subject, String plainTextBody) throws MessagingException {
+        configureFromEnvironment();
+        if (username == null || username.trim().isEmpty() || password == null || password.trim().isEmpty()) {
+            throw new MessagingException("Chưa cấu hình gửi thư trong phần mềm.");
+        }
+        if (recipientEmail == null || recipientEmail.isBlank()) {
+            throw new MessagingException("Thiếu thư điện tử người nhận.");
+        }
+
+        Properties prop = new Properties();
+        prop.put("mail.smtp.host", SMTP_HOST);
+        prop.put("mail.smtp.port", SMTP_PORT);
+        prop.put("mail.smtp.auth", "true");
+        prop.put("mail.smtp.starttls.enable", "true");
+
+        Session session = Session.getInstance(prop, new javax.mail.Authenticator() {
+            @Override
+            protected PasswordAuthentication getPasswordAuthentication() {
+                return new PasswordAuthentication(username, password);
+            }
+        });
+
+        Message message = new MimeMessage(session);
+        message.setFrom(new InternetAddress(username));
+        message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(recipientEmail.trim()));
+        try {
+            message.setSubject(MimeUtility.encodeText(subject != null ? subject : "", StandardCharsets.UTF_8.name(), null));
+        } catch (UnsupportedEncodingException e) {
+            MessagingException wrapped = new MessagingException("Không mã hóa được tiêu đề thư.");
+            wrapped.initCause(e);
+            throw wrapped;
+        }
+        message.setText(plainTextBody != null ? plainTextBody : "");
+        Transport.send(message);
+    }
+
     public static void sendShiftHandoverOtpEmail(String recipientEmail, String otpCode) throws MessagingException {
         configureFromEnvironment();
         if (username == null || username.trim().isEmpty() || password == null || password.trim().isEmpty()) {
-            throw new MessagingException("Configure mail.username and mail.password (or MAIL_USERNAME / MAIL_PASSWORD in .env).");
+            throw new MessagingException("Chưa cấu hình gửi thư trong phần mềm.");
         }
 
         Properties prop = new Properties();
@@ -251,12 +282,12 @@ public final class EmailUtils {
         Message message = new MimeMessage(session);
         message.setFrom(new InternetAddress(username));
         message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(recipientEmail));
-        message.setSubject("[LeViTiM Hotel] Shift handover verification code");
+        message.setSubject("[LeViTiM Hotel] Mã xác nhận bàn giao ca");
 
         String htmlContent = "<div style='font-family: Arial, sans-serif; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 10px; padding: 20px;'>"
-                + "<h2 style='color: #0066FF; text-align: center;'>LeViTiM Hotel Management</h2>"
+                + "<h2 style='color: #0066FF; text-align: center;'>LeViTiM Hotel</h2>"
                 + "<p>Xin chào,</p>"
-                + "<p>Bạn là lễ tân ca sau. Vui lòng dùng mã OTP dưới đây để xác nhận bàn giao ca.</p>"
+                + "<p>Bạn là lễ tân ca sau. Vui lòng dùng mã dưới đây để xác nhận bàn giao ca.</p>"
                 + "<h1 style='background: #f1f5f9; padding: 15px; text-align: center; border-radius: 5px; color: #4e32d6; letter-spacing: 5px;'><b>" + otpCode + "</b></h1>"
                 + "<p style='color: red;'><i>Mã chỉ có hiệu lực trong 1 phút. Không chia sẻ mã này cho người khác.</i></p>"
                 + "<hr>"
@@ -267,3 +298,4 @@ public final class EmailUtils {
         Transport.send(message);
     }
 }
+

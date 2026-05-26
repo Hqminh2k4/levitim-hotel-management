@@ -30,7 +30,7 @@
                 <TableColumn fx:id="colContractEnd" text="Ngày hết hợp đồng" prefWidth="160"/>
                 <TableColumn fx:id="colGender" text="Giới tính" prefWidth="90"/>
                 <TableColumn fx:id="colPhone" text="Số điện thoại" prefWidth="120"/>
-                <TableColumn fx:id="colEmail" text="Email" prefWidth="190"/>
+                <TableColumn fx:id="colEmail" text="Thư điện tử" prefWidth="190"/>
                 <TableColumn fx:id="colPos" text="Chức vụ" prefWidth="140"/>
             </columns>
         </TableView>

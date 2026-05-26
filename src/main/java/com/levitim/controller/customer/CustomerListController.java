@@ -2,7 +2,8 @@ package com.levitim.controller.customer;
 
 import com.levitim.controller.shell.MainShellController;
 import com.levitim.dto.customer.GuestExcelImportOutcome;
-import com.levitim.dto.customer.GuestReplyMailRow;
+import com.levitim.dto.GuestDTO.GuestReplyMailRow;
+import javafx.scene.Node;
 import com.levitim.entities.Guest;
 import com.levitim.services.ServiceException;
 import com.levitim.services.impl.GuestService;
@@ -13,6 +14,7 @@ import com.levitim.utils.EmailUtils;
 import com.levitim.utils.GuestExcelTemplateUtil;
 import com.levitim.utils.GuestImportInstructionDocxUtil;
 import com.levitim.utils.GuestReplyInboxFetcher;
+import com.levitim.utils.PersonalInfoValidator;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -103,6 +105,8 @@ public class CustomerListController {
     private TextField txtFullName;
     @FXML
     private TextField txtCccd;
+    @FXML
+    private TextField txtPassport;
     @FXML
     private TextField txtPhone;
     @FXML
@@ -222,20 +226,20 @@ public class CustomerListController {
         String rid = txtSendReservationId != null ? txtSendReservationId.getText().trim() : "";
         String em = txtSendEmail != null ? txtSendEmail.getText().trim() : "";
         if (rid.isBlank()) {
-            ModalUtils.showError(ow, "Gửi Excel mẫu", "Thiếu mã phiếu", "Vui lòng nhập mã phiếu đặt phòng.", null);
+            ModalUtils.showError(ow, "Gửi tệp mẫu", "Thiếu mã phiếu", "Vui lòng nhập mã phiếu đặt phòng.", null);
             return;
         }
         if (em.isBlank() || !em.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
-            ModalUtils.showError(ow, "Gửi Excel mẫu", "Email chưa hợp lệ", "Nhập đúng địa chỉ email đại diện.", null);
+            ModalUtils.showError(ow, "Gửi tệp mẫu", "Thư điện tử chưa hợp lệ", "Nhập đúng địa chỉ thư điện tử của khách đại diện.", null);
             return;
         }
         try {
             if (!guestService.reservationExists(rid)) {
-                ModalUtils.showError(ow, "Gửi Excel mẫu", "Không có phiếu", "Mã phiếu «" + rid + "» không tồn tại trong hệ thống.", null);
+                ModalUtils.showError(ow, "Gửi tệp mẫu", "Không có phiếu", "Mã phiếu «" + rid + "» không tồn tại trong hệ thống.", null);
                 return;
             }
         } catch (ServiceException e) {
-            ModalUtils.showError(ow, "Gửi Excel mẫu", "Lỗi hệ thống", "Không kiểm tra được phiếu đặt phòng.", null);
+            ModalUtils.showError(ow, "Gửi tệp mẫu", "Lỗi hệ thống", "Không kiểm tra được phiếu đặt phòng.", null);
             return;
         }
         String safeRid = rid.replaceAll("[^A-Za-z0-9_-]+", "_");
@@ -251,7 +255,7 @@ public class CustomerListController {
         } catch (Exception ex) {
             deleteTempQuiet(xlsxTmp);
             deleteTempQuiet(docTmp);
-            ModalUtils.showError(ow, "Gửi Excel mẫu", "Không tạo được file tạm", ex.getMessage(), null);
+            ModalUtils.showError(ow, "Gửi tệp mẫu", "Không tạo được tệp tạm", ex.getMessage(), null);
             return;
         }
 
@@ -285,7 +289,7 @@ public class CustomerListController {
             }
             if (lblSendTemplateSuccessSummary != null) {
                 lblSendTemplateSuccessSummary.setText(
-                        "Thư đã gửi tới «" + em + "» với 2 file đính kèm (Word hướng dẫn + Excel nhập liệu). "
+                        "Thư đã gửi tới «" + em + "» với 2 tệp đính kèm. "
                                 + "Không lưu bản sao trên máy khách sạn."
                 );
             }
@@ -295,7 +299,8 @@ public class CustomerListController {
             return;
         } catch (MessagingException smtpEx) {
             String detail = smtpEx.getMessage() != null ? smtpEx.getMessage() : smtpEx.getClass().getSimpleName();
-            boolean noSmtpConfig = detail.contains("Chưa cấu hình SMTP")
+            boolean noSmtpConfig = detail.contains("Chưa cấu hình gửi thư")
+                    || detail.contains("Chưa cấu hình SMTP")
                     || detail.contains("Configure mail.username")
                     || detail.contains("mail.username");
             if (!noSmtpConfig) {
@@ -306,8 +311,8 @@ public class CustomerListController {
                 }
                 ModalUtils.showError(
                         ow,
-                        "Gửi Excel mẫu",
-                        "Không gửi được email (SMTP)",
+                        "Gửi tệp mẫu",
+                        "Không gửi được thư",
                         detail,
                         null
                 );
@@ -321,8 +326,8 @@ public class CustomerListController {
             }
             ModalUtils.showError(
                     ow,
-                    "Gửi Excel mẫu",
-                    "Không đọc được file để gửi",
+                    "Gửi tệp mẫu",
+                    "Không đọc được tệp để gửi",
                     ioEx.getMessage() != null ? ioEx.getMessage() : "Lỗi I/O",
                     null
             );
@@ -349,10 +354,10 @@ public class CustomerListController {
         if (openedMail) {
             ModalUtils.showWarning(
                     ow,
-                    "Gửi Excel mẫu",
+                    "Gửi tệp mẫu",
                     "Chưa cấu hình gửi mail tự động",
-                    "Để gửi thẳng từ app kèm Word và Excel, hãy cấu hình SMTP (mail.username / mail.password trong .env).\n\n"
-                            + "Đã mở hộp thư — vui lòng đính kèm tay 2 file tạm (sẽ xóa khi thoát phần mềm):\n"
+                    "Chưa gửi tự động được. Phần mềm đã mở hộp thư để gửi thủ công.\n\n"
+                            + "Vui lòng đính kèm 2 tệp tạm này trước khi gửi:\n"
                             + docPathFinal.toAbsolutePath() + "\n"
                             + xlsxPathFinal.toAbsolutePath(),
                     null
@@ -362,9 +367,9 @@ public class CustomerListController {
             deleteTempQuiet(docPathFinal);
             ModalUtils.showWarning(
                     ow,
-                    "Gửi Excel mẫu",
-                    "Cần cấu hình SMTP",
-                    "Chưa gửi được email tự động. Đặt mail.username và mail.password trong .env — giống chức năng quên mật khẩu.",
+                    "Gửi tệp mẫu",
+                    "Chưa gửi được thư",
+                    "Không mở được hộp thư để gửi thủ công. Vui lòng kiểm tra cấu hình gửi thư của phần mềm.",
                     null
             );
         }
@@ -453,19 +458,22 @@ public class CustomerListController {
 
         Dialog<Void> dialog = new Dialog<>();
         dialog.initOwner(ow);
-        dialog.setTitle("Nhập Excel khách gửi (email hoặc file)");
+        dialog.setTitle("Nhập tệp khách gửi");
         dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
         ModalUtils.applyStylesheet(dialog.getDialogPane());
+        dialog.getDialogPane().getStyleClass().add("app-alert-prompt");
         dialog.setResizable(true);
 
         Label hint = new Label(
-                "Đọc Gmail qua IMAP (cùng App Password với SMTP/OTP). Thư mục: «"
+                "Chọn thư phản hồi của khách trong thư mục «"
                         + GuestReplyInboxFetcher.imapFolderName()
-                        + "» — đổi bằng mail.imap.folder trong .env nếu dùng nhãn riêng.\n"
-                        + "Chỉ hiển thị thư có Subject đúng mẫu «" + GuestImportInstructionDocxUtil.REPLY_SUBJECT_PREFIX + "<MaPhieu>»."
+                        + "».\n"
+                        + "Danh sách chỉ hiển thị thư đúng mã phiếu đặt phòng."
         );
         hint.setWrapText(true);
+        hint.setStyle("-fx-text-fill: #475569; -fx-font-size: 13px;");
         Label status = new Label("Đang tải danh sách thư…");
+        status.setStyle("-fx-text-fill: #0f172a; -fx-font-weight: 700;");
 
         TableView<GuestReplyMailRow> table = new TableView<>();
         TableColumn<GuestReplyMailRow, String> colSubj = new TableColumn<>("Tiêu đề");
@@ -486,8 +494,12 @@ public class CustomerListController {
         table.getColumns().add(colXlsx);
 
         Button btnReload = new Button("Tải lại");
+        btnReload.getStyleClass().add("secondary-button");
         Button btnImport = new Button("Nhập từ thư đã chọn");
+        btnImport.getStyleClass().add("primary-button");
         Button btnLocal = new Button("Chọn file trên máy…");
+        btnLocal.getStyleClass().add("secondary-button");
+
         SimpleBooleanProperty extracting = new SimpleBooleanProperty(false);
         btnImport.disableProperty().bind(
                 Bindings.or(
@@ -506,7 +518,19 @@ public class CustomerListController {
         VBox.setVgrow(table, Priority.ALWAYS);
         root.setPrefWidth(760);
         root.setPrefHeight(420);
+        root.setStyle("-fx-padding: 20; -fx-background-color: white;");
         dialog.getDialogPane().setContent(root);
+
+        dialog.initStyle(javafx.stage.StageStyle.TRANSPARENT);
+        dialog.setOnShown(e -> {
+            if (dialog.getDialogPane().getScene() != null) {
+                dialog.getDialogPane().getScene().setFill(javafx.scene.paint.Color.TRANSPARENT);
+            }
+            Node cancel = dialog.getDialogPane().lookupButton(ButtonType.CLOSE);
+            if (cancel instanceof javafx.scene.control.Button b && !b.getStyleClass().contains("cancel-button")) {
+                b.getStyleClass().add("cancel-button");
+            }
+        });
 
         Runnable loadMails = () -> {
             Platform.runLater(() -> {
@@ -656,13 +680,24 @@ public class CustomerListController {
 
     @FXML
     public void handleSaveGuest(ActionEvent event) {
+        String identityError = PersonalInfoValidator.validateGuestIdentityChoice(
+                txtCccd != null ? txtCccd.getText() : null,
+                txtPassport != null ? txtPassport.getText() : null
+        );
+        if (identityError != null) {
+            ModalUtils.showError(ownerWindow(), "Khách hàng", "Định danh chưa hợp lệ", identityError, null);
+            return;
+        }
         Guest g = new Guest();
         boolean isNew = editingGuestId == null;
         if (!isNew) {
             g.setGuestId(editingGuestId);
         }
         g.setFullName(txtFullName != null ? txtFullName.getText() : null);
-        g.setIdentityCard(txtCccd != null ? txtCccd.getText() : null);
+        g.setIdentityCard(PersonalInfoValidator.chooseGuestIdentity(
+                txtCccd != null ? txtCccd.getText() : null,
+                txtPassport != null ? txtPassport.getText() : null
+        ));
         g.setPhone(txtPhone != null ? txtPhone.getText() : null);
         g.setEmail(txtEmail != null && !txtEmail.getText().isBlank() ? txtEmail.getText() : null);
         g.setGuestAddress(txtAddress != null && !txtAddress.getText().isBlank() ? txtAddress.getText() : null);
@@ -734,7 +769,18 @@ public class CustomerListController {
             txtFullName.setText(g.getFullName());
         }
         if (txtCccd != null) {
-            txtCccd.setText(g.getIdentityCard());
+            txtCccd.clear();
+        }
+        if (txtPassport != null) {
+            txtPassport.clear();
+        }
+        String identity = g.getIdentityCard();
+        if (PersonalInfoValidator.isVietnamCccd(identity)) {
+            if (txtCccd != null) {
+                txtCccd.setText(identity);
+            }
+        } else if (txtPassport != null) {
+            txtPassport.setText(identity != null ? identity : "");
         }
         if (txtPhone != null) {
             txtPhone.setText(g.getPhone());
@@ -766,6 +812,9 @@ public class CustomerListController {
         }
         if (txtCccd != null) {
             txtCccd.clear();
+        }
+        if (txtPassport != null) {
+            txtPassport.clear();
         }
         if (txtPhone != null) {
             txtPhone.clear();

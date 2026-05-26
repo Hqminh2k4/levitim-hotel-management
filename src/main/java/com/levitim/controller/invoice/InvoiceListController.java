@@ -1,6 +1,7 @@
 package com.levitim.controller.invoice;
 
 import com.levitim.dto.invoice.InvoiceSummaryDto;
+import javafx.scene.Node;
 import com.levitim.entities.InvoiceDetail;
 import com.levitim.services.ServiceException;
 import com.levitim.services.impl.InvoiceCatalogService;
@@ -34,6 +35,7 @@ import javafx.scene.layout.VBox;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
@@ -152,9 +154,22 @@ public class InvoiceListController {
     private void showInvoiceDetailDialog(InvoiceSummaryDto inv, List<InvoiceDetail> lines) {
         Dialog<Void> dialog = new Dialog<>();
         dialog.setTitle("Chi tiết hóa đơn " + inv.invoiceId());
-        dialog.getDialogPane().getButtonTypes().add(new ButtonType("Đóng", ButtonBar.ButtonData.CANCEL_CLOSE));
+        ButtonType closeType = new ButtonType("Đóng", ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getDialogPane().getButtonTypes().add(closeType);
+        ModalUtils.applyStylesheet(dialog.getDialogPane());
+        dialog.getDialogPane().getStyleClass().add("app-alert-prompt");
         dialog.getDialogPane().setPrefWidth(1040);
         dialog.getDialogPane().setPrefHeight(760);
+        dialog.initStyle(javafx.stage.StageStyle.TRANSPARENT);
+        dialog.setOnShown(e -> {
+            if (dialog.getDialogPane().getScene() != null) {
+                dialog.getDialogPane().getScene().setFill(javafx.scene.paint.Color.TRANSPARENT);
+            }
+            Node cancel = dialog.getDialogPane().lookupButton(closeType);
+            if (cancel instanceof javafx.scene.control.Button b && !b.getStyleClass().contains("cancel-button")) {
+                b.getStyleClass().add("cancel-button");
+            }
+        });
 
         VBox root = new VBox(16);
         root.setPadding(new Insets(20));
@@ -254,7 +269,13 @@ public class InvoiceListController {
     }
 
     private HBox invoiceLineRow(InvoiceDetail d) {
-        return invoiceLine(nz(d.getLineType()), nz(d.getDescriptionText()), d.getQuantity() == null ? "—" : d.getQuantity().stripTrailingZeros().toPlainString(), money(d.getUnitPrice()), money(d.getTotalAmount()), false);
+        return invoiceLine(
+                nz(d.getLineType()),
+                invoiceDescription(d),
+                proratedRoomLine(d) ? "1" : quantityText(d),
+                money(proratedRoomLine(d) ? d.getTotalAmount() : d.getUnitPrice()),
+                money(d.getTotalAmount()),
+                false);
     }
 
     private HBox invoiceLine(String type, String desc, String qty, String unit, String total, boolean header) {
@@ -302,6 +323,46 @@ public class InvoiceListController {
 
     private boolean isRoomLine(String type) {
         return type != null && ("RoomCharge".equalsIgnoreCase(type) || "RoomChangeCharge".equalsIgnoreCase(type));
+    }
+
+    private String invoiceDescription(InvoiceDetail d) {
+        String text = nz(d == null ? null : d.getDescriptionText());
+        if (proratedRoomLine(d) && !text.contains(" đêm") && !text.contains(" giờ")) {
+            text += " (" + quantityText(d) + " " + proratedUnitLabel(d) + ")";
+        }
+        if (d != null && "RoomCharge".equalsIgnoreCase(d.getLineType())
+                && d.getRemarks() != null && d.getRemarks().trim().startsWith("Đổi phòng ")) {
+            text += "\n" + d.getRemarks().trim();
+        }
+        if (d != null && (d.getChargeStartTime() != null || d.getChargeEndTime() != null)) {
+            text += "\n" + fmtDt(d.getChargeStartTime()) + " - " + fmtDt(d.getChargeEndTime());
+        }
+        return text;
+    }
+
+    private boolean proratedRoomLine(InvoiceDetail d) {
+        if (d == null || !"RoomCharge".equalsIgnoreCase(d.getLineType())) {
+            return false;
+        }
+        String unit = nz(d.getUnitOfMeasure());
+        String desc = nz(d.getDescriptionText()).toLowerCase(Locale.ROOT);
+        String remarks = nz(d.getRemarks()).toLowerCase(Locale.ROOT);
+        return "Stage".equalsIgnoreCase(unit)
+                || desc.contains("giai đoạn")
+                || remarks.contains("tỷ lệ thời gian");
+    }
+
+    private String quantityText(InvoiceDetail d) {
+        return d == null || d.getQuantity() == null ? "—" : d.getQuantity().stripTrailingZeros().toPlainString();
+    }
+
+    private String proratedUnitLabel(InvoiceDetail d) {
+        String unit = nz(d == null ? null : d.getUnitOfMeasure()).toLowerCase(Locale.ROOT);
+        return unit.contains("hour") || unit.contains("giờ") ? "giờ" : "đêm";
+    }
+
+    private String fmtDt(LocalDateTime value) {
+        return value == null ? "—" : DTF.format(value);
     }
 
     private String money(BigDecimal amount) {

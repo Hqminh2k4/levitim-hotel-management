@@ -10,11 +10,19 @@
         <VBox spacing="12" style="-fx-padding: 0 0 16 0;">
             <Label text="Quản lý thống kê" styleClass="title-text"/>
             <HBox spacing="12" alignment="CENTER_LEFT" styleClass="filter-toolbar">
-                <Label text="Từ" styleClass="form-label"/>
+                <Label text="Kiểu lọc" styleClass="form-label"/>
+                <ComboBox fx:id="cbPeriodMode" promptText="Kiểu lọc" prefWidth="140"/>
+                <Label fx:id="lblFrom" text="Từ" styleClass="form-label"/>
                 <DatePicker fx:id="dpFrom" prefWidth="140"/>
-                <Label text="Đến" styleClass="form-label"/>
+                <Label fx:id="lblTo" text="Đến" styleClass="form-label"/>
                 <DatePicker fx:id="dpTo" prefWidth="140"/>
                 <ComboBox fx:id="cbPreset" promptText="Nhanh" prefWidth="160"/>
+                <Label fx:id="lblYear" text="Năm" styleClass="form-label"/>
+                <ComboBox fx:id="cbYear" promptText="Năm" prefWidth="96"/>
+                <Label fx:id="lblQuarter" text="Quý" styleClass="form-label"/>
+                <ComboBox fx:id="cbQuarter" promptText="Quý" prefWidth="112"/>
+                <Label fx:id="lblMonth" text="Tháng" styleClass="form-label"/>
+                <ComboBox fx:id="cbMonth" promptText="Tháng" prefWidth="112"/>
                 <Button text="Áp dụng" onAction="#onApplyRange" styleClass="guest-toolbar-btn-indigo"/>
                 <Region HBox.hgrow="ALWAYS"/>
                 <Button text="Làm mới tab" onAction="#refreshCurrentTab" styleClass="guest-toolbar-btn-slate"/>
@@ -27,7 +35,7 @@
                 <content>
                     <SplitPane dividerPositions="0.42" orientation="VERTICAL" styleClass="surface-panel">
                         <VBox spacing="8" styleClass="stats-chart" VBox.vgrow="ALWAYS">
-                            <Label text="Biểu đồ cột doanh thu net (theo ngày lập hóa đơn)" styleClass="form-label"/>
+                            <Label text="Biểu đồ doanh thu thực thu theo ngày lập hóa đơn" styleClass="form-label"/>
                             <ScrollPane fitToWidth="true" hbarPolicy="NEVER" minHeight="220" VBox.vgrow="ALWAYS"
                                         style="-fx-background-color: transparent; -fx-background: transparent;">
                                 <VBox fx:id="revenueBarsBox" spacing="6" style="-fx-padding: 4 8 12 8;"/>
@@ -36,7 +44,7 @@
                         <TableView fx:id="tblDay" minHeight="200" styleClass="guest-master-table">
                             <columns>
                                 <TableColumn fx:id="colDay" text="Ngày" prefWidth="120"/>
-                                <TableColumn fx:id="colDayAmt" text="Net thanh toán" prefWidth="220"/>
+                                <TableColumn fx:id="colDayAmt" text="Thực thu" prefWidth="220"/>
                             </columns>
                         </TableView>
                     </SplitPane>
@@ -52,7 +60,7 @@
                         <TableView fx:id="tblStaff" VBox.vgrow="ALWAYS" minHeight="400" styleClass="guest-master-table">
                             <columns>
                                 <TableColumn fx:id="colStaffName" text="Nhân viên / Ca" prefWidth="420"/>
-                                <TableColumn fx:id="colStaffAmt" text="Tổng net" prefWidth="200"/>
+                                <TableColumn fx:id="colStaffAmt" text="Tổng thực thu" prefWidth="200"/>
                             </columns>
                         </TableView>
                     </VBox>
@@ -76,6 +84,37 @@
                             <TableColumn fx:id="colRtAmt" text="Tiền phòng (dòng HĐ)" prefWidth="200"/>
                         </columns>
                     </TableView>
+                </content>
+            </Tab>
+            <Tab text="Xu hướng tiêu dùng">
+                <content>
+                    <VBox spacing="12" style="-fx-padding: 8;">
+                        <HBox spacing="12" alignment="CENTER_LEFT" styleClass="filter-toolbar">
+                            <Label text="Thuật toán" styleClass="form-label"/>
+                            <ComboBox fx:id="cbAssociationAlgorithm" prefWidth="140"/>
+                            <Label text="Support" styleClass="form-label"/>
+                            <TextField fx:id="txtMinSupport" text="0.01" prefWidth="82" styleClass="modern-input"/>
+                            <Label text="Confidence" styleClass="form-label"/>
+                            <TextField fx:id="txtMinConfidence" text="0.25" prefWidth="82" styleClass="modern-input"/>
+                            <Label text="Lift" styleClass="form-label"/>
+                            <TextField fx:id="txtMinLift" text="1.05" prefWidth="82" styleClass="modern-input"/>
+                            <Label text="Số luật" styleClass="form-label"/>
+                            <TextField fx:id="txtMaxRules" text="30" prefWidth="76" styleClass="modern-input"/>
+                            <Button text="Phân tích" onAction="#handleRunAssociationAnalysis" styleClass="guest-toolbar-btn-indigo"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Label fx:id="lblAssociationSummary" text="Chưa phân tích" styleClass="sub-text"/>
+                        </HBox>
+                        <TableView fx:id="tblAssociationRules" VBox.vgrow="ALWAYS" maxWidth="Infinity" minHeight="420" styleClass="guest-master-table">
+                            <columns>
+                                <TableColumn fx:id="colRulePremise" text="Nếu có" prefWidth="380" minWidth="260"/>
+                                <TableColumn fx:id="colRuleConsequence" text="Thì thường có" prefWidth="360" minWidth="260"/>
+                                <TableColumn fx:id="colRuleSupport" text="Support" prefWidth="120" minWidth="90"/>
+                                <TableColumn fx:id="colRuleConfidence" text="Confidence" prefWidth="130" minWidth="105"/>
+                                <TableColumn fx:id="colRuleLift" text="Lift" prefWidth="100" minWidth="80"/>
+                                <TableColumn fx:id="colRuleAction" text="Chi tiết" prefWidth="140" minWidth="110"/>
+                            </columns>
+                        </TableView>
+                    </VBox>
                 </content>
             </Tab>
         </TabPane>

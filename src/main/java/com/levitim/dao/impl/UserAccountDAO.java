@@ -49,6 +49,13 @@ public class UserAccountDAO implements IUserAccountDAO {
 
     private static final String COUNT_STAFF = "SELECT COUNT(*) AS c FROM UserAccount WHERE staffId = ?";
 
+    private static final String COUNT_ACTIVE_STAFF = """
+            SELECT COUNT(*) AS c
+            FROM UserAccount
+            WHERE staffId = ?
+              AND isActive = 1
+            """;
+
     @Override
     public UserAccount findByUsername(String username) throws SQLException {
         try (Connection conn = DatabaseConnection.getConnection();
@@ -183,6 +190,20 @@ public class UserAccountDAO implements IUserAccountDAO {
             }
         }
         return 0;
+    }
+
+    @Override
+    public boolean hasActiveAccountForStaff(String staffId) throws SQLException {
+        if (staffId == null || staffId.isBlank()) {
+            return false;
+        }
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(COUNT_ACTIVE_STAFF)) {
+            ps.setString(1, staffId.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getInt("c") > 0;
+            }
+        }
     }
 
     private static UserAccount mapUserAccount(ResultSet rs) throws SQLException {

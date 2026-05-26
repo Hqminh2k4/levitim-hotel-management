@@ -26,13 +26,24 @@ public final class QrCodeUtil {
             return null;
         }
         try {
+            return new Image(new ByteArrayInputStream(toPngBytes(text, size)));
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    public static byte[] toPngBytes(String text, int size) {
+        if (text == null || text.isBlank()) {
+            return new byte[0];
+        }
+        try {
             QRCodeWriter writer = new QRCodeWriter();
             BitMatrix bitMatrix = writer.encode(text, BarcodeFormat.QR_CODE, size, size);
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             MatrixToImageWriter.writeToStream(bitMatrix, "PNG", out);
-            return new Image(new ByteArrayInputStream(out.toByteArray()));
+            return out.toByteArray();
         } catch (Exception ignored) {
-            return null;
+            return new byte[0];
         }
     }
 

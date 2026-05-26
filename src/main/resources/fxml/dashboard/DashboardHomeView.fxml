@@ -87,7 +87,7 @@
                     <HBox alignment="CENTER_LEFT" spacing="12">
                         <VBox spacing="4">
                             <Label text="Doanh thu theo tháng" styleClass="section-title"/>
-                            <Label text="Biểu đồ cột (net HĐ, triệu VND)" styleClass="sub-text"/>
+                            <Label text="Biểu đồ cột (thực thu hóa đơn, triệu đồng)" styleClass="sub-text"/>
                         </VBox>
                         <Region HBox.hgrow="ALWAYS"/>
                         <HBox fx:id="hboxYearFilter" spacing="10" alignment="CENTER">
@@ -120,8 +120,8 @@
             </VBox>
         </HBox>
 
-        <HBox spacing="16" alignment="TOP_LEFT" fillHeight="true" minHeight="500" prefHeight="560">
-            <VBox spacing="16" minWidth="0" prefWidth="320" maxWidth="360" HBox.hgrow="NEVER" minHeight="0" maxHeight="Infinity">
+        <HBox spacing="16" alignment="TOP_LEFT" fillHeight="true" minHeight="620" prefHeight="640">
+            <VBox spacing="16" minWidth="0" prefWidth="390" maxWidth="430" HBox.hgrow="NEVER" minHeight="0" maxHeight="Infinity">
                 <VBox styleClass="chart-card" spacing="10" maxWidth="Infinity" minHeight="200" VBox.vgrow="ALWAYS">
                     <Label text="Tình trạng phòng" styleClass="section-title"/>
                     <ScrollPane fitToWidth="true" fitToHeight="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED"
@@ -137,10 +137,10 @@
                     </ScrollPane>
                 </VBox>
             </VBox>
-            <VBox styleClass="chart-card" spacing="12" HBox.hgrow="ALWAYS" maxWidth="Infinity" minHeight="0" VBox.vgrow="ALWAYS">
+            <VBox styleClass="chart-card" spacing="12" HBox.hgrow="ALWAYS" maxWidth="Infinity" minHeight="0" prefHeight="640" maxHeight="640" VBox.vgrow="NEVER">
                 <Label text="Bảng giá loại phòng (từ phiếu đặt phòng)" styleClass="section-title"/>
-                <ScrollPane fitToWidth="true" fitToHeight="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED"
-                            styleClass="dashboard-room-cards-scroll" minHeight="470" prefHeight="500" maxHeight="Infinity" VBox.vgrow="ALWAYS">
+                <ScrollPane fx:id="scrollRoomTypeCards" fitToWidth="true" fitToHeight="false" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED"
+                            styleClass="dashboard-room-cards-scroll" minHeight="0" prefHeight="580" maxHeight="Infinity" VBox.vgrow="ALWAYS">
                     <FlowPane fx:id="flowRoomTypeCards" hgap="16" vgap="16" prefWrapLength="704" style="-fx-padding: 0 4 12 4;"/>
                 </ScrollPane>
             </VBox>
@@ -149,7 +149,7 @@
         <HBox spacing="16" alignment="TOP_LEFT" fillHeight="false">
             <VBox styleClass="chart-card" spacing="10" HBox.hgrow="ALWAYS" maxWidth="Infinity" minHeight="0">
                 <HBox alignment="CENTER_LEFT" spacing="12">
-                    <Label text="Danh sách check-in hôm nay" styleClass="section-title"/>
+                    <Label text="Danh sách nhận phòng hôm nay" styleClass="section-title"/>
                     <Region HBox.hgrow="ALWAYS"/>
                     <Label fx:id="lblCheckInCount" text="0" styleClass="kpi-value" style="-fx-font-size: 16px;"/>
                 </HBox>
@@ -159,7 +159,7 @@
                 </ScrollPane>
             </VBox>
             <VBox styleClass="chart-card" spacing="10" HBox.hgrow="ALWAYS" maxWidth="Infinity" minHeight="0">
-                <Label text="Danh sách check-out hôm nay" styleClass="section-title"/>
+                <Label text="Danh sách trả phòng hôm nay" styleClass="section-title"/>
                 <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED"
                             styleClass="dashboard-panel-scroll" minHeight="200" prefHeight="220" maxHeight="220">
                     <VBox fx:id="boxCheckOuts" spacing="8" style="-fx-padding: 0 6 8 0;"/>

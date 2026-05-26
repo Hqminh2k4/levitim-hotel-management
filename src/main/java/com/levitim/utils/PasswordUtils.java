@@ -19,7 +19,7 @@ public final class PasswordUtils {
             return false;
         }
 
-        if (storedPassword.startsWith("$2a$") || storedPassword.startsWith("$2b$") || storedPassword.startsWith("$2y$")) {
+        if (isBcryptHash(storedPassword)) {
             try {
                 return BCrypt.checkpw(plainTextPassword, normalizeBcryptRevision(storedPassword));
             } catch (Exception e) {
@@ -28,6 +28,13 @@ public final class PasswordUtils {
         }
 
         return plainTextPassword.equals(storedPassword);
+    }
+
+    public static boolean isBcryptHash(String storedPassword) {
+        return storedPassword != null
+                && (storedPassword.startsWith("$2a$")
+                || storedPassword.startsWith("$2b$")
+                || storedPassword.startsWith("$2y$"));
     }
 
     private static String normalizeBcryptRevision(String hash) {

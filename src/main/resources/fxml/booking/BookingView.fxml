@@ -42,18 +42,22 @@
 
         <ScrollPane fx:id="pageReservationList" fitToWidth="true" pannable="true" vbarPolicy="AS_NEEDED" visible="false" managed="false" style="-fx-background-color: transparent;">
             <VBox spacing="16" style="-fx-padding: 0 0 20 0;">
-                <VBox spacing="5">
-                    <Label text="Danh sách đặt phòng" styleClass="title-text"/>
-                    <Label text="Tra cứu phiếu đặt theo mã, số điện thoại, phòng, trạng thái và khoảng ngày." styleClass="sub-text" wrapText="true"/>
-                </VBox>
+                <HBox alignment="CENTER_LEFT" spacing="14">
+                    <VBox spacing="5" HBox.hgrow="ALWAYS">
+                        <Label text="Danh sách đặt phòng" styleClass="title-text"/>
+                        <Label text="Tra cứu phiếu đặt theo mã, số điện thoại, phòng, trạng thái và khoảng ngày." styleClass="sub-text" wrapText="true"/>
+                    </VBox>
+                    <Button text="Tải lại" onAction="#handleRefreshReservationList" styleClass="booking-neutral-btn"
+                            style="-fx-padding: 8 14; -fx-background-radius: 8; -fx-font-size: 12px; -fx-cursor: hand;"/>
+                </HBox>
                 <HBox alignment="CENTER_LEFT" styleClass="filter-toolbar" maxWidth="Infinity">
                     <Label text="Bộ lọc danh sách" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #4338ca;"/>
                     <Region HBox.hgrow="ALWAYS"/>
                     <HBox alignment="CENTER" spacing="12">
                         <TextField fx:id="txtSearchBookingCode" promptText="Mã/SĐT..." styleClass="modern-filter-input" prefWidth="145"/>
                         <TextField fx:id="txtFilterRoomNumber" promptText="Số phòng..." styleClass="modern-filter-input" prefWidth="120"/>
-                        <ComboBox fx:id="cbFilterGanttRoomType" promptText="Loại phòng" styleClass="modern-filter-input" prefWidth="155"/>
-                        <ComboBox fx:id="cbFilterGanttStatus" promptText="Trạng thái" styleClass="modern-filter-input" prefWidth="170"/>
+                        <ComboBox fx:id="cbFilterReservationRoomType" promptText="Loại phòng" styleClass="modern-filter-input" prefWidth="155"/>
+                        <ComboBox fx:id="cbFilterReservationStatus" promptText="Trạng thái" styleClass="modern-filter-input" prefWidth="170"/>
                         <DatePicker fx:id="datePickerSearch" prefWidth="135" styleClass="modern-filter-input" onAction="#handleDateJump"/>
                         <DatePicker fx:id="datePickerEndSearch" prefWidth="135" styleClass="modern-filter-input" onAction="#handleDateJump"/>
                         <Button text="Lọc" onAction="#handleApplyReservationFilter" styleClass="primary-btn"
@@ -87,8 +91,8 @@
         <ScrollPane fx:id="pageTodayCheckout" fitToWidth="true" pannable="true" vbarPolicy="AS_NEEDED" visible="false" managed="false" style="-fx-background-color: transparent;">
             <VBox spacing="16" style="-fx-padding: 0 0 20 0;">
                 <VBox spacing="5">
-                    <Label text="Trả phòng hôm nay" styleClass="title-text"/>
-                    <Label text="Bao gồm phòng dự kiến trả hôm nay và các chi tiết vắng mặt cần xử lý hóa đơn cọc." styleClass="sub-text" wrapText="true"/>
+                    <Label text="Trả phòng sớm" styleClass="title-text"/>
+                    <Label text="Danh sách phòng đang lưu trú." styleClass="sub-text" wrapText="true"/>
                 </VBox>
                 <HBox alignment="CENTER_LEFT" styleClass="filter-toolbar" maxWidth="Infinity">
                     <Label text="Bộ lọc trả phòng" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #4338ca;"/>
@@ -111,7 +115,7 @@
                         <Label text="Khách vãng lai" styleClass="title-text"/>
                         <Label text="Chỉ hiển thị phòng trống trong hôm nay để nhận khách vãng lai, tránh trùng lịch với khách đặt trước." styleClass="sub-text" wrapText="true"/>
                     </VBox>
-                    <Button text="+ Nhận phòng" onAction="#showNewBookingModal" styleClass="primary-btn"
+                    <Button text="+ Nhận nhiều phòng" onAction="#showNewBookingModal" styleClass="primary-btn"
                             style="-fx-padding: 9 16; -fx-background-radius: 8; -fx-font-size: 13px; -fx-cursor: hand;"/>
                 </HBox>
                 <HBox alignment="CENTER_LEFT" styleClass="filter-toolbar" maxWidth="Infinity">
@@ -156,7 +160,7 @@
             <VBox spacing="16" style="-fx-padding: 0 0 20 0;">
                 <VBox spacing="5">
                     <Label text="Đổi phòng đang lưu trú" styleClass="title-text"/>
-                    <Label text="Chỉ hiển thị các chi tiết đang ở để lập phiếu đổi phòng sau check-in." styleClass="sub-text" wrapText="true"/>
+                    <Label text="Chỉ hiển thị các chi tiết đang lưu trú để lập phiếu đổi phòng." styleClass="sub-text" wrapText="true"/>
                 </VBox>
                 <HBox alignment="CENTER_LEFT" styleClass="filter-toolbar" maxWidth="Infinity">
                     <Label text="Bộ lọc đổi phòng" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #4338ca;"/>
@@ -192,99 +196,66 @@
         </ScrollPane>
     </StackPane>
 
-    <StackPane fx:id="overlayRoomTypeDetails" visible="false" style="-fx-background-color: rgba(0,0,0,0.45); -fx-padding: 30;" mouseTransparent="false">
-        <VBox alignment="CENTER" fillWidth="false">
-            <VBox prefWidth="550" spacing="0" style="-fx-background-color: white; -fx-background-radius: 20; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.3), 20, 0, 0, 10);">
-                <VBox spacing="10" style="-fx-background-color: linear-gradient(to right, #4facfe 0%, #00f2fe 100%); -fx-padding: 30; -fx-background-radius: 20 20 0 0;">
-                    <HBox alignment="CENTER_LEFT" spacing="15">
-                        <StackPane style="-fx-background-color: rgba(255,255,255,0.2); -fx-background-radius: 12; -fx-padding: 12;">
-                            <Label text="🏨" style="-fx-font-size: 24px;"/>
-                        </StackPane>
-                        <VBox spacing="2">
-                            <Label fx:id="lblDetailTypeName" text="LOẠI PHÒNG" style="-fx-text-fill: white; -fx-font-size: 22px; -fx-font-weight: 800;"/>
-                            <Label fx:id="lblDetailCapacity" text="Sức chứa: -- người" style="-fx-text-fill: rgba(255,255,255,0.9); -fx-font-size: 13px; -fx-font-weight: 600;"/>
-                        </VBox>
-                        <Region HBox.hgrow="ALWAYS"/>
-                        <Button onAction="#closeRoomTypeDetails" style="-fx-background-color: rgba(255,255,255,0.15); -fx-text-fill: white; -fx-background-radius: 50; -fx-min-width: 32; -fx-min-height: 32; -fx-cursor: hand;" text="✕"/>
-                    </HBox>
-                </VBox>
-                <VBox spacing="25" style="-fx-padding: 35;">
-                    <VBox spacing="15">
-                        <Label text="BẢNG GIÁ (RoomRate)" style="-fx-text-fill: #64748b; -fx-font-size: 11px; -fx-font-weight: 800; -fx-letter-spacing: 1.5;"/>
-                        <GridPane hgap="15" vgap="15">
-                            <columnConstraints>
-                                <ColumnConstraints hgrow="ALWAYS" minWidth="100"/>
-                                <ColumnConstraints hgrow="ALWAYS" minWidth="100"/>
-                            </columnConstraints>
-                            <VBox spacing="10" GridPane.columnIndex="0" style="-fx-background-color: #f8fafc; -fx-padding: 20; -fx-background-radius: 15; -fx-border-color: #f1f5f9; -fx-border-width: 1;">
-                                <Label text="THUÊ GIỜ" style="-fx-text-fill: #94a3b8; -fx-font-size: 10px; -fx-font-weight: 700;"/>
-                                <Label fx:id="lblPriceHourly" text="—" style="-fx-text-fill: #1e293b; -fx-font-size: 18px; -fx-font-weight: 800;"/>
-                            </VBox>
-                            <VBox spacing="10" GridPane.columnIndex="1" style="-fx-background-color: #f1f5ff; -fx-padding: 20; -fx-background-radius: 15; -fx-border-color: #e0e7ff; -fx-border-width: 1;">
-                                <Label text="NGHỈ ĐÊM" style="-fx-text-fill: #6366f1; -fx-font-size: 10px; -fx-font-weight: 700;"/>
-                                <Label fx:id="lblPriceNightly" text="—" style="-fx-text-fill: #4338ca; -fx-font-size: 18px; -fx-font-weight: 800;"/>
-                            </VBox>
-                        </GridPane>
-                    </VBox>
-                    <HBox alignment="CENTER_RIGHT" style="-fx-padding: 10 0 0 0;">
-                        <Button text="Đóng" onAction="#closeRoomTypeDetails" style="-fx-background-color: #f1f5f9; -fx-text-fill: #475569; -fx-font-weight: 700; -fx-padding: 12 40; -fx-background-radius: 10; -fx-cursor: hand;"/>
-                    </HBox>
-                </VBox>
-            </VBox>
-        </VBox>
-    </StackPane>
-
     <StackPane fx:id="overlayBookingDetail" visible="false" styleClass="overlay-backdrop">
         <VBox alignment="CENTER" fillWidth="false">
             <VBox prefWidth="760" minWidth="620" maxWidth="880" spacing="0" styleClass="booking-detail-modal-card">
                 <HBox alignment="CENTER_LEFT" spacing="12" styleClass="booking-detail-modal-header">
-                    <Label fx:id="lblBookingDetailOverlayTitle" text="THÔNG TIN CHI TIẾT ĐẶT PHÒNG" styleClass="booking-detail-modal-title"/>
+                    <Label fx:id="lblBookingDetailOverlayTitle" text="PHIẾU ĐẶT PHÒNG" styleClass="booking-detail-modal-title"/>
                     <Region HBox.hgrow="ALWAYS"/>
                     <Button text="✕" onAction="#closeBookingDetailOverlay" styleClass="booking-detail-modal-close"/>
                 </HBox>
-                <GridPane hgap="18" vgap="14" style="-fx-padding: 20 24;">
-                    <columnConstraints>
-                        <ColumnConstraints percentWidth="50"/>
-                        <ColumnConstraints percentWidth="50"/>
-                    </columnConstraints>
-                    <VBox spacing="4" GridPane.columnIndex="0" GridPane.rowIndex="0">
-                        <Label text="Mã chi tiết" styleClass="booking-detail-label"/>
-                        <Label fx:id="lblDetailReservationDetailId" text="—" styleClass="booking-detail-value"/>
+                <ScrollPane fitToWidth="true" pannable="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED"
+                            maxHeight="520" style="-fx-background-color: transparent; -fx-background: transparent;">
+                    <VBox spacing="0">
+                        <GridPane hgap="18" vgap="14" style="-fx-padding: 20 24;">
+                            <columnConstraints>
+                                <ColumnConstraints percentWidth="50"/>
+                                <ColumnConstraints percentWidth="50"/>
+                            </columnConstraints>
+                            <VBox spacing="4" GridPane.columnIndex="0" GridPane.rowIndex="0">
+                                <Label text="Mã chi tiết" styleClass="booking-detail-label"/>
+                                <Label fx:id="lblDetailReservationDetailId" text="—" styleClass="booking-detail-value"/>
+                            </VBox>
+                            <VBox spacing="4" GridPane.columnIndex="1" GridPane.rowIndex="0">
+                                <Label text="Mã phiếu đặt phòng" styleClass="booking-detail-label"/>
+                                <Label fx:id="lblDetailReservationId" text="—" styleClass="booking-detail-value"/>
+                            </VBox>
+                            <VBox spacing="4" GridPane.columnIndex="0" GridPane.rowIndex="1">
+                                <Label text="Phòng" styleClass="booking-detail-label"/>
+                                <Label fx:id="lblDetailRoom" text="—" styleClass="booking-detail-value"/>
+                            </VBox>
+                            <VBox spacing="4" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                <Label text="Loại đặt phòng" styleClass="booking-detail-label"/>
+                                <Label fx:id="lblDetailBookingType" text="—" styleClass="booking-detail-value"/>
+                            </VBox>
+                            <VBox spacing="4" GridPane.columnIndex="0" GridPane.rowIndex="2">
+                                <Label text="Trạng thái" styleClass="booking-detail-label"/>
+                                <Label fx:id="lblDetailStatus" text="—" styleClass="booking-detail-value"/>
+                            </VBox>
+                            <VBox spacing="4" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                                <Label text="Giá thuê" styleClass="booking-detail-label"/>
+                                <Label fx:id="lblDetailPrice" text="—" styleClass="booking-detail-value"/>
+                            </VBox>
+                            <VBox spacing="4" GridPane.columnIndex="0" GridPane.rowIndex="3">
+                                <Label text="Nhận dự kiến" styleClass="booking-detail-label"/>
+                                <Label fx:id="lblDetailExpectedCheckIn" text="—" styleClass="booking-detail-value"/>
+                            </VBox>
+                            <VBox spacing="4" GridPane.columnIndex="1" GridPane.rowIndex="3">
+                                <Label text="Trả dự kiến" styleClass="booking-detail-label"/>
+                                <Label fx:id="lblDetailExpectedCheckOut" text="—" styleClass="booking-detail-value"/>
+                            </VBox>
+                            <VBox spacing="4" GridPane.columnIndex="0" GridPane.rowIndex="4">
+                                <Label text="Tổng tiền phòng" styleClass="booking-detail-label"/>
+                                <Label fx:id="lblDetailRoomTotal" text="—" styleClass="booking-detail-value"/>
+                            </VBox>
+                            <VBox spacing="4" GridPane.columnIndex="1" GridPane.rowIndex="4">
+                                <Label text="Tiền cọc đã ghi nhận" styleClass="booking-detail-label"/>
+                                <Label fx:id="lblDetailDeposit" text="—" styleClass="booking-detail-value"/>
+                            </VBox>
+                        </GridPane>
+                        <VBox fx:id="boxBookingDetailRows" spacing="10" style="-fx-padding: 0 24 18 24;"/>
                     </VBox>
-                    <VBox spacing="4" GridPane.columnIndex="1" GridPane.rowIndex="0">
-                        <Label text="Mã phiếu đặt phòng" styleClass="booking-detail-label"/>
-                        <Label fx:id="lblDetailReservationId" text="—" styleClass="booking-detail-value"/>
-                    </VBox>
-                    <VBox spacing="4" GridPane.columnIndex="0" GridPane.rowIndex="1">
-                        <Label text="Phòng" styleClass="booking-detail-label"/>
-                        <Label fx:id="lblDetailRoom" text="—" styleClass="booking-detail-value"/>
-                    </VBox>
-                    <VBox spacing="4" GridPane.columnIndex="1" GridPane.rowIndex="1">
-                        <Label text="Loại booking" styleClass="booking-detail-label"/>
-                        <Label fx:id="lblDetailBookingType" text="—" styleClass="booking-detail-value"/>
-                    </VBox>
-                    <VBox spacing="4" GridPane.columnIndex="0" GridPane.rowIndex="2">
-                        <Label text="Trạng thái" styleClass="booking-detail-label"/>
-                        <Label fx:id="lblDetailStatus" text="—" styleClass="booking-detail-value"/>
-                    </VBox>
-                    <VBox spacing="4" GridPane.columnIndex="1" GridPane.rowIndex="2">
-                        <Label text="Giá thuê" styleClass="booking-detail-label"/>
-                        <Label fx:id="lblDetailPrice" text="—" styleClass="booking-detail-value"/>
-                    </VBox>
-                    <VBox spacing="4" GridPane.columnIndex="0" GridPane.rowIndex="3">
-                        <Label text="Nhận dự kiến" styleClass="booking-detail-label"/>
-                        <Label fx:id="lblDetailExpectedCheckIn" text="—" styleClass="booking-detail-value"/>
-                    </VBox>
-                    <VBox spacing="4" GridPane.columnIndex="1" GridPane.rowIndex="3">
-                        <Label text="Trả dự kiến" styleClass="booking-detail-label"/>
-                        <Label fx:id="lblDetailExpectedCheckOut" text="—" styleClass="booking-detail-value"/>
-                    </VBox>
-                    <VBox spacing="4" GridPane.columnIndex="0" GridPane.rowIndex="4" GridPane.columnSpan="2">
-                        <Label text="Tiền cọc đã ghi nhận" styleClass="booking-detail-label"/>
-                        <Label fx:id="lblDetailDeposit" text="—" styleClass="booking-detail-value"/>
-                    </VBox>
-                </GridPane>
-                <VBox fx:id="boxBookingDetailRows" spacing="10" style="-fx-padding: 0 24 18 24;"/>
+                </ScrollPane>
                 <HBox alignment="CENTER_RIGHT" spacing="10" style="-fx-padding: 0 24 20 24;">
                     <Button fx:id="btnAddServiceFromBookingDetail" text="Thêm dịch vụ" onAction="#handleAddServiceFromBookingDetail"
                             styleClass="primary-btn" visible="false" managed="false" style="-fx-padding: 10 18;"/>
@@ -326,6 +297,16 @@
                                style="-fx-text-fill: #64748b; -fx-font-size: 12px; -fx-font-weight: 600;"/>
                         <Label fx:id="lblCheckinValidation" text="Vui lòng nhập CCCD / hộ chiếu." visible="false" managed="false"
                                style="-fx-text-fill: #ef4444; -fx-font-size: 12px; -fx-font-weight: 600;"/>
+                    </VBox>
+                    <VBox spacing="8">
+                        <HBox alignment="CENTER_LEFT" spacing="10">
+                            <Label text="Khách thuộc phiếu đặt phòng" styleClass="booking-detail-label"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Label text="Chọn khách cho phòng này" style="-fx-text-fill: #64748b; -fx-font-size: 11px; -fx-font-weight: 700;"/>
+                        </HBox>
+                        <ScrollPane fitToWidth="true" prefHeight="160" minHeight="120" style="-fx-background: transparent; -fx-background-color: transparent;">
+                            <VBox fx:id="vboxCheckinReservationGuests" spacing="8" style="-fx-padding: 2 4 2 0;"/>
+                        </ScrollPane>
                     </VBox>
                 </VBox>
                 <HBox alignment="CENTER_RIGHT" spacing="10" style="-fx-padding: 0 24 20 24;">
@@ -504,7 +485,7 @@
                                 </HBox>
                             </VBox>
                             <VBox spacing="10" GridPane.columnIndex="1" GridPane.rowIndex="0">
-                                <Label text="Ghi chú booking" styleClass="section-caption"/>
+                                <Label text="Ghi chú đặt phòng" styleClass="section-caption"/>
                                 <TextField fx:id="txtNote" promptText="Nhập nội dung ghi chú..." styleClass="modern-input"/>
                             </VBox>
                         </GridPane>
@@ -533,7 +514,7 @@
 
                         <Separator/>
 
-                        <Label text="Lưu ý: Thời gian nhận/trả phòng thực tế sẽ được ghi nhận khi check-in/check-out" style="-fx-background-color: #fffbeb; -fx-text-fill: #d97706; -fx-padding: 10 15; -fx-background-radius: 6;"/>
+                        <Label text="Lưu ý: Thời gian nhận/trả phòng thực tế sẽ được ghi nhận khi thao tác nhận hoặc trả phòng" style="-fx-background-color: #fffbeb; -fx-text-fill: #d97706; -fx-padding: 10 15; -fx-background-radius: 6;"/>
 
                         <!-- ========== SECTION 3: TÓM TẮT GIÁ - REFINED ========== -->
                         <VBox style="-fx-background-color: -slate-50; -fx-border-color: -slate-200; -fx-border-radius: 12px; -fx-padding: 25; -fx-effect: -shadow-sm;" spacing="15">
@@ -563,7 +544,7 @@
                     <HBox alignment="CENTER_RIGHT" style="-fx-background-color: -slate-50; -fx-padding: 25 35; -fx-border-color: -slate-200 transparent transparent transparent;" spacing="20">
                         <Region HBox.hgrow="ALWAYS"/>
                         <Button text="Hủy bỏ thao tác" onAction="#closeNewBookingModal" styleClass="booking-danger-btn" prefWidth="170"/>
-                        <Button text="Xác nhận &amp; Tiếp theo →" onAction="#confirmNewBooking" styleClass="booking-primary-btn, booking-primary-large-btn" prefWidth="250"/>
+                        <Button fx:id="btnConfirmNewBooking" text="Xác nhận &amp; Tiếp theo →" onAction="#confirmNewBooking" styleClass="booking-primary-btn, booking-primary-large-btn" prefWidth="250"/>
                     </HBox>
                 </VBox>
             </ScrollPane>
@@ -571,7 +552,7 @@
     </StackPane>
     
     <!-- Overlay Phiếu Thu (QR Code) - Vertical Layout -->
-    <StackPane fx:id="overlayReceiptModal" visible="false" style="-fx-background-color: rgba(30, 41, 59, 0.85);">
+    <StackPane fx:id="overlayReceiptModal" visible="false" managed="false" style="-fx-background-color: rgba(30, 41, 59, 0.85);">
         <VBox alignment="CENTER" maxWidth="750">
             <ScrollPane fitToWidth="true" style="-fx-background: transparent; -fx-background-color: transparent;">
                 <VBox style="-fx-background-color: white; -fx-background-radius: 0; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.3), 15, 0, 0, 5);" spacing="0">
@@ -639,7 +620,7 @@
                                 <Label fx:id="lblReceiptSDT" text="[Chưa cập nhật]" style="-fx-font-size: 14px;"/>
                             </VBox>
                             <VBox spacing="5" GridPane.columnIndex="1" GridPane.rowIndex="1">
-                                <Label text="EMAIL" style="-fx-text-fill: #94a3b8; -fx-font-size: 11px;"/>
+                                <Label text="THƯ ĐIỆN TỬ" style="-fx-text-fill: #94a3b8; -fx-font-size: 11px;"/>
                                 <Label fx:id="lblReceiptEmail" text="[Không có]" style="-fx-font-size: 14px;"/>
                             </VBox>
                             <VBox spacing="5" GridPane.columnIndex="0" GridPane.rowIndex="2">
@@ -702,7 +683,7 @@
                                 <Label fx:id="lblReceiptCoc" text="0đ" style="-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: #ef4444;"/>
                             </HBox>
                             <HBox style="-fx-padding: 15;">
-                                <Label text="Còn lại thanh toán khi check-out" style="-fx-text-fill: #94a3b8;"/>
+                                <Label text="Còn lại thanh toán khi trả phòng" style="-fx-text-fill: #94a3b8;"/>
                                 <Region HBox.hgrow="ALWAYS"/>
                                 <Label fx:id="lblReceiptConLai" text="0đ" style="-fx-text-fill: #94a3b8;"/>
                             </HBox>
@@ -757,7 +738,7 @@
                                             <TextField fx:id="txtDepositTransferNote" promptText="VD: Mã GD 123456 hoặc Tên người chuyển..." 
                                                        style="-fx-background-color: white; -fx-border-color: #e2e8f0; -fx-border-radius: 4; -fx-padding: 8;"/>
                                         </VBox>
-                                        <Label text="* Nhân viên hãy kiểm chứng tiền đã vào tài khoản trước khi hoàn tất." style="-fx-text-fill: #ef4444; -fx-font-size: 10px; -fx-font-style: italic;"/>
+                                        <Label text="* Hệ thống tự chuyển trạng thái khi PayOS xác nhận tiền vào." style="-fx-text-fill: #ef4444; -fx-font-size: 10px; -fx-font-style: italic;"/>
                                     </VBox>
                                 </StackPane>
                             </VBox>
@@ -934,6 +915,8 @@
                             <FlowPane fx:id="fpRoomChangeRooms" hgap="10" vgap="10" style="-fx-padding: 15;"/>
                         </ScrollPane>
                         <Label fx:id="lblRoomChangePayableHint" wrapText="true" style="-fx-background-color: #eff6ff; -fx-background-radius: 8; -fx-padding: 12; -fx-text-fill: #3b62d8; -fx-font-size: 12px; -fx-font-weight: 700;"/>
+                        <Label fx:id="lblRoomChangeEffectiveFrom" text="Thời điểm đổi phòng: hiện tại" wrapText="true"
+                               style="-fx-background-color: #f8fafc; -fx-border-color: #dbe4f0; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 10 12; -fx-text-fill: #475569; -fx-font-size: 12px; -fx-font-weight: 800;"/>
                         <VBox spacing="6">
                             <Label text="GHI CHÚ" style="-fx-text-fill: #94a3b8; -fx-font-size: 11px; -fx-font-weight: 800;"/>
                             <TextArea fx:id="txtRoomChangeRemarks" promptText="Lý do / ghi chú đổi phòng..." wrapText="true" prefRowCount="3" style="-fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-radius: 8px; -fx-background-radius: 8px; -fx-padding: 10;"/>
@@ -955,7 +938,7 @@
             <HBox alignment="CENTER_LEFT" spacing="14" style="-fx-padding: 22 26; -fx-background-color: linear-gradient(to right, #059669, #10b981); -fx-background-radius: 20 20 0 0;">
                 <VBox spacing="4" HBox.hgrow="ALWAYS">
                     <Label text="Phiếu gia hạn lưu trú" style="-fx-text-fill: white; -fx-font-size: 20px; -fx-font-weight: 800;"/>
-                    <Label text="Walk-in — cập nhật giờ trả &amp; giá theo cấu hình" style="-fx-text-fill: rgba(255,255,255,0.88); -fx-font-size: 12px;"/>
+                    <Label text="Khách vãng lai - cập nhật giờ trả và giá" style="-fx-text-fill: rgba(255,255,255,0.88); -fx-font-size: 12px;"/>
                 </VBox>
                 <Button text="✕" onAction="#closeStayExtensionModal" style="-fx-background-color: rgba(255,255,255,0.2); -fx-text-fill: white; -fx-background-radius: 50; -fx-min-width: 36; -fx-min-height: 36; -fx-cursor: hand; -fx-font-weight: bold;"/>
             </HBox>
@@ -1053,7 +1036,7 @@
                                         <VBox spacing="2"><Label text="Ngân hàng" style="-fx-text-fill: #94a3b8; -fx-font-size: 11px;"/><Label fx:id="lblCheckoutBank" text="---" style="-fx-font-weight: bold; -fx-font-size: 13px; -fx-text-fill: #1e293b;"/></VBox>
                                         <VBox spacing="2"><Label text="Số tài khoản" style="-fx-text-fill: #94a3b8; -fx-font-size: 11px;"/><Label fx:id="lblCheckoutAccount" text="---" style="-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #5c7cfa;"/></VBox>
                                         <VBox spacing="2"><Label text="Chủ tài khoản" style="-fx-text-fill: #94a3b8; -fx-font-size: 11px;"/><Label fx:id="lblCheckoutAccountHolder" text="---" style="-fx-font-weight: bold; -fx-font-size: 13px; -fx-text-fill: #1e293b;"/></VBox>
-                                        <VBox spacing="5"><Label text="Mã giao dịch / Ghi chú đối chiếu" style="-fx-text-fill: #94a3b8; -fx-font-size: 11px;"/><TextField fx:id="txtCheckoutTransferNote" promptText="VD: Mã GD 123456 hoặc tên người chuyển..." style="-fx-background-color: white; -fx-border-color: #e2e8f0; -fx-border-radius: 4; -fx-padding: 8;"/></VBox>
+                                        <VBox spacing="5"><Label text="Ghi chú đối chiếu" style="-fx-text-fill: #94a3b8; -fx-font-size: 11px;"/><TextField fx:id="txtCheckoutTransferNote" promptText="PayOS tự xác nhận khi tiền vào..." style="-fx-background-color: white; -fx-border-color: #e2e8f0; -fx-border-radius: 4; -fx-padding: 8;"/></VBox>
                                     </VBox>
                                 </HBox>
                             </VBox>
@@ -1106,6 +1089,7 @@
                 </VBox>
                 <Region HBox.hgrow="ALWAYS"/>
                 <Button text="Hủy" onAction="#cancelCheckoutInvoice" styleClass="secondary-btn" prefWidth="110"/>
+                <Button text="In tạm tính" onAction="#printCheckoutPos" styleClass="secondary-btn" prefWidth="130"/>
                 <Button fx:id="btnCheckoutConfirmPayment" text="Xác nhận thanh toán" onAction="#finalizeCheckout" disable="true" styleClass="primary-btn" prefWidth="190" style="-fx-opacity: 1;"/>
             </HBox>
         </VBox>

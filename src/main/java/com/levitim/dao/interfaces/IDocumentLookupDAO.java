@@ -1,10 +1,12 @@
 package com.levitim.dao.interfaces;
 
 import com.levitim.dto.document.DocumentDepositReceiptRow;
+import com.levitim.dto.document.DocumentExpenseVoucherRow;
 import com.levitim.dto.document.DocumentRefundReceiptRow;
 import com.levitim.dto.document.DocumentReservationLookupRow;
 import com.levitim.dto.document.DocumentRoomChangeRow;
 import com.levitim.dto.document.DocumentStayExtensionRow;
+import com.levitim.dto.document.DocumentSurchargeRow;
 
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -43,6 +45,19 @@ public interface IDocumentLookupDAO {
 
     List<DocumentRefundReceiptRow> searchRefundReceipts(
             String anyCodeContains,
+            LocalDate fromDateOrNull,
+            LocalDate toDateOrNull
+    ) throws SQLException;
+
+    List<DocumentSurchargeRow> searchSurcharges(
+            String anyCodeContains,
+            LocalDate fromDateOrNull,
+            LocalDate toDateOrNull
+    ) throws SQLException;
+
+    List<DocumentExpenseVoucherRow> searchExpenseVouchers(
+            String anyCodeContains,
+            String approvalStatusOrBlank,
             LocalDate fromDateOrNull,
             LocalDate toDateOrNull
     ) throws SQLException;

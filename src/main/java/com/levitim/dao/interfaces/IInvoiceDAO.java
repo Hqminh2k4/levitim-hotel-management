@@ -66,6 +66,19 @@ public interface IInvoiceDAO {
                                         BigDecimal refundedDelta,
                                         BigDecimal netPayableDelta) throws SQLException;
 
+    void updatePaymentSnapshot(String invoiceId,
+                               LocalDateTime paymentDate,
+                               String promoCode,
+                               BigDecimal totalRoomCharge,
+                               BigDecimal totalServiceCharge,
+                               BigDecimal totalSurcharge,
+                               BigDecimal totalDiscount,
+                               BigDecimal totalDepositCollected,
+                               BigDecimal totalRefunded,
+                               BigDecimal netPayableAmount,
+                               boolean bankTransfer,
+                               String remarks) throws SQLException;
+
     /** Theo {@code Invoice.issueDate} (ngày lập HĐ). */
     List<DateAmountRow> sumNetPayableByIssueDate(LocalDate fromInclusive, LocalDate toInclusive) throws SQLException;
 

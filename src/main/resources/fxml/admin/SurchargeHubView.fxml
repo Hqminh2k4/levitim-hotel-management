@@ -3,17 +3,17 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<BorderPane xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="com.levitim.controller.admin.SurchargeHubController"
-            styleClass="page-root" stylesheets="@../../css/app.css">
-    <top>
-        <VBox spacing="6" styleClass="page-header">
-            <Label text="Phụ thu" styleClass="page-title"/>
-            <Label text="Mỗi tab là một bảng chính; tạo/sửa dùng hộp thoại, không xóa dữ liệu từ GUI." styleClass="page-subtitle"/>
-        </VBox>
-    </top>
-    <center>
-        <TabPane tabClosingPolicy="UNAVAILABLE" styleClass="document-tab-pane">
+<StackPane fx:id="rootStack" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="com.levitim.controller.admin.SurchargeHubController"
+           styleClass="page-root" stylesheets="@../../css/app.css">
+    <BorderPane>
+        <top>
+            <VBox spacing="6" styleClass="page-header">
+                <Label text="Phụ thu" styleClass="page-title"/>
+            </VBox>
+        </top>
+        <center>
+            <TabPane tabClosingPolicy="UNAVAILABLE" styleClass="document-tab-pane">
             <Tab text="Phụ thu theo thời gian">
                 <content>
                     <VBox spacing="10" styleClass="surface-panel">
@@ -57,15 +57,18 @@
                                 <TableColumn fx:id="colAstName" text="Tên tài sản" prefWidth="200"/>
                                 <TableColumn fx:id="colAstDesc" text="Mô tả" prefWidth="260"/>
                                 <TableColumn fx:id="colAstPrice" text="Giá đền bù" prefWidth="150"/>
-                                <TableColumn fx:id="colAstRoom" text="Mã phòng" prefWidth="110"/>
+                                <TableColumn fx:id="colAstRoomCount" text="Số phòng" prefWidth="95"/>
+                                <TableColumn fx:id="colAstTotalAmount" text="Tổng SL" prefWidth="95"/>
                                 <TableColumn fx:id="colAstCond" text="Tình trạng" prefWidth="140"/>
                                 <TableColumn fx:id="colAstActive" text="Hoạt động" prefWidth="100"/>
+                                <TableColumn fx:id="colAstAction" text="Chi tiết" prefWidth="110"/>
                             </columns>
                         </TableView>
                         <Label fx:id="lblAstHint" styleClass="footer-text" wrapText="true"/>
                     </VBox>
                 </content>
             </Tab>
-        </TabPane>
-    </center>
-</BorderPane>
+            </TabPane>
+        </center>
+    </BorderPane>
+</StackPane>

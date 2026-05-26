@@ -22,6 +22,7 @@ public final class ViewRoutes {
     public static final String CUSTOMER_LIST = "/fxml/customer/CustomerListView.fxml";
     public static final String INVOICE_LIST = "/fxml/invoice/InvoiceListView.fxml";
     public static final String DOCUMENT_HUB = "/fxml/document/DocumentOverviewView.fxml";
+    public static final String CHATBOT = "/fxml/chatbot/ChatbotView.fxml";
     public static final String STAFF_LIST = "/fxml/admin/StaffListView.fxml";
     public static final String ACCOUNT_LIST = "/fxml/admin/AccountListView.fxml";
     public static final String SERVICE_CATALOG = "/fxml/admin/ServiceCatalogView.fxml";

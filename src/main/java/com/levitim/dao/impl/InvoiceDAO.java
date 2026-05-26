@@ -394,6 +394,56 @@ public class InvoiceDAO implements IInvoiceDAO {
         }
     }
 
+    private static final String UPDATE_PAYMENT_SNAPSHOT = """
+            UPDATE Invoice
+            SET paymentDate = ?,
+                promoCode = ?,
+                totalRoomCharge = ?,
+                totalServiceCharge = ?,
+                totalSurcharge = ?,
+                totalDiscount = ?,
+                totalDepositCollected = ?,
+                totalRefunded = ?,
+                netPayableAmount = ?,
+                paymentMethod = ?,
+                remarks = ?
+            WHERE invoiceId = ?
+            """;
+
+    @Override
+    public void updatePaymentSnapshot(String invoiceId,
+                                      LocalDateTime paymentDate,
+                                      String promoCode,
+                                      BigDecimal totalRoomCharge,
+                                      BigDecimal totalServiceCharge,
+                                      BigDecimal totalSurcharge,
+                                      BigDecimal totalDiscount,
+                                      BigDecimal totalDepositCollected,
+                                      BigDecimal totalRefunded,
+                                      BigDecimal netPayableAmount,
+                                      boolean bankTransfer,
+                                      String remarks) throws SQLException {
+        if (invoiceId == null || invoiceId.isBlank()) {
+            return;
+        }
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(UPDATE_PAYMENT_SNAPSHOT)) {
+            ps.setTimestamp(1, paymentDate != null ? Timestamp.valueOf(paymentDate) : null);
+            ps.setString(2, promoCode);
+            ps.setBigDecimal(3, nz(totalRoomCharge));
+            ps.setBigDecimal(4, nz(totalServiceCharge));
+            ps.setBigDecimal(5, nz(totalSurcharge));
+            ps.setBigDecimal(6, nz(totalDiscount));
+            ps.setBigDecimal(7, nz(totalDepositCollected));
+            ps.setBigDecimal(8, nz(totalRefunded));
+            ps.setBigDecimal(9, nz(netPayableAmount));
+            ps.setBoolean(10, bankTransfer);
+            ps.setString(11, remarks);
+            ps.setString(12, invoiceId.trim());
+            ps.executeUpdate();
+        }
+    }
+
     private static final String SUM_NET_BY_DAY = """
             SELECT CAST(issueDate AS DATE) AS d, SUM(netPayableAmount) AS amt
             FROM Invoice

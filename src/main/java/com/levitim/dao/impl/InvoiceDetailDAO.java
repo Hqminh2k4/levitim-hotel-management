@@ -27,11 +27,14 @@ public class InvoiceDetailDAO implements IInvoiceDetailDAO {
             """;
 
     private static final String SELECT_BY_INVOICE = """
-            SELECT lineItemId, invoiceId, reservationDetailId, lineType, referenceId, descriptionText,
-                   quantity, unitOfMeasure, unitPrice, taxAmount, totalAmount, chargeStartTime, chargeEndTime, remarks
-            FROM InvoiceDetail
-            WHERE invoiceId = ?
-            ORDER BY lineItemId
+            SELECT d.lineItemId, d.invoiceId, d.reservationDetailId, d.lineType, d.referenceId, d.descriptionText,
+                   d.quantity, d.unitOfMeasure, d.unitPrice, d.taxAmount, d.totalAmount, d.chargeStartTime, d.chargeEndTime, d.remarks,
+                   rd.roomId, r.roomName
+            FROM InvoiceDetail d
+            LEFT JOIN ReservationDetail rd ON rd.detailId = d.reservationDetailId
+            LEFT JOIN Room r ON r.roomId = rd.roomId
+            WHERE d.invoiceId = ?
+            ORDER BY COALESCE(r.roomName, rd.roomId, ''), d.lineItemId
             """;
 
     private static final String EXISTS_LINE = """
@@ -157,6 +160,8 @@ public class InvoiceDetailDAO implements IInvoiceDetailDAO {
                     d.setUnitPrice(rs.getBigDecimal("unitPrice"));
                     d.setTaxAmount(rs.getBigDecimal("taxAmount"));
                     d.setTotalAmount(rs.getBigDecimal("totalAmount"));
+                    d.setRoomId(rs.getString("roomId"));
+                    d.setRoomName(rs.getString("roomName"));
                     Timestamp t0 = rs.getTimestamp("chargeStartTime");
                     if (t0 != null) {
                         d.setChargeStartTime(t0.toLocalDateTime());

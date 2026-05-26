@@ -14,6 +14,7 @@ import com.levitim.services.interfaces.IRoomService;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -94,16 +95,42 @@ public class RoomService implements IRoomService {
 
     @Override
     public void saveRoom(Room room, boolean isNew) throws ServiceException {
-        if (room == null || room.getRoomId() == null || room.getRoomId().isBlank()) {
-            throw new ServiceException("Thiếu mã phòng.");
+        if (room == null) {
+            throw new ServiceException("Thiếu thông tin phòng.");
         }
+        String normalizedRoomName = normalizeRoomName(room.getRoomName());
+        room.setRoomName(normalizedRoomName);
         if (room.getRoomTypeId() == null || room.getRoomTypeId().isBlank()) {
             throw new ServiceException("Chọn loại phòng.");
         }
         String st = room.getStatusRoom() != null && !room.getStatusRoom().isBlank() ? room.getStatusRoom().trim() : "Vacant";
         boolean active = room.getIsActive() == null || Boolean.TRUE.equals(room.getIsActive());
+
+        if (active) {
+            try {
+                boolean typeActive = roomTypeDAO.findAllActive().stream()
+                        .anyMatch(t -> t.roomTypeId().equals(room.getRoomTypeId()));
+                if (!typeActive) {
+                    throw new ServiceException("Loại phòng '" + room.getRoomTypeId() + "' đang ngừng kinh doanh. Không thể kích hoạt phòng.");
+                }
+            } catch (SQLException e) {
+                throw new ServiceException("Lỗi kiểm tra trạng thái loại phòng: " + e.getMessage());
+            }
+        }
+
         try {
+            String roomId = room.getRoomId() != null ? room.getRoomId().trim() : "";
+            for (Room existing : roomDAO.findRoomsOrdered(false)) {
+                if (existing.getRoomName() != null
+                        && existing.getRoomName().trim().equalsIgnoreCase(normalizedRoomName)
+                        && (roomId.isBlank() || !roomId.equalsIgnoreCase(existing.getRoomId()))) {
+                    throw new ServiceException("Tên phòng đã tồn tại.");
+                }
+            }
             if (isNew) {
+                if (room.getRoomId() == null || room.getRoomId().isBlank()) {
+                    room.setRoomId(BookingIds.prefixed("RM", 10));
+                }
                 if (roomDAO.findByRoomId(room.getRoomId().trim()).isPresent()) {
                     throw new ServiceException("Mã phòng đã tồn tại.");
                 }
@@ -117,6 +144,23 @@ public class RoomService implements IRoomService {
         } catch (SQLException e) {
             throw new ServiceException("Lỗi lưu phòng: " + e.getMessage());
         }
+    }
+
+    private static String normalizeRoomName(String raw) {
+        String value = raw == null ? "" : raw.trim();
+        String number = value;
+        if (value.regionMatches(true, 0, "Phòng", 0, "Phòng".length())) {
+            number = value.substring("Phòng".length()).trim();
+        }
+        if (!number.matches("\\d{1,4}")) {
+            throw new ServiceException("Số phòng chỉ được nhập 1-4 chữ số.");
+        }
+        int numeric = Integer.parseInt(number);
+        if (numeric <= 0) {
+            throw new ServiceException("Số phòng phải lớn hơn 0.");
+        }
+        String displayNumber = number.length() <= 3 ? String.format("%03d", numeric) : String.valueOf(numeric);
+        return "Phòng " + displayNumber;
     }
 
     @Override
@@ -151,9 +195,7 @@ public class RoomService implements IRoomService {
 
     @Override
     public void saveRoomType(String roomTypeId, String typeName, int maxOccupancy, boolean isActive) throws ServiceException {
-        if (roomTypeId == null || roomTypeId.isBlank()) {
-            throw new ServiceException("Thiếu mã loại phòng.");
-        }
+        String normalizedRoomTypeId = roomTypeId == null ? "" : roomTypeId.trim();
         if (typeName == null || typeName.isBlank()) {
             throw new ServiceException("Thiếu tên loại phòng.");
         }
@@ -161,9 +203,31 @@ public class RoomService implements IRoomService {
             throw new ServiceException("Sức chứa tối đa phải >= 1.");
         }
         try {
-            int n = roomTypeDAO.updateRoomType(roomTypeId.trim(), typeName.trim(), maxOccupancy, isActive);
+            if (!isActive) {
+                List<Room> rooms = roomDAO.findRoomsOrdered(false);
+                for (Room room : rooms) {
+                    if (normalizedRoomTypeId.equals(room.getRoomTypeId()) && Boolean.TRUE.equals(room.getIsActive())) {
+                        String st = room.getStatusRoom();
+                        if ("Reserved".equalsIgnoreCase(st) || "Occupied".equalsIgnoreCase(st)) {
+                            throw new ServiceException("Còn phòng thuộc loại này đang Giữ chỗ hoặc Đang ở. Không thể ngừng kinh doanh loại phòng.");
+                        }
+                    }
+                }
+            }
+
+            if (normalizedRoomTypeId.isBlank()) {
+                normalizedRoomTypeId = BookingIds.prefixed("RT");
+            }
+            int n = roomTypeDAO.updateRoomType(normalizedRoomTypeId, typeName.trim(), maxOccupancy, isActive);
             if (n == 0) {
-                throw new ServiceException("Không cập nhật được loại phòng.");
+                int inserted = roomTypeDAO.insertRoomType(normalizedRoomTypeId, typeName.trim(), maxOccupancy, isActive);
+                if (inserted == 0) {
+                    throw new ServiceException("Không lưu được loại phòng mới.");
+                }
+            }
+
+            if (!isActive) {
+                roomDAO.updateRoomsActiveByType(normalizedRoomTypeId, false);
             }
         } catch (SQLException e) {
             throw new ServiceException("Lỗi lưu loại phòng: " + e.getMessage());
@@ -190,13 +254,17 @@ public class RoomService implements IRoomService {
         if (rate.getRentalType() == null) {
             throw new ServiceException("Chọn hình thức thuê.");
         }
-        if (rate.getBasePrice() == null || rate.getBasePrice().compareTo(BigDecimal.ZERO) < 0) {
-            throw new ServiceException("Đơn giá không hợp lệ.");
+        if (rate.getBasePrice() == null || rate.getBasePrice().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ServiceException("Đơn giá phải lớn hơn 0.");
         }
         if (rate.getValidFrom() == null) {
             throw new ServiceException("Chọn ngày hiệu lực từ.");
         }
+        if (rate.getValidTo() != null && !rate.getValidTo().isAfter(rate.getValidFrom())) {
+            throw new ServiceException("Ngày hiệu lực đến phải sau ngày hiệu lực từ.");
+        }
         try {
+            ensureNoOverlappingRoomRate(rate, isNew);
             if (isNew) {
                 if (rate.getRateId() == null || rate.getRateId().isBlank()) {
                     rate.setRateId(BookingIds.prefixed("RR"));
@@ -208,5 +276,47 @@ public class RoomService implements IRoomService {
         } catch (SQLException e) {
             throw new ServiceException("Lỗi lưu bảng giá phòng: " + e.getMessage());
         }
+    }
+
+    private void ensureNoOverlappingRoomRate(RoomRate rate, boolean isNew) throws SQLException {
+        for (RoomRate existing : roomRateDAO.findAllOrdered()) {
+            if (sameText(existing.getRateId(), rate.getRateId())) {
+                continue;
+            }
+            if (!sameText(existing.getRoomTypeId(), rate.getRoomTypeId())) {
+                continue;
+            }
+            if (!Boolean.valueOf(Boolean.TRUE.equals(existing.getRentalType()))
+                    .equals(Boolean.valueOf(Boolean.TRUE.equals(rate.getRentalType())))) {
+                continue;
+            }
+            if (dateRangesOverlap(existing.getValidFrom(), existing.getValidTo(), rate.getValidFrom(), rate.getValidTo())) {
+                if (existing.getValidTo() == null
+                        && existing.getValidFrom() != null
+                        && rate.getValidFrom().isAfter(existing.getValidFrom())) {
+                    RoomRate closed = new RoomRate();
+                    closed.setRateId(existing.getRateId());
+                    closed.setRoomTypeId(existing.getRoomTypeId());
+                    closed.setRentalType(existing.getRentalType());
+                    closed.setBasePrice(existing.getBasePrice());
+                    closed.setValidFrom(existing.getValidFrom());
+                    closed.setValidTo(rate.getValidFrom().minusSeconds(1));
+                    roomRateDAO.update(closed);
+                    continue;
+                }
+                throw new ServiceException("Đã có bảng giá hiệu lực trùng khoảng thời gian cho cùng loại phòng và hình thức thuê.");
+            }
+        }
+    }
+
+    private static boolean dateRangesOverlap(LocalDateTime aFrom, LocalDateTime aTo,
+                                             LocalDateTime bFrom, LocalDateTime bTo) {
+        LocalDateTime aEnd = aTo == null ? LocalDateTime.MAX : aTo;
+        LocalDateTime bEnd = bTo == null ? LocalDateTime.MAX : bTo;
+        return !aEnd.isBefore(bFrom) && !bEnd.isBefore(aFrom);
+    }
+
+    private static boolean sameText(String a, String b) {
+        return a != null && b != null && a.trim().equalsIgnoreCase(b.trim());
     }
 }

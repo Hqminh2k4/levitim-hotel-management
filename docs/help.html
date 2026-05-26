@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Hướng dẫn sử dụng LeViTiM Hotel</title>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-2: #2563eb;
+            --ink: #0f172a;
+            --muted: #64748b;
+            --line: #dbeafe;
+            --soft: #f8fbff;
+            --panel: #ffffff;
+            --warn: #fff7ed;
+            --warn-border: #fed7aa;
+            --ok: #ecfdf5;
+            --ok-border: #a7f3d0;
+        }
+        * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body {
+            margin: 0;
+            font-family: "Segoe UI", Arial, sans-serif;
+            color: var(--ink);
+            background: linear-gradient(180deg, #f7fbff 0%, #eef5ff 100%);
+            line-height: 1.65;
+        }
+        .layout {
+            display: grid;
+            grid-template-columns: 300px minmax(0, 1fr);
+            min-height: 100vh;
+        }
+        aside {
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow: auto;
+            padding: 28px 22px;
+            background: #ffffff;
+            border-right: 1px solid #dbe7ff;
+        }
+        main {
+            padding: 36px 46px 70px;
+            max-width: 1180px;
+        }
+        h1 {
+            margin: 0 0 8px;
+            font-size: 34px;
+            color: var(--primary);
+        }
+        h2 {
+            margin: 42px 0 14px;
+            padding-bottom: 8px;
+            font-size: 24px;
+            border-bottom: 1px solid var(--line);
+        }
+        h3 {
+            margin: 26px 0 10px;
+            font-size: 18px;
+        }
+        p { margin: 8px 0 12px; }
+        ul, ol { padding-left: 24px; }
+        li { margin: 6px 0; }
+        a { color: var(--primary-2); text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        .brand {
+            font-weight: 800;
+            color: var(--primary);
+            font-size: 20px;
+            margin-bottom: 4px;
+        }
+        .subtitle {
+            color: var(--muted);
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+        .nav {
+            display: grid;
+            gap: 4px;
+        }
+        .nav a {
+            display: block;
+            padding: 8px 10px;
+            border-radius: 8px;
+            color: #334155;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        .nav a:hover {
+            background: #eef4ff;
+            text-decoration: none;
+            color: var(--primary);
+        }
+        .hero {
+            padding: 28px;
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            background: var(--panel);
+            box-shadow: 0 18px 45px rgba(37, 99, 235, 0.08);
+        }
+        .hero p { max-width: 850px; }
+        .quick-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 14px;
+            margin-top: 22px;
+        }
+        .quick-card {
+            padding: 16px;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            background: #fbfdff;
+        }
+        .quick-card strong {
+            display: block;
+            margin-bottom: 4px;
+            color: #1d4ed8;
+        }
+        section {
+            padding: 24px 28px;
+            margin-top: 24px;
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            background: var(--panel);
+        }
+        .flow {
+            display: grid;
+            gap: 10px;
+            counter-reset: step;
+            margin: 16px 0;
+        }
+        .step {
+            position: relative;
+            padding: 12px 14px 12px 46px;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            background: #fcfdff;
+        }
+        .step::before {
+            counter-increment: step;
+            content: counter(step);
+            position: absolute;
+            left: 14px;
+            top: 12px;
+            width: 22px;
+            height: 22px;
+            display: grid;
+            place-items: center;
+            border-radius: 999px;
+            background: var(--primary);
+            color: white;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        .note, .warning, .success {
+            padding: 14px 16px;
+            border-radius: 12px;
+            margin: 14px 0;
+        }
+        .note { background: #eff6ff; border: 1px solid #bfdbfe; }
+        .warning { background: var(--warn); border: 1px solid var(--warn-border); }
+        .success { background: var(--ok); border: 1px solid var(--ok-border); }
+        .tag {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: #eef2ff;
+            color: #3730a3;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 14px 0;
+            overflow: hidden;
+            border-radius: 12px;
+        }
+        th, td {
+            padding: 10px 12px;
+            border: 1px solid #e2e8f0;
+            vertical-align: top;
+        }
+        th {
+            background: #eef4ff;
+            text-align: left;
+        }
+        code {
+            padding: 2px 6px;
+            border-radius: 6px;
+            background: #eef2ff;
+            color: #3730a3;
+        }
+        .footer {
+            margin-top: 28px;
+            color: var(--muted);
+            font-size: 13px;
+        }
+        @media (max-width: 900px) {
+            .layout { grid-template-columns: 1fr; }
+            aside { position: static; height: auto; }
+            main { padding: 24px 18px 54px; }
+        }
+    </style>
+</head>
+<body>
+<div class="layout">
+    <aside>
+        <div class="brand">LeViTiM Hotel</div>
+        <div class="subtitle">Tài liệu hướng dẫn sử dụng</div>
+        <nav class="nav">
+            <a href="#tong-quan">Tổng quan</a>
+            <a href="#dang-nhap">Đăng nhập và phân quyền</a>
+            <a href="#dat-phong">Đặt phòng trước</a>
+            <a href="#thu-coc">Thu cọc</a>
+            <a href="#nhan-phong">Nhận phòng đặt trước</a>
+            <a href="#vang-lai">Nhận phòng nhanh</a>
+            <a href="#luu-tru">Lưu trú và dịch vụ</a>
+            <a href="#doi-phong">Đổi phòng</a>
+            <a href="#gia-han">Gia hạn</a>
+            <a href="#tra-phong">Trả phòng</a>
+            <a href="#vang-mat">Vắng mặt</a>
+            <a href="#phu-thu">Phụ thu</a>
+            <a href="#chung-tu">Chứng từ</a>
+            <a href="#phieu-chi">Phiếu chi</a>
+            <a href="#ca-lam">Ca làm</a>
+            <a href="#thong-ke">Thống kê</a>
+            <a href="#chat">Chat và chatbot</a>
+            <a href="#qr">Màn hình khách</a>
+        </nav>
+    </aside>
+
+    <main>
+        <div class="hero" id="tong-quan">
+            <h1>Hướng dẫn sử dụng LeViTiM Hotel</h1>
+            <p>
+                Tài liệu này hướng dẫn các thao tác chính trong phần mềm quản lý khách sạn:
+                đặt phòng, thu cọc, nhận phòng, lưu trú, trả phòng, xử lý vắng mặt, phiếu chi,
+                ca làm, chứng từ, thống kê, chat nội bộ và chatbot AI.
+            </p>
+            <div class="quick-grid">
+                <div class="quick-card"><strong>Luồng đặt trước</strong>Chọn phòng, nhập khách đại diện, thu cọc rồi lưu phiếu.</div>
+                <div class="quick-card"><strong>Luồng lưu trú</strong>Nhận phòng, ghi dịch vụ, phụ thu, đổi phòng hoặc gia hạn.</div>
+                <div class="quick-card"><strong>Luồng thanh toán</strong>In tạm tính, thanh toán tiền mặt hoặc PayOS, xuất PDF và gửi email.</div>
+                <div class="quick-card"><strong>Luồng quản lý</strong>Duyệt phiếu chi, quản lý ca, thống kê và danh mục.</div>
+            </div>
+        </div>
+
+        <section id="dang-nhap">
+            <h2>1. Đăng nhập và phân quyền</h2>
+            <div class="flow">
+                <div class="step">Nhập tên đăng nhập và mật khẩu.</div>
+                <div class="step">Hệ thống kiểm tra tài khoản còn hoạt động hay không.</div>
+                <div class="step">Sau khi vào app, menu bên trái tự điều chỉnh theo vai trò và vị trí nhân viên.</div>
+            </div>
+            <p>Lễ tân sẽ thấy các chức năng vận hành như đặt phòng, nhận phòng, trả phòng và yêu cầu chi tiền. Quản lý hoặc admin sẽ thấy thêm quản lý khách sạn, chứng từ, thống kê, nhân viên, tài khoản và ca làm.</p>
+            <div class="note">Nếu nhân viên chưa được cấp tài khoản đang hoạt động, nhân viên đó không được phân công ca.</div>
+        </section>
+
+        <section id="dat-phong">
+            <h2>2. Đặt phòng trước</h2>
+            <div class="flow">
+                <div class="step">Vào Quản lý đặt phòng → Đặt phòng.</div>
+                <div class="step">Chọn thời gian nhận phòng, trả phòng và loại/phòng cần đặt.</div>
+                <div class="step">Nhập thông tin khách đại diện hoặc chọn khách đã có.</div>
+                <div class="step">Nhấn Xác nhận và Tiếp theo để mở phiếu thu cọc.</div>
+                <div class="step">Xác nhận thanh toán cọc để hệ thống lưu phiếu đặt phòng.</div>
+            </div>
+            <div class="warning">Nếu hủy ở bước thu cọc, phiếu đặt phòng không được lưu chính thức.</div>
+            <p>Tiền cọc đề xuất cho đặt trước là 50% đơn giá đêm của từng phòng. Nếu nhận phòng sớm thuộc khung phụ thu, hệ thống có thể cộng phụ thu vào phần ước tính.</p>
+        </section>
+
+        <section id="thu-coc">
+            <h2>3. Thu cọc</h2>
+            <p>Phiếu thu cọc hỗ trợ tiền mặt và chuyển khoản. Với chuyển khoản, hệ thống tạo QR PayOS và chờ phản hồi thanh toán thành công.</p>
+            <table>
+                <tr><th>Phương thức</th><th>Cách xử lý</th></tr>
+                <tr><td>Tiền mặt</td><td>Lễ tân nhận tiền và xác nhận thu cọc.</td></tr>
+                <tr><td>Chuyển khoản</td><td>Hệ thống tạo QR, chờ PayOS báo thành công rồi mới cho xác nhận.</td></tr>
+            </table>
+            <div class="note">Khi đóng hoặc hủy phiên chuyển khoản đang chờ, hệ thống hủy trạng thái chờ và hủy payment link nếu có thông tin phiên PayOS.</div>
+        </section>
+
+        <section id="nhan-phong">
+            <h2>4. Nhận phòng khách đặt trước</h2>
+            <div class="flow">
+                <div class="step">Vào Quản lý đặt phòng → Nhận phòng.</div>
+                <div class="step">Chọn phiếu hoặc phòng đang chờ nhận.</div>
+                <div class="step">Kiểm tra danh sách khách thuộc phiếu đặt phòng.</div>
+                <div class="step">Chọn khách nhận phòng bằng checkbox.</div>
+                <div class="step">Xác nhận nhận phòng.</div>
+            </div>
+            <p>Khách được nhận phòng phải thuộc đúng phiếu đặt phòng. Nếu đoàn khách chưa khai báo trước, hãy thêm khách ở module Khách hàng rồi gán vào phiếu đặt phòng tương ứng.</p>
+            <div class="warning">Không được nhận quá số người tối đa của loại phòng.</div>
+        </section>
+
+        <section id="vang-lai">
+            <h2>5. Nhận phòng nhanh cho khách vãng lai</h2>
+            <p>Tab nhận phòng nhanh dùng cho khách không đặt trước.</p>
+            <ul>
+                <li>Nhấn nút nhận phòng trên một ô phòng để nhận đúng phòng đó.</li>
+                <li>Nhấn + Nhận nhiều phòng để chọn nhiều phòng.</li>
+                <li>Phòng trống cả ngày có thể thuê theo giờ hoặc qua đêm.</li>
+                <li>Phòng có khách đặt trước lúc 14:00 cùng ngày chỉ cho thuê vãng lai đến tối đa 12:00 trưa.</li>
+                <li>Sau 12:00, phòng có đặt trước lúc 14:00 không còn hiện ở tab nhận phòng nhanh.</li>
+            </ul>
+            <div class="note">Nếu khách muốn ở thêm nhưng phòng đã có đặt trước, hãy trả phòng và thanh toán phòng cũ, sau đó nhận phòng mới nếu còn phòng trống hợp lệ.</div>
+        </section>
+
+        <section id="luu-tru">
+            <h2>6. Lưu trú và dịch vụ</h2>
+            <p>Vào Quản lý lưu trú → Lưu trú và dịch vụ để xem các phòng đang ở. Khi xem chi tiết một phòng, hệ thống chỉ hiển thị dữ liệu của phòng đó: khách trong phòng, dịch vụ, phụ thu và các khoản liên quan.</p>
+            <div class="flow">
+                <div class="step">Chọn phòng đang lưu trú.</div>
+                <div class="step">Nhấn xem chi tiết.</div>
+                <div class="step">Ghi nhận dịch vụ hoặc phụ thu nếu phát sinh.</div>
+            </div>
+        </section>
+
+        <section id="doi-phong">
+            <h2>7. Đổi phòng</h2>
+            <h3>Đổi trước khi nhận phòng</h3>
+            <p>Phòng mới phải trống, hoạt động và có giá không thấp hơn phòng hiện tại. Nếu giá cao hơn, cần thu đủ phần cọc còn thiếu trước khi đổi.</p>
+            <h3>Đổi sau khi nhận phòng</h3>
+            <p>Khi khách đang lưu trú, hệ thống lưu thời điểm đổi phòng. Hóa đơn sau này tự tách tiền phòng theo giai đoạn trước và sau khi đổi.</p>
+            <div class="success">Khi tiền phòng đã được chia theo giai đoạn, hóa đơn không cộng thêm dòng chênh lệch đổi phòng riêng.</div>
+        </section>
+
+        <section id="gia-han">
+            <h2>8. Gia hạn</h2>
+            <p>Gia hạn dùng khi khách muốn kéo dài thời gian ở. Với khách vãng lai, hệ thống kiểm tra phòng có đặt trước cùng ngày hay không.</p>
+            <ul>
+                <li>Nếu có khách đặt trước lúc 14:00, không được gia hạn quá 12:00 trưa cùng ngày.</li>
+                <li>Nếu phòng trống cả ngày, có thể gia hạn qua 12:00 theo tình trạng phòng thực tế.</li>
+            </ul>
+        </section>
+
+        <section id="tra-phong">
+            <h2>9. Trả phòng và thanh toán</h2>
+            <div class="flow">
+                <div class="step">Vào Quản lý đặt phòng → Trả phòng.</div>
+                <div class="step">Chọn phòng hoặc phiếu cần trả.</div>
+                <div class="step">Xem hóa đơn tạm tính và in POS nếu khách muốn kiểm tra trước.</div>
+                <div class="step">Chọn tiền mặt hoặc chuyển khoản.</div>
+                <div class="step">Xác nhận thanh toán sau khi đã nhận đủ tiền hoặc PayOS báo thành công.</div>
+            </div>
+            <p>Nếu khách chỉ muốn xem hóa đơn nhưng chưa thanh toán, lễ tân có thể in tạm tính rồi đóng panel. Khi khách quay lại thanh toán, mở lại trả phòng để tạo QR mới và thanh toán theo số tiền hiện tại.</p>
+            <div class="warning">Hóa đơn cuối chỉ được xuất khi tất cả phòng trong phiếu đã trả hoặc đã xử lý vắng mặt.</div>
+        </section>
+
+        <section id="vang-mat">
+            <h2>10. Xử lý vắng mặt</h2>
+            <p>Khách đặt trước không đến nhận phòng từ 14:00 đến 0:00 ngày hôm sau được xem là vắng mặt. Sau 0:00, lễ tân có thể đánh dấu NoShow cho phòng còn Pending.</p>
+            <ul>
+                <li>NoShow giữ 100% tiền cọc của phòng đó.</li>
+                <li>Tiền cọc NoShow trở thành doanh thu đã thu.</li>
+                <li>Tiền cọc NoShow không bị trừ lại trong hóa đơn cuối.</li>
+                <li>Phòng NoShow trở về trạng thái trống.</li>
+            </ul>
+        </section>
+
+        <section id="phu-thu">
+            <h2>11. Phụ thu</h2>
+            <h3>Phụ thu thời gian</h3>
+            <p>Áp dụng cho nhận phòng sớm, trả phòng trễ hoặc chính sách theo khung giờ. Mức phụ thu lấy theo loại phòng, khung giờ và tỷ lệ cấu hình.</p>
+            <h3>Phụ thu tài sản</h3>
+            <p>Tài sản được khai báo theo từng phòng với số lượng cụ thể. Khi ghi phụ thu hư hại, hệ thống không cho phụ thu vượt quá số lượng tài sản của phòng.</p>
+            <div class="note">Trong tab phụ thu tài sản của quản lý, dùng nút xem chi tiết để biết tài sản thuộc phòng nào và số lượng bao nhiêu.</div>
+        </section>
+
+        <section id="chung-tu">
+            <h2>12. Chứng từ</h2>
+            <p>Tab Chứng từ dùng để tra cứu phiếu đặt phòng, phiếu thu cọc, phiếu đổi phòng, phiếu gia hạn, phiếu hoàn tiền, phiếu phụ thu, phiếu chi và hóa đơn.</p>
+            <p>Dữ liệu chứng từ được giữ để đối soát lịch sử. PDF hóa đơn dùng tiếng Việt và font hỗ trợ dấu tiếng Việt.</p>
+        </section>
+
+        <section id="phieu-chi">
+            <h2>13. Phiếu chi</h2>
+            <div class="flow">
+                <div class="step">Lễ tân vào Yêu cầu chi tiền.</div>
+                <div class="step">Nhập số tiền và nội dung chi.</div>
+                <div class="step">Hệ thống tạo phiếu Pending và gửi thông báo cho quản lý.</div>
+                <div class="step">Quản lý duyệt hoặc từ chối.</div>
+                <div class="step">Chỉ phiếu được duyệt mới làm tăng tiền chi ca.</div>
+            </div>
+        </section>
+
+        <section id="ca-lam">
+            <h2>14. Ca làm, bàn giao ca và nộp két</h2>
+            <p>Quản lý tạo ca, phân công ca, chuyển giao ca và xác nhận nộp két. Lễ tân xem ca của mình và bàn giao ca sau giờ kết thúc.</p>
+            <ul>
+                <li>Chỉ lễ tân có tài khoản hoạt động mới được phân công.</li>
+                <li>Không phân công hoặc chuyển giao khi giờ kết thúc ca đã qua.</li>
+                <li>Ca qua đêm được tính sang ngày hôm sau.</li>
+                <li>Bàn giao ca cần OTP gửi cho lễ tân ca sau.</li>
+                <li>Nộp két cần chọn phân công rồi nhấn Nộp két.</li>
+            </ul>
+        </section>
+
+        <section id="thong-ke">
+            <h2>15. Thống kê</h2>
+            <p>Thống kê hỗ trợ theo hóa đơn, nhân viên, dịch vụ và loại phòng. Bộ lọc thời gian được tổ chức theo năm, quý và tháng tương ứng để tránh chọn các khoảng thời gian mâu thuẫn.</p>
+            <p>Tỷ lệ lấp phòng trên tổng quan được tính từ lịch sử lưu trú và hóa đơn, không chỉ nhìn trạng thái phòng hiện tại.</p>
+            <p>Tab Xu hướng tiêu dùng dùng FP-Growth hoặc Apriori để tìm luật kết hợp từ các phiếu đã có hóa đơn. Quản lý chọn khoảng thời gian, support, confidence, lift rồi nhấn Phân tích để xem dịch vụ, loại phòng, phụ thu hoặc hình thức thanh toán nào thường đi cùng nhau.</p>
+        </section>
+
+        <section id="chat">
+            <h2>16. Chat nội bộ và chatbot AI</h2>
+            <h3>Chat nội bộ</h3>
+            <p>Nút chat nổi ở góc màn hình có thể kéo thả. Chat hỗ trợ nhóm chung và trao đổi trực tiếp giữa quản lý với từng lễ tân trong mạng LAN.</p>
+            <h3>Chatbot AI</h3>
+            <p>Menu Chatbot mở trợ lý hướng dẫn sử dụng. Trợ lý trả lời các câu hỏi về nghiệp vụ khách sạn và cách dùng phần mềm, cho phép chào hỏi cơ bản nhưng từ chối chủ đề ngoài phạm vi.</p>
+        </section>
+
+        <section id="qr">
+            <h2>17. Màn hình khách, QR, POS và PDF</h2>
+            <p>Khi thanh toán chuyển khoản, hệ thống có thể hiển thị QR trên màn hình khách để khách dễ quét. Khi hủy hoặc đóng phiên thanh toán chờ, QR được tắt.</p>
+            <p>Phiếu tạm tính POS dùng khổ 80mm, tiếng Việt thống nhất và ký hiệu tiền `đ`. Hóa đơn PDF sau thanh toán được gửi cho khách đại diện của phiếu đặt phòng.</p>
+        </section>
+
+        <div class="footer">
+            Tài liệu được tạo cho phiên bản nghiệp vụ hiện tại của LeViTiM Hotel. Khi thay đổi quy trình, hãy cập nhật lại `docs/bussiness.md`, `docs/bussinessRule.md` và trang hướng dẫn này.
+        </div>
+    </main>
+</div>
+</body>
+</html>

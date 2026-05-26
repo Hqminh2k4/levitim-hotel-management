@@ -24,6 +24,7 @@ public record DashboardSnapshot(
         BigDecimal revenueCurrentMonth,
         BigDecimal revenuePreviousMonth,
         double occupancyPercent,
+        double occupancyPrevYearPercent,
         List<InvoiceMonthTotal> monthlyNetCurrentYear,
         BigDecimal serviceChargeCurrentMonth,
         BigDecimal serviceChargePreviousMonth,

@@ -11,13 +11,14 @@ public class RoomChangeRecord {
     private BigDecimal oldUnitPrice;
     private BigDecimal newUnitPrice;
     private String remarks;
+    private LocalDateTime effectiveFrom;
     private LocalDateTime createdAt;
     private String staffId;
 
     public RoomChangeRecord() {
     }
 
-    public RoomChangeRecord(String recordId, String reservationDetailId, String oldRoomId, String newRoomId, BigDecimal oldUnitPrice, BigDecimal newUnitPrice, String remarks, LocalDateTime createdAt, String staffId) {
+    public RoomChangeRecord(String recordId, String reservationDetailId, String oldRoomId, String newRoomId, BigDecimal oldUnitPrice, BigDecimal newUnitPrice, String remarks, LocalDateTime effectiveFrom, LocalDateTime createdAt, String staffId) {
         this.recordId = recordId;
         this.reservationDetailId = reservationDetailId;
         this.oldRoomId = oldRoomId;
@@ -25,6 +26,7 @@ public class RoomChangeRecord {
         this.oldUnitPrice = oldUnitPrice;
         this.newUnitPrice = newUnitPrice;
         this.remarks = remarks;
+        this.effectiveFrom = effectiveFrom;
         this.createdAt = createdAt;
         this.staffId = staffId;
     }
@@ -83,6 +85,14 @@ public class RoomChangeRecord {
 
     public void setRemarks(String remarks) {
         this.remarks = remarks;
+    }
+
+    public LocalDateTime getEffectiveFrom() {
+        return effectiveFrom;
+    }
+
+    public void setEffectiveFrom(LocalDateTime effectiveFrom) {
+        this.effectiveFrom = effectiveFrom;
     }
 
     public LocalDateTime getCreatedAt() {

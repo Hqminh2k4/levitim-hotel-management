@@ -31,6 +31,14 @@ public class SurchargeRecordDAO implements ISurchargeRecordDAO {
             VALUES (?, ?, ?, ?, ?)
             """;
 
+    private static final String SUM_DAMAGE_QTY_FOR_DETAIL_ASSET = """
+            SELECT COALESCE(SUM(dsd.quantity), 0) AS qty
+            FROM DamageSurchargeDetail dsd
+            INNER JOIN SurchargeRecord sr ON sr.surchargeId = dsd.surchargeId
+            WHERE sr.reservationDetailId = ?
+              AND dsd.assetId = ?
+            """;
+
     private static final String FIND_DAMAGE_BY_RESERVATION = """
             SELECT sr.reservationDetailId, dsd.detailId, COALESCE(ra.assetName, dsd.assetId) AS assetName,
                    dsd.quantity, dsd.unitPrice, sr.createdAt, sr.remarks
@@ -44,10 +52,16 @@ public class SurchargeRecordDAO implements ISurchargeRecordDAO {
 
     private static final String FIND_TIME_BY_RESERVATION = """
             SELECT sr.reservationDetailId, tsd.detailId, tsd.surchargeCategory, tsd.penaltyPercentage,
-                   rd.actualRentalPrice AS baseAmount, sr.createdAt, sr.remarks
+                   CASE
+                       WHEN rd.rentalType = 0 AND DATEDIFF(DAY, CAST(r.expectedCheckIn AS date), CAST(r.expectedCheckOut AS date)) > 0
+                           THEN rd.actualRentalPrice / DATEDIFF(DAY, CAST(r.expectedCheckIn AS date), CAST(r.expectedCheckOut AS date))
+                       ELSE rd.actualRentalPrice
+                   END AS baseAmount,
+                   sr.createdAt, sr.remarks
             FROM TimeSurchargeDetail tsd
             INNER JOIN SurchargeRecord sr ON sr.surchargeId = tsd.surchargeId
             INNER JOIN ReservationDetail rd ON rd.detailId = sr.reservationDetailId
+            INNER JOIN Reservation r ON r.reservationId = rd.reservationId
             WHERE rd.reservationId = ?
             ORDER BY sr.createdAt, tsd.detailId
             """;
@@ -106,6 +120,21 @@ public class SurchargeRecordDAO implements ISurchargeRecordDAO {
             ps.setInt(4, quantity);
             ps.setBigDecimal(5, unitPrice);
             ps.executeUpdate();
+        }
+    }
+
+    @Override
+    public int sumDamageQuantityForDetailAsset(String reservationDetailId, String assetId) throws SQLException {
+        if (reservationDetailId == null || reservationDetailId.isBlank() || assetId == null || assetId.isBlank()) {
+            return 0;
+        }
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(SUM_DAMAGE_QTY_FOR_DETAIL_ASSET)) {
+            ps.setString(1, reservationDetailId.trim());
+            ps.setString(2, assetId.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Math.max(0, rs.getInt("qty")) : 0;
+            }
         }
     }
 

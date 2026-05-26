@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 public class RefundReceipt {
     private String refundId;
     private String staffId;
+    private String shiftRecordId;
     private String receiptId;
     private BigDecimal refundAmount;
     private LocalDateTime refundDate;
@@ -15,9 +16,10 @@ public class RefundReceipt {
     public RefundReceipt() {
     }
 
-    public RefundReceipt(String refundId, String staffId, String receiptId, BigDecimal refundAmount, LocalDateTime refundDate, Boolean refundMethod, String remarks) {
+    public RefundReceipt(String refundId, String staffId, String shiftRecordId, String receiptId, BigDecimal refundAmount, LocalDateTime refundDate, Boolean refundMethod, String remarks) {
         this.refundId = refundId;
         this.staffId = staffId;
+        this.shiftRecordId = shiftRecordId;
         this.receiptId = receiptId;
         this.refundAmount = refundAmount;
         this.refundDate = refundDate;
@@ -39,6 +41,14 @@ public class RefundReceipt {
 
     public void setStaffId(String staffId) {
         this.staffId = staffId;
+    }
+
+    public String getShiftRecordId() {
+        return shiftRecordId;
+    }
+
+    public void setShiftRecordId(String shiftRecordId) {
+        this.shiftRecordId = shiftRecordId;
     }
 
     public String getReceiptId() {

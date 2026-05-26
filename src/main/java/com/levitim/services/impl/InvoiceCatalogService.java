@@ -40,6 +40,8 @@ public class InvoiceCatalogService implements IInvoiceCatalogService {
             return out;
         } catch (SQLException e) {
             throw new ServiceException("Không tải được hóa đơn: " + e.getMessage());
+        } catch (RuntimeException | LinkageError e) {
+            throw invoiceError("Không tải được hóa đơn", e);
         }
     }
 
@@ -49,6 +51,8 @@ public class InvoiceCatalogService implements IInvoiceCatalogService {
             return invoiceDAO.countAll();
         } catch (SQLException e) {
             throw new ServiceException("Không đếm được hóa đơn: " + e.getMessage());
+        } catch (RuntimeException | LinkageError e) {
+            throw invoiceError("Không đếm được hóa đơn", e);
         }
     }
 
@@ -58,6 +62,8 @@ public class InvoiceCatalogService implements IInvoiceCatalogService {
             return invoiceDetailDAO.findByInvoiceId(invoiceId);
         } catch (SQLException e) {
             throw new ServiceException("Không tải được chi tiết hóa đơn: " + e.getMessage());
+        } catch (RuntimeException | LinkageError e) {
+            throw invoiceError("Không tải được chi tiết hóa đơn", e);
         }
     }
 
@@ -67,6 +73,8 @@ public class InvoiceCatalogService implements IInvoiceCatalogService {
             return invoiceDAO.searchInvoicesByPaymentDate(invoiceId, fromPaymentDate, toPaymentDate, limit);
         } catch (SQLException e) {
             throw new ServiceException("Tra cứu hóa đơn thất bại: " + e.getMessage());
+        } catch (RuntimeException | LinkageError e) {
+            throw invoiceError("Tra cứu hóa đơn thất bại", e);
         }
     }
 
@@ -84,6 +92,20 @@ public class InvoiceCatalogService implements IInvoiceCatalogService {
             return out;
         } catch (SQLException e) {
             throw new ServiceException("Tra cứu hóa đơn thất bại: " + e.getMessage());
+        } catch (RuntimeException | LinkageError e) {
+            throw invoiceError("Tra cứu hóa đơn thất bại", e);
         }
+    }
+
+    private ServiceException invoiceError(String prefix, Throwable e) {
+        Throwable root = e;
+        while (root.getCause() != null) {
+            root = root.getCause();
+        }
+        String message = root.getMessage();
+        if (message == null || message.isBlank()) {
+            message = e.getMessage();
+        }
+        return new ServiceException(prefix + ": " + (message == null || message.isBlank() ? e.getClass().getSimpleName() : message));
     }
 }

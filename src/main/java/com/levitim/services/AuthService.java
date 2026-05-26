@@ -52,6 +52,13 @@ public class AuthService {
             if (!PasswordUtils.checkPassword(password, account.getPasswordHash())) {
                 throw new AuthenticationException("Mật khẩu không chính xác!");
             }
+            if (!PasswordUtils.isBcryptHash(account.getPasswordHash())) {
+                String upgradedHash = PasswordUtils.hashPassword(password);
+                if (!userAccountDAO.updatePasswordHash(account.getUsername(), upgradedHash)) {
+                    throw new AuthenticationException("Không thể nâng cấp bảo mật mật khẩu.");
+                }
+                account.setPasswordHash(upgradedHash);
+            }
             return account;
         } catch (SQLException e) {
             throw new AuthenticationException("Lỗi cơ sở dữ liệu: " + e.getMessage());
@@ -63,12 +70,12 @@ public class AuthService {
      */
     public void sendPasswordResetOtp(String email) throws MessagingException {
         if (email == null || email.trim().isEmpty()) {
-            throw new AuthenticationException("Vui lòng nhập email!");
+            throw new AuthenticationException("Vui lòng nhập thư điện tử!");
         }
         try {
             UserAccount account = userAccountDAO.findByStaffEmail(email.trim());
             if (account == null) {
-                throw new AuthenticationException("Không tìm thấy tài khoản khớp với email này!");
+                throw new AuthenticationException("Không tìm thấy tài khoản khớp với thư điện tử này!");
             }
             if (account.getIsActive() == null || !account.getIsActive()) {
                 throw new AuthenticationException("Tài khoản đã bị khóa, vui lòng liên hệ quản lý!");
@@ -87,22 +94,22 @@ public class AuthService {
      */
     public void assertPasswordResetOtp(String email, String otp) {
         if (email == null || email.trim().isEmpty()) {
-            throw new AuthenticationException("Thiếu email xác thực.");
+            throw new AuthenticationException("Thiếu thư điện tử xác thực.");
         }
         if (otp == null || otp.trim().length() < 6) {
-            throw new AuthenticationException("Vui lòng nhập đủ 6 số OTP.");
+            throw new AuthenticationException("Vui lòng nhập đủ 6 số của mã xác nhận.");
         }
         String key = normalizeEmail(email);
         OtpRecord record = otpByNormalizedEmail.get(key);
         if (record == null) {
-            throw new AuthenticationException("Mã OTP không hợp lệ hoặc đã hết hạn. Gửi lại mã.");
+            throw new AuthenticationException("Mã xác nhận không hợp lệ hoặc đã hết hạn. Gửi lại mã.");
         }
         if (System.currentTimeMillis() > record.expiresAtEpochMs) {
             otpByNormalizedEmail.remove(key);
-            throw new AuthenticationException("Mã OTP đã hết hạn. Gửi lại mã.");
+            throw new AuthenticationException("Mã xác nhận đã hết hạn. Gửi lại mã.");
         }
         if (!record.otp.equals(otp.trim())) {
-            throw new AuthenticationException("Mã OTP không chính xác!");
+            throw new AuthenticationException("Mã xác nhận không chính xác!");
         }
     }
 
@@ -111,14 +118,14 @@ public class AuthService {
      */
     public void verifyOtpAndResetPassword(String email, String otp, String newPassword) {
         if (email == null || email.trim().isEmpty()) {
-            throw new AuthenticationException("Thiếu email xác thực.");
+            throw new AuthenticationException("Thiếu thư điện tử xác thực.");
         }
         validateNewPassword(newPassword);
         assertPasswordResetOtp(email, otp);
         String key = normalizeEmail(email);
         OtpRecord record = otpByNormalizedEmail.get(key);
         if (record == null) {
-            throw new AuthenticationException("Mã OTP không hợp lệ hoặc đã hết hạn. Gửi lại mã.");
+            throw new AuthenticationException("Mã xác nhận không hợp lệ hoặc đã hết hạn. Gửi lại mã.");
         }
         try {
             boolean ok = userAccountDAO.updatePasswordHash(record.username, PasswordUtils.hashPassword(newPassword));

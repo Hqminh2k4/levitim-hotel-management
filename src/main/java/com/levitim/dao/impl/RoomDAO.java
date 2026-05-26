@@ -226,4 +226,15 @@ public class RoomDAO implements IRoomDAO {
             return ps.executeUpdate();
         }
     }
+
+    @Override
+    public int updateRoomsActiveByType(String roomTypeId, boolean isActive) throws SQLException {
+        String sql = "UPDATE Room SET isActive = ? WHERE roomTypeId = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setBoolean(1, isActive);
+            ps.setString(2, roomTypeId.trim());
+            return ps.executeUpdate();
+        }
+    }
 }

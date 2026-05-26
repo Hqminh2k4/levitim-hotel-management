@@ -17,17 +17,17 @@ import java.util.List;
 public class RoomChangeRecordDAO implements IRoomChangeRecordDAO {
 
     private static final String INSERT = """
-            INSERT INTO RoomChangeRecord (recordId, reservationDetailId, oldRoomId, newRoomId, oldUnitPrice, newUnitPrice, remarks, createdAt, staffId)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO RoomChangeRecord (recordId, reservationDetailId, oldRoomId, newRoomId, oldUnitPrice, newUnitPrice, remarks, effectiveFrom, createdAt, staffId)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
     private static final String FIND_BY_RESERVATION = """
             SELECT rc.recordId, rc.reservationDetailId, rc.oldRoomId, rc.newRoomId, rc.oldUnitPrice, rc.newUnitPrice,
-                   rc.remarks, rc.createdAt, rc.staffId
+                   rc.remarks, rc.effectiveFrom, rc.createdAt, rc.staffId
             FROM RoomChangeRecord rc
             INNER JOIN ReservationDetail rd ON rd.detailId = rc.reservationDetailId
             WHERE rd.reservationId = ?
-            ORDER BY rc.createdAt, rc.recordId
+            ORDER BY rc.effectiveFrom, rc.createdAt, rc.recordId
             """;
 
     @Override
@@ -38,8 +38,11 @@ public class RoomChangeRecordDAO implements IRoomChangeRecordDAO {
                        BigDecimal oldUnitPrice,
                        BigDecimal newUnitPrice,
                        String remarks,
+                       LocalDateTime effectiveFrom,
                        LocalDateTime createdAt,
                        String staffId) throws SQLException {
+        LocalDateTime created = createdAt != null ? createdAt : LocalDateTime.now();
+        LocalDateTime effective = effectiveFrom != null ? effectiveFrom : created;
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(INSERT)) {
             ps.setString(1, recordId);
@@ -49,8 +52,9 @@ public class RoomChangeRecordDAO implements IRoomChangeRecordDAO {
             ps.setBigDecimal(5, oldUnitPrice);
             ps.setBigDecimal(6, newUnitPrice);
             ps.setString(7, remarks);
-            ps.setTimestamp(8, Timestamp.valueOf(createdAt != null ? createdAt : LocalDateTime.now()));
-            ps.setString(9, staffId);
+            ps.setTimestamp(8, Timestamp.valueOf(effective));
+            ps.setTimestamp(9, Timestamp.valueOf(created));
+            ps.setString(10, staffId);
             ps.executeUpdate();
         }
     }
@@ -74,6 +78,8 @@ public class RoomChangeRecordDAO implements IRoomChangeRecordDAO {
                     record.setOldUnitPrice(rs.getBigDecimal("oldUnitPrice"));
                     record.setNewUnitPrice(rs.getBigDecimal("newUnitPrice"));
                     record.setRemarks(rs.getString("remarks"));
+                    Timestamp effectiveFrom = rs.getTimestamp("effectiveFrom");
+                    record.setEffectiveFrom(effectiveFrom == null ? null : effectiveFrom.toLocalDateTime());
                     Timestamp createdAt = rs.getTimestamp("createdAt");
                     record.setCreatedAt(createdAt == null ? null : createdAt.toLocalDateTime());
                     record.setStaffId(rs.getString("staffId"));

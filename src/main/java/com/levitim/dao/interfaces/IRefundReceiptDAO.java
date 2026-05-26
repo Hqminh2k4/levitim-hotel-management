@@ -13,6 +13,7 @@ public interface IRefundReceiptDAO {
 
     void insert(String refundId,
                 String staffId,
+                String shiftRecordId,
                 String receiptId,
                 BigDecimal refundAmount,
                 LocalDateTime refundDate,

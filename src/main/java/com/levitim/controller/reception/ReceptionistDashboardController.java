@@ -50,6 +50,10 @@ public class ReceptionistDashboardController {
     @FXML private Label lblCash;
     @FXML private Label lblTransfer;
     @FXML private Label lblPaidOut;
+    @FXML private Label lblDepositDebt;
+    @FXML private TextField txtDepositDebtTotal;
+    @FXML private TextField txtDepositDebtCash;
+    @FXML private TextField txtDepositDebtTransfer;
     @FXML private VBox boxRoomStatus;
     @FXML private FlowPane flowRoomTypes;
     @FXML private Label lblCheckinCount;
@@ -87,6 +91,10 @@ public class ReceptionistDashboardController {
             otpOverlay.managedProperty().bind(otpOverlay.visibleProperty());
         }
         Platform.runLater(this::reload);
+    }
+
+    public void refresh() {
+        reload();
     }
 
     private void reload() {
@@ -188,25 +196,47 @@ public class ReceptionistDashboardController {
             SessionManager.getInstance().logout();
             MainApp.setRoot(ViewRoutes.LOGIN, "LeViTiM Hotel - Sign in", 1050, 700);
         } catch (Exception ex) {
-            ModalUtils.showError("OTP", ex.getMessage());
+            ModalUtils.showError("Mã xác nhận", ex.getMessage());
         }
     }
 
     private void sendOtp() {
         try {
             UserAccount account = SessionManager.getInstance().getCurrentUser();
-            service.updateShiftRemarks(handoverSnapshot.recordId(), txtRemarks != null ? txtRemarks.getText() : null);
-            service.sendHandoverOtpToNextShift(account != null ? account.getStaffId() : null, handoverSnapshot.recordId());
+            String newRemarks = txtRemarks != null ? txtRemarks.getText() : null;
+            ShiftHandoverSnapshot snapshotToSend = new ShiftHandoverSnapshot(
+                    handoverSnapshot.recordId(),
+                    handoverSnapshot.shiftId(),
+                    handoverSnapshot.staffId(),
+                    handoverSnapshot.staffName(),
+                    handoverSnapshot.staffEmail(),
+                    handoverSnapshot.workingDate(),
+                    handoverSnapshot.floatConfigId(),
+                    handoverSnapshot.scheduledStart(),
+                    handoverSnapshot.scheduledEnd(),
+                    handoverSnapshot.actualOpenTime(),
+                    handoverSnapshot.actualCloseTime(),
+                    handoverSnapshot.cashCollected(),
+                    handoverSnapshot.transferCollected(),
+                    handoverSnapshot.transferPaidOut(),
+                    handoverSnapshot.shiftRevenue(),
+                    newRemarks == null || newRemarks.isBlank() ? null : newRemarks.trim(),
+                    handoverSnapshot.vaulted(),
+                    handoverSnapshot.activeDepositTotal(),
+                    handoverSnapshot.activeDepositCash(),
+                    handoverSnapshot.activeDepositTransfer()
+            );
+            service.sendHandoverOtpToNextShift(account != null ? account.getStaffId() : null, snapshotToSend);
             if (txtOtp != null) {
                 txtOtp.clear();
             }
             if (lblOtpHint != null) {
-                lblOtpHint.setText("OTP đã gửi tới email lễ tân ca sau. Mã chỉ có hiệu lực 1 phút.");
+                lblOtpHint.setText("Mã xác nhận đã gửi tới thư điện tử của lễ tân ca sau. Mã chỉ có hiệu lực 1 phút.");
             }
             otpOverlay.setVisible(true);
             otpOverlay.toFront();
         } catch (MessagingException | ServiceException ex) {
-            ModalUtils.showError("Gửi OTP", ex.getMessage());
+            ModalUtils.showError("Gửi mã xác nhận", ex.getMessage());
         }
     }
 
@@ -217,6 +247,9 @@ public class ReceptionistDashboardController {
             setMoney(lblCash, BigDecimal.ZERO);
             setMoney(lblTransfer, BigDecimal.ZERO);
             setMoney(lblPaidOut, BigDecimal.ZERO);
+            if (lblDepositDebt != null) {
+                setMoney(lblDepositDebt, BigDecimal.ZERO);
+            }
             return;
         }
         lblCurrentShift.setText("Ca hiện tại: " + s.shiftId() + " - mở lúc " + fmt(s.actualOpenTime()));
@@ -224,6 +257,9 @@ public class ReceptionistDashboardController {
         setMoney(lblCash, s.cashCollected());
         setMoney(lblTransfer, s.transferCollected());
         setMoney(lblPaidOut, s.transferPaidOut());
+        if (lblDepositDebt != null) {
+            setMoney(lblDepositDebt, s.activeDepositTotal());
+        }
     }
 
     private void fillHandoverForm(ShiftHandoverSnapshot s, boolean readOnly) {
@@ -238,6 +274,15 @@ public class ReceptionistDashboardController {
         txtTransfer.setText(formatVnd(s.transferCollected()));
         txtPaidOut.setText(formatVnd(s.transferPaidOut()));
         txtRevenue.setText(formatVnd(s.shiftRevenue()));
+        if (txtDepositDebtTotal != null) {
+            txtDepositDebtTotal.setText(formatVnd(s.activeDepositTotal()));
+        }
+        if (txtDepositDebtCash != null) {
+            txtDepositDebtCash.setText(formatVnd(s.activeDepositCash()));
+        }
+        if (txtDepositDebtTransfer != null) {
+            txtDepositDebtTransfer.setText(formatVnd(s.activeDepositTransfer()));
+        }
         txtRemarks.setText(s.remarks() == null ? "" : s.remarks());
         txtRemarks.setEditable(!readOnly);
         if (btnConfirmHandoverInfo != null) {
@@ -289,7 +334,7 @@ public class ReceptionistDashboardController {
     private void renderMovementList(VBox box, List<PendingDepositRowDto> rows, boolean checkin) {
         box.getChildren().clear();
         if (rows.isEmpty()) {
-            Label empty = new Label(checkin ? "Không có check-in hôm nay." : "Không có check-out hôm nay.");
+            Label empty = new Label(checkin ? "Không có lượt nhận phòng hôm nay." : "Không có lượt trả phòng hôm nay.");
             empty.getStyleClass().add("sub-text");
             box.getChildren().add(empty);
             return;

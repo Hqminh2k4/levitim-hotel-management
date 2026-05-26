@@ -1,7 +1,9 @@
 package com.levitim.dto.booking;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 
 public class PendingDepositRowDto {
     private final String reservationDetailId;
@@ -82,6 +84,34 @@ public class PendingDepositRowDto {
 
     public BigDecimal getTotalDepositCollected() {
         return totalDepositCollected;
+    }
+
+    public BigDecimal getTotalRoomCharge() {
+        if (actualRentalPrice == null) {
+            return null;
+        }
+        long units = billableUnits();
+        return actualRentalPrice.multiply(BigDecimal.valueOf(units));
+    }
+
+    public long getBillableUnits() {
+        return billableUnits();
+    }
+
+    public String getBillableUnitLabelVi() {
+        return Boolean.TRUE.equals(rentalType) ? "giờ" : "đêm";
+    }
+
+    private long billableUnits() {
+        if (expectedCheckIn == null || expectedCheckOut == null || !expectedCheckOut.isAfter(expectedCheckIn)) {
+            return 1;
+        }
+        if (Boolean.TRUE.equals(rentalType)) {
+            long minutes = Duration.between(expectedCheckIn, expectedCheckOut).toMinutes();
+            return Math.max(2, (minutes + 59) / 60);
+        }
+        long days = ChronoUnit.DAYS.between(expectedCheckIn.toLocalDate(), expectedCheckOut.toLocalDate());
+        return Math.max(1, days);
     }
 
     public LocalDateTime getBookingDate() {

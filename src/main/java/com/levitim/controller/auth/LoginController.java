@@ -7,6 +7,7 @@ import com.levitim.entities.Staff;
 import com.levitim.entities.UserAccount;
 import com.levitim.services.AuthService;
 import com.levitim.services.AuthenticationException;
+import com.levitim.services.ServiceException;
 import com.levitim.services.impl.AdministrationService;
 import com.levitim.services.impl.ReceptionistService;
 import com.levitim.utils.ModalUtils;
@@ -16,12 +17,11 @@ import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
-import javafx.scene.control.CheckBox;
+
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
-import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
@@ -36,6 +36,8 @@ import java.util.prefs.Preferences;
  */
 public class LoginController {
 
+    private static final String SHIFT_NOT_ASSIGNED_MESSAGE = "Ca làm chưa được xếp lịch. Vui lòng liên hệ quản lý để được hỗ trợ.";
+
     @FXML
     private Button btnBack;
     @FXML
@@ -48,8 +50,6 @@ public class LoginController {
     private VBox paneOtp;
     @FXML
     private VBox paneResetPass;
-    @FXML
-    private AnchorPane rightPane;
 
     @FXML
     private TextField txtUsername;
@@ -59,8 +59,6 @@ public class LoginController {
     private TextField txtPasswordVisible;
     @FXML
     private Label lblEyeIcon;
-    @FXML
-    private CheckBox chkRemember;
     @FXML
     private Button btnLogin;
     @FXML
@@ -160,9 +158,6 @@ public class LoginController {
             if (txtPasswordVisible != null) {
                 txtPasswordVisible.setText(savedPass);
             }
-            if (chkRemember != null) {
-                chkRemember.setSelected(true);
-            }
         }
     }
 
@@ -251,16 +246,55 @@ public class LoginController {
         java.util.concurrent.CompletableFuture.runAsync(() -> {
             try {
                 UserAccount account = authService.authenticate(username, password);
+
+                boolean isAdmin = isAdminRole(account.getRoleName());
+                boolean isManager = false;
+                boolean isReceptionist = false;
+
+                if (account.getStaffId() != null && !account.getStaffId().isBlank()) {
+                    try {
+                        Staff staff = adminService.findStaffById(account.getStaffId());
+                        if (staff != null) {
+                            String position = staff.getStaffPosition();
+                            isManager = isManagerPosition(position);
+                            isReceptionist = isReceptionistPosition(position);
+                        }
+                    } catch (Exception ignored) {
+                    }
+                }
+
+                // Shift check only for receptionists (non-managers, non-admins)
+                if (!isAdmin && !isManager && isReceptionist) {
+                    try {
+                        receptionistService.markOpenShiftOnLogin(account.getStaffId());
+                        var current = receptionistService.currentShift(account.getStaffId());
+                        if (current.isEmpty()) {
+                            throw new AuthenticationException(SHIFT_NOT_ASSIGNED_MESSAGE);
+                        }
+                    } catch (ServiceException ex) {
+                        throw new AuthenticationException(ex.getMessage());
+                    }
+                }
+
                 Platform.runLater(() -> {
                     SessionManager.getInstance().setCurrentUser(account);
+                    SessionManager.getInstance().setCurrentPassword(password);
                     recordReceptionShiftOpen(account);
-                    saveRememberCredentials(username, password);
                     showSuccessPopup(account);
                 });
             } catch (AuthenticationException ex) {
                 Platform.runLater(() -> {
+                    SessionManager.getInstance().logout();
                     hideSuccessPopup();
                     ModalUtils.showError("Lỗi đăng nhập", ex.getMessage());
+                    btnLogin.setDisable(false);
+                    btnLogin.setText("Đăng nhập");
+                });
+            } catch (Exception ex) {
+                Platform.runLater(() -> {
+                    SessionManager.getInstance().logout();
+                    hideSuccessPopup();
+                    ModalUtils.showError("Lỗi hệ thống", "Có lỗi xảy ra: " + ex.getMessage());
                     btnLogin.setDisable(false);
                     btnLogin.setText("Đăng nhập");
                 });
@@ -280,15 +314,18 @@ public class LoginController {
         }
     }
 
-    private void saveRememberCredentials(String username, String password) {
+    /** Lưu credentials vào Preferences (gọi từ MainShellController khi logout). */
+    public static void saveCredentials(String username, String password) {
         Preferences prefs = Preferences.userNodeForPackage(LoginController.class);
-        if (chkRemember != null && chkRemember.isSelected()) {
-            prefs.put("saved_username", username);
-            prefs.put("saved_password", password);
-        } else {
-            prefs.remove("saved_username");
-            prefs.remove("saved_password");
-        }
+        prefs.put("saved_username", username);
+        prefs.put("saved_password", password);
+    }
+
+    /** Xóa credentials đã lưu khỏi Preferences. */
+    public static void clearCredentials() {
+        Preferences prefs = Preferences.userNodeForPackage(LoginController.class);
+        prefs.remove("saved_username");
+        prefs.remove("saved_password");
     }
 
     private void showSuccessPopup(UserAccount account) {
@@ -362,6 +399,18 @@ public class LoginController {
         return "Receptionist".equalsIgnoreCase(normalized) || "Lễ tân".equalsIgnoreCase(normalized);
     }
 
+    private boolean isAdminRole(String value) {
+        return value != null && "ADMIN".equalsIgnoreCase(value.trim());
+    }
+
+    private boolean isManagerPosition(String value) {
+        if (value == null || value.isBlank()) {
+            return false;
+        }
+        String normalized = value.trim();
+        return "Manager".equalsIgnoreCase(normalized) || "Quản lý".equalsIgnoreCase(normalized);
+    }
+
     private String toVietnameseRole(String roleName) {
         if (roleName == null || roleName.isBlank()) {
             return "Nhân viên";
@@ -395,7 +444,7 @@ public class LoginController {
     public void handleSendOtp(ActionEvent event) {
         String input = txtForgotEmail.getText();
         if (input == null || input.trim().isEmpty()) {
-            ModalUtils.showError("Lỗi", "Vui lòng nhập email!");
+            ModalUtils.showError("Lỗi", "Vui lòng nhập thư điện tử!");
             return;
         }
 
@@ -412,7 +461,7 @@ public class LoginController {
                 Platform.runLater(() -> {
                     if (btnSendOtp != null) {
                         btnSendOtp.setDisable(false);
-                        btnSendOtp.setText("Gửi mã OTP");
+                        btnSendOtp.setText("Gửi mã xác nhận");
                     }
                     TextField[] otpFields = {txtOtp1, txtOtp2, txtOtp3, txtOtp4, txtOtp5, txtOtp6};
                     for (TextField f : otpFields) {
@@ -422,7 +471,7 @@ public class LoginController {
                     }
                     String maskedEmail = maskEmail(pendingResetEmail);
                     if (lblOtpMessage != null) {
-                        lblOtpMessage.setText("Mã 6 số đã gửi tới " + maskedEmail + "\nVui lòng kiểm tra hộp thư (hoặc Spam).");
+                        lblOtpMessage.setText("Mã 6 số đã gửi tới " + maskedEmail + "\nVui lòng kiểm tra hộp thư.");
                     }
                     showOtpForm(event);
                     if (txtOtp1 != null) {
@@ -433,7 +482,7 @@ public class LoginController {
                 Platform.runLater(() -> {
                     if (btnSendOtp != null) {
                         btnSendOtp.setDisable(false);
-                        btnSendOtp.setText("Gửi mã OTP");
+                        btnSendOtp.setText("Gửi mã xác nhận");
                     }
                     ModalUtils.showError("Lỗi", ex.getMessage());
                 });
@@ -441,9 +490,9 @@ public class LoginController {
                 Platform.runLater(() -> {
                     if (btnSendOtp != null) {
                         btnSendOtp.setDisable(false);
-                        btnSendOtp.setText("Gửi mã OTP");
+                        btnSendOtp.setText("Gửi mã xác nhận");
                     }
-                    ModalUtils.showError("Lỗi gửi thư", "Cấu hình SMTP hoặc mạng không hợp lệ.\n" + ex.getMessage());
+                    ModalUtils.showError("Lỗi gửi thư", "Không gửi được mã xác nhận.\n" + ex.getMessage());
                 });
             }
         });
@@ -458,7 +507,7 @@ public class LoginController {
             authService.assertPasswordResetOtp(pendingResetEmail, enteredOtp);
             showResetPassForm(event);
         } catch (AuthenticationException ex) {
-            ModalUtils.showError("Lỗi OTP", ex.getMessage());
+            ModalUtils.showError("Lỗi mã xác nhận", ex.getMessage());
         }
     }
 

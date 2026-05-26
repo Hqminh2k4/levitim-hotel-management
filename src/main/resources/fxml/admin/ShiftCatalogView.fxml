@@ -9,7 +9,6 @@
     <top>
         <VBox spacing="6" styleClass="page-header">
             <Label text="Quản lý ca làm" styleClass="page-title"/>
-            <Label text="Mỗi tab là một bảng chính; tạo/sửa dùng hộp thoại, không xóa dữ liệu từ GUI." styleClass="page-subtitle"/>
         </VBox>
     </top>
     <center>
@@ -49,6 +48,8 @@
                             <Label text="Nộp két" styleClass="sub-text"/>
                             <ComboBox fx:id="cbRecordVaultFilter" prefWidth="135" styleClass="modern-input"/>
                             <Button fx:id="btnRecordNew" text="+ Thêm phân công" onAction="#onRecordNew" styleClass="booking-primary-btn"/>
+                            <Button fx:id="btnRecordTransfer" text="Chuyển giao ca" onAction="#onRecordTransfer" styleClass="booking-neutral-btn"/>
+                            <Button fx:id="btnRecordVault" text="Nộp két" onAction="#onRecordVault" styleClass="booking-neutral-btn"/>
                             <Region HBox.hgrow="ALWAYS"/>
                             <Button text="Tải lại" onAction="#refreshRecords" styleClass="booking-neutral-btn"/>
                         </HBox>
@@ -56,7 +57,8 @@
                             <columns>
                                 <TableColumn fx:id="colRecordId" text="Mã phân công" prefWidth="110"/>
                                 <TableColumn fx:id="colRecordShift" text="Mã ca" prefWidth="110"/>
-                                <TableColumn fx:id="colRecordStaff" text="Mã nhân viên" prefWidth="180"/>
+                                <TableColumn fx:id="colRecordStaff" text="Mã nhân viên" prefWidth="120"/>
+                                <TableColumn fx:id="colRecordStaffName" text="Tên nhân viên" prefWidth="180"/>
                                 <TableColumn fx:id="colRecordDate" text="Ngày làm" prefWidth="140"/>
                                 <TableColumn fx:id="colRecordFloat" text="Mã tiền định mức" prefWidth="130"/>
                                 <TableColumn fx:id="colRecordOpen" text="Giờ mở ca thực tế" prefWidth="160"/>
@@ -80,6 +82,7 @@
                             <DatePicker fx:id="dpFloatEffectiveFilter" prefWidth="145"/>
                             <Button fx:id="btnFloatNew" text="+ Thêm cấu hình" onAction="#onFloatNew" styleClass="booking-warn-btn"/>
                             <Button fx:id="btnFloatEdit" text="Sửa" onAction="#onFloatEdit" styleClass="booking-neutral-btn"/>
+                            <Button fx:id="btnFloatDeactivate" text="Ngưng hiệu lực" onAction="#onFloatDeactivate" styleClass="booking-neutral-btn"/>
                             <Region HBox.hgrow="ALWAYS"/>
                             <Button text="Tải lại" onAction="#refreshFloatConfigs" styleClass="booking-neutral-btn"/>
                         </HBox>

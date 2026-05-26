@@ -16,6 +16,7 @@ import com.levitim.utils.GuestExcelTemplateUtil;
 import com.levitim.utils.GuestExcelTemplateUtil.ExcelGuestRow;
 import com.levitim.utils.GuestExcelTemplateUtil.GuestImportBundle;
 import com.levitim.utils.JdbcFriendlyMessages;
+import com.levitim.utils.PersonalInfoValidator;
 
 import java.nio.file.Path;
 import java.sql.SQLException;
@@ -80,42 +81,42 @@ public class GuestService implements IGuestService {
         if (guest == null) {
             throw new ServiceException("Thiếu dữ liệu khách.");
         }
-        if (guest.getFullName() == null || guest.getFullName().isBlank()) {
-            throw new ServiceException("Nhập họ tên.");
+        String nameError = PersonalInfoValidator.validateRequiredName(guest.getFullName(), "họ tên");
+        if (nameError != null) {
+            throw new ServiceException(nameError);
         }
-        String idCard = guest.getIdentityCard() != null ? guest.getIdentityCard().trim() : "";
-        if (idCard.isBlank()) {
-            throw new ServiceException("Nhập số CCCD hoặc số hộ chiếu (tối đa 15 ký tự).");
-        }
-        if (idCard.length() > 15) {
-            throw new ServiceException("Số CCCD hoặc hộ chiếu tối đa 15 ký tự.");
-        }
-        if (!idCard.matches("[\\dA-Za-z]+")) {
-            throw new ServiceException("Số CCCD/hộ chiếu chỉ gồm chữ và số (không dấu cách).");
+        guest.setFullName(PersonalInfoValidator.normalizeName(guest.getFullName()));
+        String idCard = PersonalInfoValidator.normalizeIdentity(guest.getIdentityCard());
+        String idError = PersonalInfoValidator.validateGuestIdentity(idCard);
+        if (idError != null) {
+            throw new ServiceException(idError);
         }
         guest.setIdentityCard(idCard);
-        String phone = guest.getPhone() != null ? guest.getPhone().replaceAll("\\s+", "").trim() : "";
-        if (phone.isBlank()) {
-            throw new ServiceException("Nhập SĐT.");
-        }
-        if (phone.length() > 15) {
-            throw new ServiceException("Số điện thoại tối đa 15 ký tự.");
-        }
-        if (!phone.matches("[+]?\\d{8,15}")) {
-            throw new ServiceException("Số điện thoại không hợp lệ (chỉ chữ số, có thể có + ở đầu).");
+        String phone = PersonalInfoValidator.normalizePhone(guest.getPhone());
+        String phoneError = PersonalInfoValidator.validateRequiredPhone(phone);
+        if (phoneError != null) {
+            throw new ServiceException(phoneError);
         }
         guest.setPhone(phone);
-        String email = guest.getEmail() != null ? guest.getEmail().trim() : "";
+        String email = PersonalInfoValidator.normalizeEmail(guest.getEmail());
+        String emailError = PersonalInfoValidator.validateOptionalEmail(email);
+        if (emailError != null) {
+            throw new ServiceException(emailError);
+        }
         if (!email.isBlank()) {
-            if (email.length() > 100) {
-                throw new ServiceException("Email tối đa 100 ký tự.");
-            }
-            if (!email.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
-                throw new ServiceException("Email không hợp lệ.");
-            }
             guest.setEmail(email);
         } else {
             guest.setEmail(null);
+        }
+        String nationalityError = PersonalInfoValidator.validateOptionalNationality(guest.getNationality());
+        if (nationalityError != null) {
+            throw new ServiceException(nationalityError);
+        }
+        if (guest.getNationality() != null && !guest.getNationality().isBlank()) {
+            guest.setNationality(PersonalInfoValidator.normalizeName(guest.getNationality()));
+        }
+        if (guest.getGuestAddress() != null && !guest.getGuestAddress().isBlank()) {
+            guest.setGuestAddress(PersonalInfoValidator.normalizeFreeText(guest.getGuestAddress(), 255));
         }
         try {
             if (isNew) {

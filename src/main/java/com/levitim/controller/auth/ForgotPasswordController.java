@@ -27,14 +27,14 @@ public class ForgotPasswordController {
     private void handleSendOtp(ActionEvent event) {
         String email = txtEmail.getText();
         if (email == null || email.isBlank()) {
-            showAlert(Alert.AlertType.WARNING, "Cảnh báo", "Vui lòng nhập email đăng ký.");
+            showAlert(Alert.AlertType.WARNING, "Cảnh báo", "Vui lòng nhập thư điện tử đăng ký.");
             return;
         }
 
         // TODO: Integrate real OTP generation & email sending.
         // For now we just show a success message.
-        showAlert(Alert.AlertType.INFORMATION, "OTP đã gửi",
-                "Mã OTP đã được gửi tới email: " + email + "\nVui lòng kiểm tra hộp thư của bạn.");
+        showAlert(Alert.AlertType.INFORMATION, "Đã gửi mã xác nhận",
+                "Mã xác nhận đã được gửi tới thư điện tử: " + email + "\nVui lòng kiểm tra hộp thư của bạn.");
     }
 
     /**

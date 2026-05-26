@@ -22,6 +22,10 @@ import javafx.scene.control.ProgressBar;
 import javafx.util.Duration;
 
 import java.util.List;
+import java.util.ArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -43,7 +47,7 @@ public class LoginLoadingController {
     @FXML
     public void initialize() {
         bindGreeting();
-        List<String> preloadRoutes = ViewRoutes.preloadAfterLogin();
+        List<String> preloadRoutes = roleAwarePreloadRoutes();
         List<Runnable> preloadDataTasks = List.of(
                 () -> {
                     var booking = new BookingService();
@@ -97,25 +101,68 @@ public class LoginLoadingController {
         smoothProgressTimeline[0].play();
 
         java.util.concurrent.CompletableFuture.runAsync(() -> {
+            int cores = Runtime.getRuntime().availableProcessors();
+            int threads = Math.max(1, Math.min(Math.max(1, cores - 1), 4));
+            ExecutorService pool = Executors.newFixedThreadPool(threads);
+            List<Future<?>> futures = new ArrayList<>();
             for (String route : preloadRoutes) {
-                try {
-                    MainApp.preloadView(route);
-                } catch (Exception ignored) {
-                    // Module may be missing; shell still loads on demand.
-                }
-                completedSteps.incrementAndGet();
+                futures.add(pool.submit(() -> {
+                    try {
+                        MainApp.preloadView(route);
+                    } catch (Exception ignored) {
+                        // Module may be missing; shell still loads on demand.
+                    }
+                    completedSteps.incrementAndGet();
+                }));
             }
             for (Runnable task : preloadDataTasks) {
+                futures.add(pool.submit(() -> {
+                    try {
+                        task.run();
+                    } catch (Exception ignored) {
+                        // Keep loading resilient; individual modules can lazy-load later.
+                    }
+                    completedSteps.incrementAndGet();
+                }));
+            }
+            for (Future<?> future : futures) {
                 try {
-                    task.run();
+                    future.get();
                 } catch (Exception ignored) {
                     // Keep loading resilient; individual modules can lazy-load later.
                 }
-                completedSteps.incrementAndGet();
             }
+            pool.shutdown();
             preloadDone.set(true);
             displayedProgress[0] = 1.0;
         });
+    }
+
+    private List<String> roleAwarePreloadRoutes() {
+        List<String> routes = new ArrayList<>(ViewRoutes.preloadAfterLogin());
+        if (!isCurrentUserReceptionist()) {
+            routes.remove(ViewRoutes.RECEPTION_DASHBOARD);
+            routes.remove(ViewRoutes.RECEPTION_SCHEDULE);
+            routes.remove(ViewRoutes.RECEPTION_ROOM);
+        }
+        return routes;
+    }
+
+    private boolean isCurrentUserReceptionist() {
+        UserAccount current = SessionManager.getInstance().getCurrentUser();
+        if (current == null || current.getStaffId() == null || current.getStaffId().isBlank()) {
+            return false;
+        }
+        if (current.getRoleName() != null && "ADMIN".equalsIgnoreCase(current.getRoleName().trim())) {
+            return false;
+        }
+        try {
+            Staff staff = adminService.findStaffById(current.getStaffId());
+            String position = staff != null ? staff.getStaffPosition() : null;
+            return position != null && ("Receptionist".equalsIgnoreCase(position.trim()) || "Lễ tân".equalsIgnoreCase(position.trim()));
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     private double easeOutCubic(double t) {

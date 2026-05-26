@@ -11,6 +11,7 @@ import com.levitim.dto.booking.ServiceUsageSummary;
 import com.levitim.dto.invoice.CheckoutInvoiceDraft;
 import com.levitim.dto.invoice.CheckoutPaymentRequest;
 import com.levitim.entities.ExtraService;
+import com.levitim.entities.Guest;
 import com.levitim.entities.RoomAsset;
 
 import java.math.BigDecimal;
@@ -73,12 +74,19 @@ public interface IBookingService {
                         boolean bankTransfer,
                         String remarks);
 
+    void ensureCanCollectDeposit(String staffId);
+
     /**
      * Ghi (thay thế) các dòng cọc dự kiến theo từng {@code ReservationDetail} trước khi xác nhận thanh toán.
      */
     void replaceDepositReceiptDrafts(String reservationId, List<DepositDraftLine> lines);
 
     void clearDepositReceiptDrafts(String reservationId);
+
+    /**
+     * Hủy phiếu đặt trước vừa tạo nhưng chưa thu cọc; dùng khi user đóng bước thanh toán cọc.
+     */
+    void cancelUnpaidPreBookedReservation(String reservationId);
 
     List<PendingDepositRowDto> filterRowsByReservationId(List<PendingDepositRowDto> rows, String reservationId);
 
@@ -104,6 +112,12 @@ public interface IBookingService {
     void markNoShowPreBookedDetail(String reservationDetailId, String staffId);
 
     void changeRoomForDetail(String reservationDetailId, String newRoomId, String staffId, String remarks);
+
+    void changeRoomForDetail(String reservationDetailId,
+                             String newRoomId,
+                             String staffId,
+                             String remarks,
+                             java.time.LocalDateTime effectiveFrom);
 
     /** @return new {@code reservationId} */
     String createWalkInReservation(String staffId, String roomId, LocalDateTime expectedCheckIn, LocalDateTime expectedCheckOut);
@@ -154,6 +168,20 @@ public interface IBookingService {
 
     void addGuestToStayingDetail(String reservationId, String reservationDetailId, String guestId, String bookingType);
 
+    void ensureGuestsAvailableForCheckIn(List<String> guestIds, String reservationDetailId);
+
+    boolean guestBelongsToReservation(String reservationId, String guestId);
+
+    void attachGuestToReservationIfAbsent(String reservationId, String guestId, String bookingType);
+
+    void ensureGuestsAvailableForNewStay(List<String> guestIds);
+
+    List<Guest> listGuestsForDetail(String reservationDetailId);
+
+    List<Guest> listGuestsForReservation(String reservationId);
+
+    Optional<String> findRepresentativeEmailForReservation(String reservationId);
+
     CheckoutInvoiceDraft buildCheckoutInvoiceDraft(String reservationId, String staffId);
 
     String confirmCheckoutInvoicePayment(CheckoutPaymentRequest request);
@@ -168,6 +196,8 @@ public interface IBookingService {
     List<RoomAsset> listCompensatableRoomAssets(String roomId);
 
     void recordDamageSurcharge(String reservationDetailId, String staffId, List<DamageSurchargeOrderLine> lines, String remarks);
+
+    int damageQuantityAlreadyCharged(String reservationDetailId, String assetId);
 
     /**
      * Ghi {@code ServiceUsage} cho một {@code ReservationDetail} đang lưu trú ({@code CheckedIn}).

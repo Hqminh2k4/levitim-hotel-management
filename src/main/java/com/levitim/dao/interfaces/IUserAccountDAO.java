@@ -25,4 +25,6 @@ public interface IUserAccountDAO {
     boolean existsUsername(String username) throws SQLException;
 
     int countByStaffId(String staffId) throws SQLException;
+
+    boolean hasActiveAccountForStaff(String staffId) throws SQLException;
 }

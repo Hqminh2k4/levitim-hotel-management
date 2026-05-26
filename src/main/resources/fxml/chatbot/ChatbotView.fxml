@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox spacing="14" styleClass="content-root, ai-chat-root" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.levitim.controller.chatbot.ChatbotController">
+    <HBox alignment="CENTER_LEFT" spacing="12">
+        <VBox spacing="4" HBox.hgrow="ALWAYS">
+            <Label text="Trợ lý hướng dẫn sử dụng" styleClass="title-text"/>
+            <Label fx:id="lblAiStatus" text="Gemini API" styleClass="subtitle-text"/>
+        </VBox>
+    </HBox>
+
+    <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="ai-chat-scroll" VBox.vgrow="ALWAYS">
+        <VBox fx:id="chatHistoryBox" spacing="10" styleClass="ai-chat-history"/>
+    </ScrollPane>
+
+    <VBox spacing="10" styleClass="ai-chat-bottom">
+        <Label text="Gợi ý nhanh" styleClass="ai-suggestion-label"/>
+        <FlowPane hgap="8" vgap="8">
+            <Button text="Đặt phòng" onAction="#handleQuickBooking" styleClass="ai-suggestion-chip"/>
+            <Button text="Trả phòng" onAction="#handleQuickCheckout" styleClass="ai-suggestion-chip"/>
+            <Button text="Vắng mặt" onAction="#handleQuickNoShow" styleClass="ai-suggestion-chip"/>
+            <Button text="Đổi phòng" onAction="#handleQuickRoomChange" styleClass="ai-suggestion-chip"/>
+        </FlowPane>
+        <HBox alignment="CENTER" spacing="10" styleClass="ai-chat-compose">
+            <TextField fx:id="txtQuestion" promptText="Nhập câu hỏi về cách sử dụng hệ thống..." onAction="#handleSendQuestion" HBox.hgrow="ALWAYS" styleClass="modern-input"/>
+            <Button fx:id="btnSend" text="Gửi" onAction="#handleSendQuestion" styleClass="primary-btn" prefWidth="90"/>
+        </HBox>
+    </VBox>
+</VBox>

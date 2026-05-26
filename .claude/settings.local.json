@@ -1,10 +1,9 @@
 {
   "permissions": {
     "allow": [
-      "PowerShell(mvn test *)",
-      "PowerShell(mvn clean *)",
-      "PowerShell(mvn *)",
-      "mcp__ide__getDiagnostics"
+      "WebSearch",
+      "Bash(mvn compile *)",
+      "Bash(iconv -f UTF-16LE -t UTF-8 docs/final.sql)"
     ]
   }
 }

@@ -27,6 +27,7 @@ import com.levitim.services.interfaces.IDashboardService;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.Year;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -103,8 +104,7 @@ public class DashboardService implements IDashboardService {
                 }
             }
         }
-        int total = Math.max(1, rooms.size());
-        double occPct = (reservedN + occupiedCount) * 100.0 / total;
+        int totalRooms = Math.max(1, rooms.size());
 
         int pendingLines = bookingService.getPendingDepositRows().size();
 
@@ -129,6 +129,8 @@ public class DashboardService implements IDashboardService {
         BigDecimal revPrevYearTotal = BigDecimal.ZERO;
         BigDecimal svcYearTotal = BigDecimal.ZERO;
         BigDecimal svcPrevYearTotal = BigDecimal.ZERO;
+        double occPct = 0.0;
+        double occPrevYearPct = 0.0;
         try {
             invCount = invoiceDAO.countAll();
             recent = invoiceDAO.findRecent(8);
@@ -160,6 +162,8 @@ public class DashboardService implements IDashboardService {
             checkInCount = reservationDetailDAO.countCheckInsOnDate(today);
             checkIns = reservationDetailDAO.findCheckInsOnDate(today, 12);
             topSvc = invoiceDetailDAO.findTopServiceChargeByDescription(-3, 5);
+            occPct = occupancyPercentForYear(monthlySeriesYear, totalRooms);
+            occPrevYearPct = occupancyPercentForYear(monthlySeriesYear - 1, totalRooms);
         } catch (SQLException e) {
             throw new ServiceException("Không tải được dữ liệu tổng quan: " + e.getMessage());
         }
@@ -182,6 +186,7 @@ public class DashboardService implements IDashboardService {
                 revCur,
                 revPrev,
                 occPct,
+                occPrevYearPct,
                 List.copyOf(monthly),
                 svcCur,
                 svcPrev,
@@ -199,6 +204,18 @@ public class DashboardService implements IDashboardService {
                 svcYearTotal,
                 svcPrevYearTotal
         );
+    }
+
+    private double occupancyPercentForYear(int year, int activeRoomCount) throws SQLException {
+        if (activeRoomCount <= 0) {
+            return 0.0;
+        }
+        long occupiedRoomNights = reservationDetailDAO.sumOccupiedRoomNightsInYear(year);
+        long availableRoomNights = (long) activeRoomCount * Year.of(year).length();
+        if (availableRoomNights <= 0) {
+            return 0.0;
+        }
+        return Math.min(100.0, occupiedRoomNights * 100.0 / availableRoomNights);
     }
 
 }

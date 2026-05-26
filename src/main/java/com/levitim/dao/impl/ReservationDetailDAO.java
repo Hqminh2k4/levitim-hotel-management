@@ -95,6 +95,40 @@ public class ReservationDetailDAO implements IReservationDetailDAO {
               AND YEAR(r.bookingDate) = ?
             """;
 
+    private static final String SUM_OCCUPIED_ROOM_NIGHTS_YEAR = """
+            DECLARE @fromDate DATE = DATEFROMPARTS(?, 1, 1);
+            DECLARE @toDateExclusive DATE = DATEFROMPARTS(? + 1, 1, 1);
+            WITH stays AS (
+                SELECT
+                    CAST(COALESCE(rd.actualCheckInTime, r.expectedCheckIn) AS DATE) AS startDate,
+                    CAST(COALESCE(
+                        rd.actualCheckOutTime,
+                        CASE WHEN rd.statusRD IN ('CheckedIn', 'CheckingOut') THEN GETDATE() ELSE r.expectedCheckOut END,
+                        DATEADD(DAY, 1, COALESCE(rd.actualCheckInTime, r.expectedCheckIn))
+                    ) AS DATE) AS endDate
+                FROM ReservationDetail rd
+                INNER JOIN Reservation r ON r.reservationId = rd.reservationId
+                WHERE rd.statusRD IN ('CheckedIn', 'CheckingOut', 'CheckedOut')
+                  AND r.statusReservation <> 'Cancelled'
+                  AND COALESCE(rd.actualCheckInTime, r.expectedCheckIn) IS NOT NULL
+            ),
+            clipped AS (
+                SELECT
+                    CASE WHEN startDate < @fromDate THEN @fromDate ELSE startDate END AS clippedStart,
+                    CASE WHEN endDate > @toDateExclusive THEN @toDateExclusive ELSE endDate END AS clippedEnd
+                FROM stays
+                WHERE startDate < @toDateExclusive
+                  AND endDate >= @fromDate
+            )
+            SELECT COALESCE(SUM(
+                CASE
+                    WHEN DATEDIFF(DAY, clippedStart, clippedEnd) <= 0 THEN 1
+                    ELSE DATEDIFF(DAY, clippedStart, clippedEnd)
+                END
+            ), 0) AS occupiedRoomNights
+            FROM clipped
+            """;
+
     private static final String COUNT_CHECKINS_DAY = """
             SELECT COUNT(*) AS c
             FROM ReservationDetail rd
@@ -285,6 +319,21 @@ public class ReservationDetailDAO implements IReservationDetailDAO {
     }
 
     @Override
+    public long sumOccupiedRoomNightsInYear(int year) throws SQLException {
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(SUM_OCCUPIED_ROOM_NIGHTS_YEAR)) {
+            ps.setInt(1, year);
+            ps.setInt(2, year);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getLong("occupiedRoomNights");
+                }
+            }
+        }
+        return 0L;
+    }
+
+    @Override
     public int countCheckInsOnDate(LocalDate date) throws SQLException {
         if (date == null) {
             return 0;
@@ -326,6 +375,38 @@ public class ReservationDetailDAO implements IReservationDetailDAO {
             }
         }
         return out;
+    }
+
+    @Override
+    public Optional<LocalDateTime> findFirstPendingPreBookedCheckInForRoomOnDate(String roomId, LocalDate date) throws SQLException {
+        if (roomId == null || date == null) {
+            return Optional.empty();
+        }
+        String sql = """
+                SELECT TOP 1 r.expectedCheckIn
+                FROM ReservationDetail rd
+                INNER JOIN Reservation r ON r.reservationId = rd.reservationId
+                WHERE rd.roomId = ?
+                  AND rd.statusRD = 'Pending'
+                  AND r.bookingType = 'PreBooked'
+                  AND r.statusReservation = 'Pending'
+                  AND CAST(r.expectedCheckIn AS DATE) = ?
+                ORDER BY r.expectedCheckIn ASC
+                """;
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, roomId.trim());
+            ps.setDate(2, Date.valueOf(date));
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    Timestamp ts = rs.getTimestamp("expectedCheckIn");
+                    if (ts != null) {
+                        return Optional.of(ts.toLocalDateTime());
+                    }
+                }
+            }
+        }
+        return Optional.empty();
     }
 
     private static ReservationDetail mapRow(ResultSet rs) throws SQLException {
