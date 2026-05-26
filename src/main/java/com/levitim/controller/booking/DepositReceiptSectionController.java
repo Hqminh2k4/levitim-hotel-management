@@ -828,7 +828,6 @@ final class DepositReceiptSectionController {
             BigDecimal paidAmount = owner.pendingDepositTotalFromSection();
             String paidReservationId = owner.pendingDepositReservationIdFromSection();
             boolean paidByTransfer = owner.isDepositPaymentBankTransferFromSection();
-            owner.setPendingDepositFromNewReservationFromSection(false);
             cancelPayment(null);
             if (paidByTransfer) {
                 CustomerDisplayServer.getInstance().showSuccess(

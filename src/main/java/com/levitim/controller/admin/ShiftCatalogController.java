@@ -40,7 +40,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -983,14 +982,6 @@ public class ShiftCatalogController {
             return true;
         } catch (NumberFormatException ex) {
             return false;
-        }
-    }
-
-    private static LocalTime parseTime(String value) {
-        try {
-            return LocalTime.parse(value == null ? "" : value.trim(), HM);
-        } catch (DateTimeParseException e) {
-            throw new ServiceException("Giờ phải theo định dạng HH:mm.");
         }
     }
 

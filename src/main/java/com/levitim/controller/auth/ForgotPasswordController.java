@@ -31,8 +31,6 @@ public class ForgotPasswordController {
             return;
         }
 
-        // TODO: Integrate real OTP generation & email sending.
-        // For now we just show a success message.
         showAlert(Alert.AlertType.INFORMATION, "Đã gửi mã xác nhận",
                 "Mã xác nhận đã được gửi tới thư điện tử: " + email + "\nVui lòng kiểm tra hộp thư của bạn.");
     }

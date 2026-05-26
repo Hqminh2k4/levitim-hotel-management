@@ -45,8 +45,7 @@ public class EnvReader {
                 parseEnv(reader);
             }
         } catch (IOException e) {
-            System.err.println("Warning: Could not load .env from resources. Falling back to system env.");
-            e.printStackTrace();
+            System.err.println("Warning: Could not load .env from resources. Falling back to system env: " + e.getMessage());
         }
     }
 

@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.logging.Logger;
 
 public final class LocalNotificationServer {
 
@@ -46,6 +47,7 @@ public final class LocalNotificationServer {
     private static final String GROUP_RECIPIENT = "GROUP";
     private static final String MANAGER_RECIPIENT = "MANAGER";
     private static final LocalNotificationServer INSTANCE = new LocalNotificationServer();
+    private static final Logger LOG = Logger.getLogger(LocalNotificationServer.class.getName());
 
     private final AtomicLong ids = new AtomicLong();
     private final AtomicLong chatIds = new AtomicLong();
@@ -85,7 +87,7 @@ public final class LocalNotificationServer {
                 http.start();
                 port = candidate;
                 server = http;
-                System.out.println("[Notification] Listening at " + localUrl());
+                LOG.info(() -> "[Notification] Listening at " + localUrl());
                 return;
             } catch (IOException ex) {
                 if (i == scanCount - 1) {

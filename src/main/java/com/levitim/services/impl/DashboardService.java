@@ -5,13 +5,11 @@ import com.levitim.dao.impl.InvoiceDAO;
 import com.levitim.dao.impl.InvoiceDetailDAO;
 import com.levitim.dao.impl.ReservationDetailDAO;
 import com.levitim.dao.impl.RoomDAO;
-import com.levitim.dao.impl.RoomTypeDAO;
 import com.levitim.dao.interfaces.IGuestDAO;
 import com.levitim.dao.interfaces.IInvoiceDAO;
 import com.levitim.dao.interfaces.IInvoiceDetailDAO;
 import com.levitim.dao.interfaces.IReservationDetailDAO;
 import com.levitim.dao.interfaces.IRoomDAO;
-import com.levitim.dao.interfaces.IRoomTypeDAO;
 import com.levitim.dto.dashboard.DashboardCheckInRow;
 import com.levitim.dto.dashboard.DashboardSnapshot;
 import com.levitim.dto.dashboard.DashboardTopServiceRow;
@@ -42,8 +40,6 @@ public class DashboardService implements IDashboardService {
     private final IGuestDAO guestDAO;
     private final IReservationDetailDAO reservationDetailDAO;
     private final IInvoiceDetailDAO invoiceDetailDAO;
-    private final IRoomTypeDAO roomTypeDAO;
-
     public DashboardService() {
         this(
                 new RoomDAO(),
@@ -51,8 +47,7 @@ public class DashboardService implements IDashboardService {
                 new InvoiceDAO(),
                 new GuestDAO(),
                 new ReservationDetailDAO(),
-                new InvoiceDetailDAO(),
-                new RoomTypeDAO()
+                new InvoiceDetailDAO()
         );
     }
 
@@ -61,15 +56,13 @@ public class DashboardService implements IDashboardService {
                             IInvoiceDAO invoiceDAO,
                             IGuestDAO guestDAO,
                             IReservationDetailDAO reservationDetailDAO,
-                            IInvoiceDetailDAO invoiceDetailDAO,
-                            IRoomTypeDAO roomTypeDAO) {
+                            IInvoiceDetailDAO invoiceDetailDAO) {
         this.roomDAO = roomDAO;
         this.bookingService = bookingService;
         this.invoiceDAO = invoiceDAO;
         this.guestDAO = guestDAO;
         this.reservationDetailDAO = reservationDetailDAO;
         this.invoiceDetailDAO = invoiceDetailDAO;
-        this.roomTypeDAO = roomTypeDAO;
     }
 
     @Override

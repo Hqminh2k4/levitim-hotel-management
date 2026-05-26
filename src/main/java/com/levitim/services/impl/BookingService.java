@@ -2516,38 +2516,6 @@ public class BookingService implements IBookingService {
         return total;
     }
 
-    private BigDecimal cancellationRetention(List<ReservationDetail> details) throws SQLException {
-        if (details == null || details.isEmpty()) {
-            return BigDecimal.ZERO;
-        }
-        BigDecimal total = BigDecimal.ZERO;
-        for (ReservationDetail detail : details) {
-            if (detail == null || !"Cancelled".equalsIgnoreCase(detail.getStatusRD())) {
-                continue;
-            }
-            BigDecimal deposit = depositReceiptDAO.sumDepositAmountForDetail(detail.getDetailId());
-            BigDecimal refunded = refundReceiptDAO.sumRefundedForReservationDetail(detail.getDetailId());
-            BigDecimal retained = deposit.subtract(refunded).setScale(2, RoundingMode.HALF_UP);
-            if (retained.compareTo(BigDecimal.ZERO) > 0) {
-                total = total.add(retained);
-            }
-        }
-        return total;
-    }
-
-    private BigDecimal noShowDepositRevenue(List<ReservationDetail> details) throws SQLException {
-        if (details == null || details.isEmpty()) {
-            return BigDecimal.ZERO;
-        }
-        BigDecimal total = BigDecimal.ZERO;
-        for (ReservationDetail detail : details) {
-            if (isNoShowDetail(detail)) {
-                total = total.add(depositReceiptDAO.sumDepositAmountForDetail(detail.getDetailId()));
-            }
-        }
-        return total;
-    }
-
     private BigDecimal hourlyRateForRoomType(String roomTypeId) throws SQLException {
         Map<String, Map<Integer, BigDecimal>> map = roomRateDAO.findCurrentPriceMap();
         BigDecimal p = map.getOrDefault(roomTypeId, Map.of()).get(1);
@@ -2891,35 +2859,6 @@ public class BookingService implements IBookingService {
         return best != null ? new PromotionDiscount(best.getPromoCode(), bestDiscount) : new PromotionDiscount(null, BigDecimal.ZERO);
     }
 
-    private void insertRoomChangeSnapshotLines(String invoiceId, List<RoomChangeRecord> records, Reservation reservation) throws SQLException {
-        if (records == null) {
-            return;
-        }
-        for (RoomChangeRecord record : records) {
-            BigDecimal oldPrice = record.getOldUnitPrice() != null ? record.getOldUnitPrice() : BigDecimal.ZERO;
-            BigDecimal newPrice = record.getNewUnitPrice() != null ? record.getNewUnitPrice() : BigDecimal.ZERO;
-            if (newPrice.compareTo(oldPrice) <= 0) {
-                continue;
-            }
-            invoiceDetailDAO.insertLine(
-                    BookingIds.prefixed("LI"),
-                    invoiceId,
-                    record.getReservationDetailId(),
-                    "RoomChangeCharge",
-                    record.getRecordId(),
-                    "Đổi phòng: giá cũ " + record.getOldRoomId() + " → giá mới " + record.getNewRoomId(),
-                    BigDecimal.ONE,
-                    "Night",
-                    newPrice.subtract(oldPrice),
-                    includedVat(newPrice.subtract(oldPrice), LocalDate.now()),
-                    newPrice.subtract(oldPrice),
-                    record.getCreatedAt() != null ? record.getCreatedAt() : reservation.getExpectedCheckIn(),
-                    reservation.getExpectedCheckOut(),
-                    "Snapshot giá cũ " + oldPrice.setScale(0, RoundingMode.HALF_UP)
-                            + "đ, giá mới " + newPrice.setScale(0, RoundingMode.HALF_UP) + "đ");
-        }
-    }
-
     private record TimeChargeAmount(BigDecimal baseAmount, BigDecimal percent, BigDecimal totalAmount) {
     }
 
@@ -2981,11 +2920,6 @@ public class BookingService implements IBookingService {
             charges.add(new WalkInHourlyLateCharge(detail, lateMinutes, extraHours, hourlyRate, total));
         }
         return charges;
-    }
-
-    private static String formatMoneyPlain(BigDecimal value) {
-        BigDecimal amount = value != null ? value : BigDecimal.ZERO;
-        return String.format("%,.0fđ", amount.setScale(0, RoundingMode.HALF_UP));
     }
 
     private static String safe(String value, String fallback) {

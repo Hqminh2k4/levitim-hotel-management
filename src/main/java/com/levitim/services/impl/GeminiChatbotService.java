@@ -265,7 +265,7 @@ public class GeminiChatbotService {
         }
         StringBuilder answer = new StringBuilder();
         for (JsonNode part : candidates.get(0).path("content").path("parts")) {
-            String text = part.path("text").asText("");
+            String text = textOrEmpty(part.path("text"));
             if (!text.isBlank()) {
                 answer.append(text).append('\n');
             }
@@ -283,11 +283,15 @@ public class GeminiChatbotService {
         }
         try {
             JsonNode root = MAPPER.readTree(body);
-            String message = root.path("error").path("message").asText("");
+            String message = textOrEmpty(root.path("error").path("message"));
             return message.isBlank() ? body : message;
         } catch (Exception ignored) {
             return body.length() > 240 ? body.substring(0, 240) + "..." : body;
         }
+    }
+
+    private static String textOrEmpty(JsonNode node) {
+        return node == null || node.isMissingNode() || node.isNull() ? "" : node.asText();
     }
 
     private String apiKey() {

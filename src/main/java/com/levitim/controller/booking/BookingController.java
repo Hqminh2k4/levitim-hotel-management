@@ -1,7 +1,6 @@
 package com.levitim.controller.booking;
 
 import com.levitim.dto.booking.BookingStayEstimate;
-import com.levitim.dto.booking.BookingStayEstimateLine;
 import com.levitim.dto.booking.DamageSurchargeOrderLine;
 import com.levitim.dto.booking.PendingDepositRowDto;
 import com.levitim.dto.booking.ReservationGuestRoleAssignment;
@@ -26,7 +25,6 @@ import com.levitim.services.interfaces.IBookingService;
 import com.levitim.services.interfaces.IGuestService;
 import com.levitim.utils.ModalUtils;
 import com.levitim.utils.BookingIds;
-import com.levitim.utils.QrCodeUtil;
 import com.levitim.utils.SessionManager;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
@@ -37,16 +35,11 @@ import javafx.fxml.FXML;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonBar;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
-import javafx.scene.control.Dialog;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.Spinner;
-import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextArea;
@@ -57,8 +50,6 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
@@ -68,28 +59,24 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.NumberFormat;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
-import java.util.Objects;
 import java.util.Optional;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
+import java.util.logging.Logger;
 
 public class BookingController {
 
+    private static final Logger LOG = Logger.getLogger(BookingController.class.getName());
+
     @FXML
     private StackPane rootPane;
-    @FXML
-    private StackPane bookingWorkspace;
     @FXML
     private ScrollPane pageBookingCreate;
     @FXML
@@ -169,10 +156,6 @@ public class BookingController {
     @FXML
     private TextField txtSearchRoomNumber;
     @FXML
-    private ComboBox<String> cbRoomType;
-    @FXML
-    private ComboBox<String> cbStatus;
-    @FXML
     private DatePicker datePickerSearch;
     @FXML
     private DatePicker datePickerEndSearch;
@@ -194,10 +177,6 @@ public class BookingController {
     private Tab tabModalPreBooked;
     @FXML
     private Tab tabModalWalkin;
-    @FXML
-    private Label lblBookingHelp;
-    @FXML
-    private Label lblWalkinHelp;
     @FXML
     private TextField txtMaDatPhong;
     @FXML
@@ -228,8 +207,6 @@ public class BookingController {
     private TextField txtWalkinDurationHours;
     @FXML
     private TextField txtWalkinCheckoutDateTime;
-    @FXML
-    private Label lblWalkinTimeHint;
     @FXML
     private FlowPane fpAvailableRooms;
     @FXML
@@ -579,8 +556,6 @@ public class BookingController {
     private final PauseTransition rebuildDebounce = new PauseTransition(Duration.millis(90));
     private final NumberFormat vndFormat = NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN"));
     private static final DateTimeFormatter DTF_DATETIME_UI = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-    private static final DateTimeFormatter DTF_DATE_UI = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    private static final DateTimeFormatter DTF_TIME_UI = DateTimeFormatter.ofPattern("HH:mm");
     /** Phòng đã chọn trong modal đặt phòng (mã phòng). */
     private final List<String> modalSelectedRoomIds = new ArrayList<>();
     private final List<RoomTypeSummaryDto> roomTypeSummariesCache = new ArrayList<>();
@@ -616,7 +591,6 @@ public class BookingController {
     private final List<PendingDepositSplit> pendingDepositSplits = new ArrayList<>();
     private BigDecimal pendingDepositTotal = BigDecimal.ZERO;
     private String pendingDepositReservationId;
-    private boolean pendingDepositFromNewReservation;
     private PendingReservationDraft pendingReservationDraft;
     private boolean depositPaymentBankTransfer = true;
     private boolean depositModeQr = true;
@@ -635,7 +609,7 @@ public class BookingController {
     private long lastConfirmNewBookingNanos;
 
     private void debugBookingAction(String message) {
-        System.out.println("[BookingActionDebug " + LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_TIME) + "] " + message);
+        LOG.fine(() -> "[BookingActionDebug] " + message);
     }
 
     void debugBookingActionFromSection(String message) {
@@ -758,10 +732,7 @@ public class BookingController {
         vndFormat.setMinimumFractionDigits(0);
         if (tabBookingCustomers != null) {
             tabBookingCustomers.getSelectionModel().selectedIndexProperty().addListener((obs, prev, cur) -> {
-                if (cur == null) {
-                    return;
-                }
-                int idx = cur.intValue();
+                int idx = numberToInt(cur, -1);
                 if (idx == 1) {
                     dismissWalkinPopup();
                     Platform.runLater(this::refreshFilteredRowsAndVisuals);
@@ -773,7 +744,7 @@ public class BookingController {
         }
         if (rootPane != null) {
             rootPane.widthProperty().addListener((obs, prev, cur) -> {
-                double w = cur.doubleValue();
+                double w = numberToDouble(cur, 0d);
                 if (w > 1 && Math.abs(w - lastRootPaneWidth) > 2.0) {
                     lastRootPaneWidth = w;
                     scheduleRebuildBookingLikeVisuals();
@@ -858,7 +829,6 @@ public class BookingController {
             });
         }
         bookingFormSectionController.attach(
-                tabCustomerType,
                 btnQuickSelectRooms,
                 btnCloseNewBooking,
                 vboxWalkinTimeInputs,
@@ -984,8 +954,7 @@ public class BookingController {
                 lblSvcTitle,
                 lblSvcBookingRef,
                 lblSvcTotal,
-                vboxServiceItems,
-                btnAddServiceFromBookingDetail);
+                vboxServiceItems);
         stayServiceSectionController.attachStayRooms(
                 txtStaySearch,
                 cbStayRoomType,
@@ -1672,10 +1641,6 @@ public class BookingController {
         return isPendingDepositReservationPreBooked();
     }
 
-    void setPendingDepositFromNewReservationFromSection(boolean value) {
-        pendingDepositFromNewReservation = value;
-    }
-
     void hideDepositReceiptOverlayFromSection() {
         if (overlayReceiptModal != null) {
             overlayReceiptModal.setVisible(false);
@@ -1899,7 +1864,6 @@ public class BookingController {
                 pendingRoomChangeAmountToPay));
         pendingDepositTotal = pendingRoomChangeAmountToPay;
         pendingDepositReservationId = row.getReservationId();
-        pendingDepositFromNewReservation = false;
         prepareRoomChangeReceiptUi(currentStaffIdOrNull());
     }
 
@@ -2120,7 +2084,6 @@ public class BookingController {
         pendingDepositSplits.addAll(buildPendingDepositSplitsForDraft(roomsSnap, est));
         pendingDepositTotal = est.depositRecommended();
         pendingDepositReservationId = reservationId;
-        pendingDepositFromNewReservation = true;
         pendingReservationDraft = new PendingReservationDraft(
                 reservationId,
                 staffId,
@@ -2208,17 +2171,13 @@ public class BookingController {
         return "—";
     }
 
-    private void promptChangeRoom(PendingDepositRowDto row) {
-        roomChangeSectionController.open(row);
-    }
-
     @FXML
-    private void closeRoomChangeModal() {
+    public void closeRoomChangeModal() {
         roomChangeSectionController.close();
     }
 
     @FXML
-    private void confirmRoomChangeModal() {
+    public void confirmRoomChangeModal() {
         roomChangeSectionController.confirm();
     }
 
@@ -2396,15 +2355,6 @@ public class BookingController {
         bookingFormSectionController.syncPrebookDatePickersFromText();
     }
 
-    private LocalDate minPrebookCheckinDate() {
-        return bookingFormSectionController.minPrebookCheckinDate();
-    }
-
-    /** Gọi từ menu Walk-in cũ (nếu có); mở modal mẫu main_mau, tab vãng lai, gợi ý phòng. */
-    private void performWalkInBook(String roomId) {
-        walkinSectionController.performWalkInBook(roomId);
-    }
-
     @FXML
     public void showNewBookingModal(ActionEvent event) {
         bookingWorkspaceSectionController.showNewBookingModal(event);
@@ -2520,7 +2470,6 @@ public class BookingController {
         pendingDepositSplits.clear();
         pendingDepositTotal = BigDecimal.ZERO;
         pendingDepositReservationId = null;
-        pendingDepositFromNewReservation = false;
         pendingReservationDraft = null;
         singleWalkinRoomId = null;
         depositBankTransferConfirmed = false;
@@ -2551,41 +2500,13 @@ public class BookingController {
         bookingDataSectionController.populateReservationFilterCombos();
     }
 
-    private Optional<String> selectedReservationRoomTypeId() {
-        return bookingDataSectionController.selectedReservationRoomTypeId();
-    }
-
-    private String selectedRdStatusFilterOrNull() {
-        return bookingDataSectionController.selectedRdStatusFilterOrNull();
-    }
-
-    private List<PendingDepositRowDto> computeFilteredRows() {
-        return bookingDataSectionController.computeFilteredRows();
-    }
-
-    private boolean rowOverlapsDateRange(PendingDepositRowDto row, LocalDate from, LocalDate to) {
-        return bookingDataSectionController.rowOverlapsDateRange(row, from, to);
-    }
-
-    private boolean reservationToolbarFiltersActive() {
-        return bookingDataSectionController.reservationToolbarFiltersActive();
-    }
-
     private void populateRoomTypeFilterCombo() {
         bookingFormSectionController.populateRoomTypeFilterCombo();
-    }
-
-    private Optional<String> selectedRoomTypeFilterId() {
-        return bookingFormSectionController.selectedRoomTypeFilterId();
     }
 
     @FXML
     public void handleSearchAvailableRooms(ActionEvent event) {
         bookingFormSectionController.handleSearchAvailableRooms(event);
-    }
-
-    private LocalDateTime[] resolveDesiredAvailableRoomWindow() {
-        return bookingFormSectionController.resolveDesiredAvailableRoomWindow();
     }
 
     private boolean roomConflictsWithReservation(String roomId, LocalDateTime desiredStart, LocalDateTime desiredEnd) {
@@ -2600,28 +2521,8 @@ public class BookingController {
         return bookingFormSectionController.hasPendingPrebookForRoomOnDate(roomId, date);
     }
 
-    private static boolean isBlockingReservationStatus(String status) {
-        return BookingFormSectionController.isBlockingReservationStatus(status);
-    }
-
-    private HBox buildSelectableRoomCard(String roomId) {
-        return bookingFormSectionController.buildSelectableRoomCard(roomId);
-    }
-
     private String resolveRoomTypeNameForAvailableCard(String roomId) {
         return bookingFormSectionController.resolveRoomTypeNameForAvailableCard(roomId);
-    }
-
-    private void refreshAvailableRoomTilesHighlight() {
-        bookingFormSectionController.refreshAvailableRoomTilesHighlight();
-    }
-
-    private void updateSelectedRoomCountLabel() {
-        bookingFormSectionController.updateSelectedRoomCountLabel();
-    }
-
-    private void refreshSelectedRoomsPanel() {
-        bookingFormSectionController.refreshSelectedRoomsPanel();
     }
 
     private void populateTodayCheckinFilterCombos() {
@@ -2682,10 +2583,6 @@ public class BookingController {
         return Optional.empty();
     }
 
-    private HBox buildSelectedRoomChip(String roomId) {
-        return bookingFormSectionController.buildSelectedRoomChip(roomId);
-    }
-
     /** Cập nhật “Tóm tắt chi phí dự kiến” qua IBookingService.estimateStayForRooms (main.md B/J; implemented_plan §6). */
     private void refreshModalPriceSummary() {
         bookingFormSectionController.refreshModalPriceSummary();
@@ -2707,10 +2604,6 @@ public class BookingController {
 
     private void reloadData() {
         bookingDataSectionController.reloadData();
-    }
-
-    private void prefetchBookingCaches() {
-        bookingDataSectionController.prefetchBookingCaches();
     }
 
     private void refreshFilteredRowsAndVisuals() {
@@ -2746,14 +2639,6 @@ public class BookingController {
 
     private void rebuildReservationList(List<PendingDepositRowDto> visibleRows) {
         bookingListSectionController.rebuildReservationList(visibleRows);
-    }
-
-    private Node createReservationListCard(String reservationId, List<PendingDepositRowDto> details) {
-        return bookingListSectionController.createReservationListCard(reservationId, details);
-    }
-
-    private String summarizeReservationStatusForCard(List<PendingDepositRowDto> details) {
-        return bookingListSectionController.summarizeReservationStatusForCard(details);
     }
 
     private void rebuildTodayCheckinRooms(List<PendingDepositRowDto> visibleRows) {
@@ -2792,15 +2677,19 @@ public class BookingController {
         return isWalkInRow(row) && Boolean.TRUE.equals(row.getRentalType());
     }
 
-    private void openStayGuestDialog(PendingDepositRowDto row) {
-        stayServiceSectionController.openStayGuestDialog(row);
-    }
-
     private Button actionButton(String text, Runnable action, String styleClass) {
         Button btn = new Button(text);
         btn.getStyleClass().add(styleClass);
         btn.setOnAction(e -> action.run());
         return btn;
+    }
+
+    private static int numberToInt(Number value, int fallback) {
+        return value == null ? fallback : value.intValue();
+    }
+
+    private static double numberToDouble(Number value, double fallback) {
+        return value == null ? fallback : value.doubleValue();
     }
 
     private Label emptyState(String text) {
@@ -2884,10 +2773,6 @@ public class BookingController {
         };
     }
 
-    private void clearWalkinSelection() {
-        walkinSectionController.clearWalkinSelection();
-    }
-
     private boolean safePaymentReady(String reservationId) {
         try {
             return bookingService.isReservationReadyForPayment(reservationId);
@@ -2898,10 +2783,6 @@ public class BookingController {
 
     private void showBookingDetail(PendingDepositRowDto row) {
         bookingListSectionController.showBookingDetail(row);
-    }
-
-    private void showReservationDetailOverlay(String reservationId) {
-        bookingListSectionController.showReservationDetailOverlay(reservationId);
     }
 
     @FXML
@@ -2965,10 +2846,6 @@ public class BookingController {
 
     private String validateSelectedRoomGuestCapacity() {
         return bookingFormSectionController.validateSelectedRoomGuestCapacity();
-    }
-
-    private int maxOccupancyForRoom(String roomId) {
-        return bookingFormSectionController.maxOccupancyForRoom(roomId);
     }
 
     private void persistReservationGuestDetails(String reservationId, String bookingType) throws ServiceException {
@@ -3057,10 +2934,6 @@ public class BookingController {
         return loadedRowsCache.stream()
                 .anyMatch(r -> rid.equalsIgnoreCase(nz(r.getReservationId()))
                         && "PreBooked".equalsIgnoreCase(nz(r.getBookingType())));
-    }
-
-    private void persistPendingReservationDraftBeforeDeposit() {
-        bookingCreationSectionController.persistPendingReservationDraftBeforeDeposit();
     }
 
     private void showCheckoutInvoice(String reservationId) {

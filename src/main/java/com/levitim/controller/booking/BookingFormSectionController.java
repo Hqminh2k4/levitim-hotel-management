@@ -14,7 +14,6 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.DateCell;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
-import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.Region;
@@ -46,7 +45,6 @@ final class BookingFormSectionController {
     private final BookingController owner;
     private final NumberFormat vndFormat = NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN"));
 
-    private TabPane tabCustomerType;
     private Button btnQuickSelectRooms;
     private Button btnCloseNewBooking;
     private VBox vboxWalkinTimeInputs;
@@ -93,8 +91,7 @@ final class BookingFormSectionController {
         this.owner = owner;
     }
 
-    void attach(TabPane tabCustomerType,
-                Button btnQuickSelectRooms,
+    void attach(Button btnQuickSelectRooms,
                 Button btnCloseNewBooking,
                 VBox vboxWalkinTimeInputs,
                 Region boxCheckinDateTime,
@@ -109,7 +106,6 @@ final class BookingFormSectionController {
                 TextField txtWalkinDurationHours,
                 TextField txtWalkinCheckoutDateTime,
                 ComboBox<String> cbxLoaiThue) {
-        this.tabCustomerType = tabCustomerType;
         this.btnQuickSelectRooms = btnQuickSelectRooms;
         this.btnCloseNewBooking = btnCloseNewBooking;
         this.vboxWalkinTimeInputs = vboxWalkinTimeInputs;
@@ -510,8 +506,8 @@ final class BookingFormSectionController {
         if (!owner.isModalWalkinSelectedFromSection() || txtWalkinDurationHours == null) {
             return;
         }
-        int prev = oldIndex != null ? oldIndex.intValue() : -1;
-        int next = newIndex != null ? newIndex.intValue() : cbxLoaiThue.getSelectionModel().getSelectedIndex();
+        int prev = numberToInt(oldIndex, -1);
+        int next = numberToInt(newIndex, cbxLoaiThue.getSelectionModel().getSelectedIndex());
         if (next == 1) {
             String cur = txtWalkinDurationHours.getText() != null ? txtWalkinDurationHours.getText().trim() : "";
             if (prev == 0 || cur.isBlank() || "12".equals(cur)) {
@@ -843,6 +839,10 @@ final class BookingFormSectionController {
         });
         chip.getChildren().addAll(textBox, remove);
         return chip;
+    }
+
+    private static int numberToInt(Number value, int fallback) {
+        return value == null ? fallback : value.intValue();
     }
 
     /** Cập nhật “Tóm tắt chi phí dự kiến” qua IBookingService.estimateStayForRooms (main.md B/J; implemented_plan §6). */

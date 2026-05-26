@@ -94,8 +94,6 @@ public class MainShellController {
     @FXML
     private Label lblClock;
     @FXML
-    private StackPane notificationBell;
-    @FXML
     private Label lblNotificationBadge;
     @FXML
     private VBox chatPanel;
@@ -421,7 +419,7 @@ public class MainShellController {
                 try {
                     MainApp.setRoot(ViewRoutes.LOGIN, "LeViTiM Hotel — Sign in", 1050, 700);
                 } catch (Exception ex) {
-                    ex.printStackTrace();
+                    ModalUtils.showError("Đăng xuất", "Không quay lại được màn hình đăng nhập: " + ex.getMessage());
                 }
             }
         });
@@ -1058,14 +1056,6 @@ public class MainShellController {
         if (c instanceof BookingController bookingController) {
             bookingController.showBookingSection(section);
         }
-    }
-
-    private void showFeaturePlaceholder(String featureTitle) {
-        contentArea.getChildren().clear();
-        Label lbl = new Label("Module \"" + featureTitle + "\" — migration in progress (see docs/gui_migration_target_map.md).");
-        lbl.setStyle("-fx-font-size: 16px; -fx-text-fill: #94a3b8; -fx-padding: 24;");
-        lbl.setWrapText(true);
-        contentArea.getChildren().add(lbl);
     }
 
     private void openHelpDocument() {

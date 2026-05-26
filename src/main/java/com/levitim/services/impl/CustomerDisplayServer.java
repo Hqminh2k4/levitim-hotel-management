@@ -20,11 +20,13 @@ import java.util.Enumeration;
 import java.util.Locale;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.logging.Logger;
 
 public final class CustomerDisplayServer {
 
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm:ss");
     private static final CustomerDisplayServer INSTANCE = new CustomerDisplayServer();
+    private static final Logger LOG = Logger.getLogger(CustomerDisplayServer.class.getName());
 
     private final NumberFormat vndFormat = NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN"));
     private final AtomicLong version = new AtomicLong(1);
@@ -60,7 +62,7 @@ public final class CustomerDisplayServer {
             http.start();
             server = http;
             showIdle();
-            System.out.println("[CustomerDisplay] Listening at " + localUrl());
+            LOG.info(() -> "[CustomerDisplay] Listening at " + localUrl());
         } catch (IOException ex) {
             System.err.println("[CustomerDisplay] Could not start on port " + port + ": " + ex.getMessage());
         }

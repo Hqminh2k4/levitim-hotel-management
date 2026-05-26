@@ -186,12 +186,11 @@ public class LoginLoadingController {
             MainApp.setRoot(ViewRoutes.MAIN_SHELL, "LeViTiM Hotel — Operations", 1366, 768);
             MainApp.maximizePrimaryStage();
         } catch (Exception ex) {
-            ex.printStackTrace();
-            String message = ex.getMessage() == null ? "Cannot open main shell." : ex.getMessage();
+            String message = ex.getMessage() == null ? "Không mở được màn hình chính." : ex.getMessage();
             Platform.runLater(() -> {
                 Alert alert = new Alert(Alert.AlertType.ERROR);
-                alert.setTitle("Load error");
-                alert.setHeaderText("Main shell failed to open");
+                alert.setTitle("Lỗi tải giao diện");
+                alert.setHeaderText("Không mở được màn hình chính");
                 alert.setContentText(message);
                 alert.show();
             });

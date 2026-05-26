@@ -50,8 +50,6 @@ final class StayServiceSectionController {
     private Label bookingRefLabel;
     private Label totalLabel;
     private VBox itemsBox;
-    @SuppressWarnings("unused")
-    private Button addFromDetailButton;
     private PendingDepositRowDto targetRow;
     private PendingDepositRowDto pendingStayGuestRow;
     private TextField staySearch;
@@ -70,14 +68,12 @@ final class StayServiceSectionController {
                 Label titleLabel,
                 Label bookingRefLabel,
                 Label totalLabel,
-                VBox itemsBox,
-                Button addFromDetailButton) {
+                VBox itemsBox) {
         this.overlay = overlay;
         this.titleLabel = titleLabel;
         this.bookingRefLabel = bookingRefLabel;
         this.totalLabel = totalLabel;
         this.itemsBox = itemsBox;
-        this.addFromDetailButton = addFromDetailButton;
     }
 
     void attachStayRooms(TextField staySearch,
@@ -237,7 +233,8 @@ final class StayServiceSectionController {
         }
         List<ServiceOrderLine> lines = new ArrayList<>();
         for (ServiceOrderUiBinding binding : bindings) {
-            int quantity = binding.qtySpinner().getValue() != null ? binding.qtySpinner().getValue() : 0;
+            Integer selectedQuantity = binding.qtySpinner().getValue();
+            int quantity = selectedQuantity != null ? selectedQuantity : 0;
             if (quantity >= 1) {
                 lines.add(new ServiceOrderLine(binding.service().getServiceId(), quantity));
             }
@@ -443,7 +440,8 @@ final class StayServiceSectionController {
         Label lineTotal = new Label("0đ");
         lineTotal.setStyle("-fx-text-fill: #0f172a; -fx-font-weight: bold; -fx-min-width: 96; -fx-alignment: CENTER_RIGHT;");
         Runnable updateLine = () -> {
-            int quantity = quantitySpinner.getValue() != null ? quantitySpinner.getValue() : 0;
+            Integer selectedQuantity = quantitySpinner.getValue();
+            int quantity = selectedQuantity != null ? selectedQuantity : 0;
             BigDecimal lineAmount = unitPrice.multiply(BigDecimal.valueOf(quantity));
             lineTotal.setText(vndFormat.format(lineAmount) + "đ");
             refreshGrandTotal();
@@ -464,7 +462,8 @@ final class StayServiceSectionController {
         }
         BigDecimal sum = BigDecimal.ZERO;
         for (ServiceOrderUiBinding binding : bindings) {
-            int quantity = binding.qtySpinner().getValue() != null ? binding.qtySpinner().getValue() : 0;
+            Integer selectedQuantity = binding.qtySpinner().getValue();
+            int quantity = selectedQuantity != null ? selectedQuantity : 0;
             BigDecimal price = binding.service().getPrice() != null ? binding.service().getPrice() : BigDecimal.ZERO;
             sum = sum.add(price.multiply(BigDecimal.valueOf(quantity)));
         }

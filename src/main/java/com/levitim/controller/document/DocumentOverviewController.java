@@ -300,7 +300,7 @@ public class DocumentOverviewController {
         TableColumn<DocumentReservationLookupRow, String> c7 = new TableColumn<>("NV");
         c7.setCellValueFactory(c -> new SimpleStringProperty(str(c.getValue().staffId())));
         c7.setPrefWidth(90);
-        tableRes.getColumns().setAll(c0, c1, c2, c3, c4, c5, c6, c7);
+        setColumns(tableRes, c0, c1, c2, c3, c4, c5, c6, c7);
         tableRes.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
     }
 
@@ -319,7 +319,7 @@ public class DocumentOverviewController {
         c5.setCellValueFactory(c -> new SimpleStringProperty(str(c.getValue().paymentMethodLabel())));
         TableColumn<DocumentDepositReceiptRow, String> c6 = new TableColumn<>("NV");
         c6.setCellValueFactory(c -> new SimpleStringProperty(str(c.getValue().staffId())));
-        tableDep.getColumns().setAll(c0, c1, c2, c3, c4, c5, c6);
+        setColumns(tableDep, c0, c1, c2, c3, c4, c5, c6);
         tableDep.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
     }
 
@@ -342,7 +342,7 @@ public class DocumentOverviewController {
         c7.setCellValueFactory(c -> new SimpleStringProperty(fmtDt(c.getValue().createdAt())));
         TableColumn<DocumentRoomChangeRow, String> c8 = new TableColumn<>("NV");
         c8.setCellValueFactory(c -> new SimpleStringProperty(str(c.getValue().staffId())));
-        tableChg.getColumns().setAll(c0, c1, c2, c3, c4, c5, c6, c7, c8);
+        setColumns(tableChg, c0, c1, c2, c3, c4, c5, c6, c7, c8);
         tableChg.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
     }
 
@@ -365,7 +365,7 @@ public class DocumentOverviewController {
         c7.setCellValueFactory(c -> new SimpleStringProperty(fmtDt(c.getValue().createdAt())));
         TableColumn<DocumentStayExtensionRow, String> c8 = new TableColumn<>("NV");
         c8.setCellValueFactory(c -> new SimpleStringProperty(str(c.getValue().createdByStaffId())));
-        tableExt.getColumns().setAll(c0, c1, c2, c3, c4, c5, c6, c7, c8);
+        setColumns(tableExt, c0, c1, c2, c3, c4, c5, c6, c7, c8);
         tableExt.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
     }
 
@@ -386,7 +386,7 @@ public class DocumentOverviewController {
         c6.setCellValueFactory(c -> new SimpleStringProperty(str(c.getValue().refundMethodLabel())));
         TableColumn<DocumentRefundReceiptRow, String> c7 = new TableColumn<>("NV");
         c7.setCellValueFactory(c -> new SimpleStringProperty(str(c.getValue().staffId())));
-        tableRef.getColumns().setAll(c0, c1, c2, c3, c4, c5, c6, c7);
+        setColumns(tableRef, c0, c1, c2, c3, c4, c5, c6, c7);
         tableRef.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
     }
 
@@ -413,7 +413,7 @@ public class DocumentOverviewController {
         c9.setCellValueFactory(c -> new SimpleStringProperty(fmtMoney(c.getValue().totalAmount())));
         TableColumn<DocumentSurchargeRow, String> c10 = new TableColumn<>("Ghi chú");
         c10.setCellValueFactory(c -> new SimpleStringProperty(str(c.getValue().remarks())));
-        tableSur.getColumns().setAll(c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10);
+        setColumns(tableSur, c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10);
         tableSur.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
     }
 
@@ -448,7 +448,7 @@ public class DocumentOverviewController {
         TableColumn<DocumentExpenseVoucherRow, String> c9 = new TableColumn<>("Ghi chú duyệt");
         c9.setCellValueFactory(c -> new SimpleStringProperty(str(c.getValue().approvalRemarks())));
         c9.setPrefWidth(220);
-        tableExp.getColumns().setAll(c0, c1, c2, c3, c4, c5, c6, c7, c8, c9);
+        setColumns(tableExp, c0, c1, c2, c3, c4, c5, c6, c7, c8, c9);
         tableExp.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
     }
 
@@ -498,7 +498,7 @@ public class DocumentOverviewController {
         TableColumn<Invoice, String> c14 = new TableColumn<>("Ghi chú");
         c14.setCellValueFactory(c -> new SimpleStringProperty(str(c.getValue().getRemarks())));
         c14.setPrefWidth(220);
-        tableInv.getColumns().setAll(c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14);
+        setColumns(tableInv, c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14);
         tableInv.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
     }
 
@@ -782,7 +782,7 @@ public class DocumentOverviewController {
         TableColumn<InvoiceDetail, String> c6 = detailColumn("Đơn giá", 115, v -> fmtMoney(proratedRoomLine(v) ? v.getTotalAmount() : v.getUnitPrice()));
         TableColumn<InvoiceDetail, String> c7 = detailColumn("Thuế", 95, v -> fmtMoney(v.getTaxAmount()));
         TableColumn<InvoiceDetail, String> c8 = detailColumn("Thành tiền", 125, v -> fmtMoney(v.getTotalAmount()));
-        table.getColumns().setAll(c0, c1, c2, c3, c4, c5, c6, c7, c8);
+        setColumns(table, c0, c1, c2, c3, c4, c5, c6, c7, c8);
 
         GridPane totals = new GridPane();
         totals.setHgap(18);
@@ -835,6 +835,11 @@ public class DocumentOverviewController {
         column.setCellValueFactory(c -> new SimpleStringProperty(mapper.apply(c.getValue())));
         column.setPrefWidth(width);
         return column;
+    }
+
+    @SafeVarargs
+    private static <T> void setColumns(TableView<T> table, TableColumn<T, ?>... columns) {
+        table.getColumns().setAll(columns);
     }
 
     private String detailDescription(InvoiceDetail line) {

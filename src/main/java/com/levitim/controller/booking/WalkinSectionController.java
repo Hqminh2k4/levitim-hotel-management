@@ -4,7 +4,6 @@ import com.levitim.dto.booking.PendingDepositRowDto;
 import com.levitim.services.ServiceException;
 import com.levitim.utils.ModalUtils;
 import javafx.event.ActionEvent;
-import javafx.geometry.Pos;
 import javafx.scene.Cursor;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;

@@ -327,16 +327,6 @@ public class PosInvoicePrintService {
                 line != null && line.note() != null && "Cancelled".equalsIgnoreCase(line.note()));
     }
 
-    private BigDecimal cancellationPenalty(CheckoutInvoiceDraft draft) {
-        if (draft == null || draft.roomBreakdowns() == null) {
-            return BigDecimal.ZERO;
-        }
-        return draft.roomBreakdowns().stream()
-                .filter(this::isCancelledRoom)
-                .map(room -> sum(room.depositReceipts()).multiply(new BigDecimal("0.30")).setScale(0, RoundingMode.HALF_UP))
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-    }
-
     private BigDecimal sum(List<CheckoutInvoiceChargeLine> lines) {
         if (lines == null) {
             return BigDecimal.ZERO;

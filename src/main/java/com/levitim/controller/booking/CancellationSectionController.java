@@ -29,8 +29,6 @@ import java.util.Optional;
 final class CancellationSectionController {
 
     private static final DateTimeFormatter DTF_DATETIME_UI = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-    private static final DateTimeFormatter DTF_DATE_UI = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-
     private final BookingController owner;
     private final NumberFormat vndFormat = NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN"));
 
@@ -246,48 +244,6 @@ final class CancellationSectionController {
         return value == null ? "—" : value.format(DTF_DATETIME_UI);
     }
 
-    private VBox buildCancellationRetentionInvoiceSection(PendingDepositRowDto row, CancellationRefundPreview preview) {
-        if (preview == null || preview.retentionAmount().compareTo(BigDecimal.ZERO) <= 0) {
-            return null;
-        }
-        VBox section = new VBox(14);
-        section.getStyleClass().add("refund-retention-invoice");
-
-        HBox head = new HBox(12);
-        head.setAlignment(Pos.CENTER_LEFT);
-        VBox text = new VBox(3);
-        Label title = refundSectionTitle("HÓA ĐƠN DOANH THU GIỮ CỌC");
-        Label subtitle = new Label("Hóa đơn được lập riêng cho phần tiền cọc không hoàn, không cần phương thức thanh toán.");
-        subtitle.setWrapText(true);
-        subtitle.getStyleClass().add("refund-voucher-muted");
-        text.getChildren().addAll(title, subtitle);
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-        Label amount = new Label(vndFormat.format(preview.retentionAmount()) + "đ");
-        amount.getStyleClass().add("refund-invoice-amount");
-        head.getChildren().addAll(text, spacer, amount);
-
-        HBox infoGrid = new HBox(44);
-        infoGrid.getChildren().addAll(
-                buildRefundInfoColumn("THÔNG TIN PHIẾU ĐẶT",
-                        "Mã phiếu đặt phòng", nz(row.getReservationId()),
-                        "Mã chi tiết đặt phòng", nz(row.getReservationDetailId()),
-                        "Khách đại diện", nz(row.getRepresentativeGuestName()).isBlank() ? "—" : nz(row.getRepresentativeGuestName()),
-                        "Số điện thoại", nz(row.getRepresentativeGuestPhone()).isBlank() ? "—" : nz(row.getRepresentativeGuestPhone())),
-                buildRefundInfoColumn("THÔNG TIN HÓA ĐƠN",
-                        "Lý do", "Hủy phòng, chuyển phần cọc không hoàn thành doanh thu",
-                        "Thời điểm hủy", preview.hoursBeforeCheckIn() + " giờ trước nhận phòng",
-                        "Phòng", owner.displayRoomNameFromSection(row.getRoomId()),
-                        "Loại phòng", owner.resolveRoomTypeNameForAvailableCardFromSection(row.getRoomId()))
-        );
-
-        VBox total = new VBox(0);
-        total.getStyleClass().add("refund-voucher-total-box");
-        total.getChildren().add(refundMoneyRow("Số tiền ghi nhận doanh thu", preview.retentionAmount(), "refund-total-retention"));
-        section.getChildren().addAll(head, infoGrid, total);
-        return section;
-    }
-
     private VBox buildRefundInfoColumn(String title, String... labelValuePairs) {
         VBox column = new VBox(16);
         column.setMinWidth(330);
@@ -310,50 +266,6 @@ final class CancellationSectionController {
         Label label = new Label(text);
         label.getStyleClass().add("refund-voucher-section-title");
         return label;
-    }
-
-    private String refundPolicyToneClass(BigDecimal refundPercent) {
-        BigDecimal percent = refundPercent != null ? refundPercent : BigDecimal.ZERO;
-        if (percent.compareTo(new BigDecimal("100")) >= 0) {
-            return "refund-policy-green";
-        }
-        if (percent.compareTo(new BigDecimal("50")) >= 0) {
-            return "refund-policy-yellow";
-        }
-        return "refund-policy-red";
-    }
-
-    private HBox refundTableRow(boolean header, String room, String roomType, String detailId, String deposit) {
-        HBox row = new HBox(16);
-        row.getStyleClass().add(header ? "refund-voucher-table-header" : "refund-voucher-table-row");
-        row.getChildren().addAll(
-                refundTableCell(room, 1.1, header, Pos.CENTER_LEFT),
-                refundTableCell(roomType, 1.35, header, Pos.CENTER_LEFT),
-                refundTableCell(detailId, 1.15, header, Pos.CENTER_LEFT),
-                refundTableCell(deposit, 1, header, Pos.CENTER_RIGHT)
-        );
-        return row;
-    }
-
-    private Label refundTableCell(String text, double widthFactor, boolean header, Pos alignment) {
-        Label label = new Label(text != null ? text : "");
-        label.setWrapText(true);
-        label.setAlignment(alignment);
-        label.setPrefWidth(170 * widthFactor);
-        label.getStyleClass().add(header ? "refund-voucher-table-head-cell" : "refund-voucher-table-cell");
-        return label;
-    }
-
-    private VBox refundDateBox(LocalDateTime value, String caption) {
-        VBox box = new VBox(6);
-        box.setAlignment(Pos.CENTER);
-        box.getStyleClass().add("refund-date-card");
-        Label date = new Label(value != null ? value.toLocalDate().format(DTF_DATE_UI) : "—");
-        date.getStyleClass().add("refund-date-main");
-        Label cap = new Label(caption);
-        cap.getStyleClass().add("refund-date-caption");
-        box.getChildren().addAll(date, cap);
-        return box;
     }
 
     private HBox refundMoneyRow(String labelText, BigDecimal amount, String styleClass) {

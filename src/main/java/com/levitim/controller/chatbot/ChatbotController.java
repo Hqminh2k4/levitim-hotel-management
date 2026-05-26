@@ -1,9 +1,13 @@
 package com.levitim.controller.chatbot;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.levitim.entities.UserAccount;
 import com.levitim.services.ServiceException;
 import com.levitim.services.impl.GeminiChatbotService;
 import com.levitim.utils.SessionManager;
+
 import javafx.application.Platform;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
@@ -12,14 +16,10 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextFlow;
-
-import java.util.ArrayList;
-import java.util.List;
 
 public class ChatbotController {
 
@@ -84,7 +84,10 @@ public class ChatbotController {
         task.setOnFailed(e -> {
             removeThinkingMessage();
             Throwable ex = task.getException();
-            addBotMessage(ex instanceof ServiceException ? ex.getMessage() : "Không gọi được Gemini API: " + ex.getMessage());
+            String message = ex == null ? "Không gọi được Gemini API."
+                    : ex instanceof ServiceException ? ex.getMessage()
+                    : "Không gọi được Gemini API: " + ex.getMessage();
+            addBotMessage(message);
             setBusy(false);
         });
         Thread t = new Thread(task, "levitim-gemini-chatbot");
@@ -128,7 +131,8 @@ public class ChatbotController {
     }
 
     private void addMessage(String text, boolean user) {
-        if (chatHistoryBox == null) {
+        VBox historyBox = chatHistoryBox;
+        if (historyBox == null) {
             return;
         }
         StackPane bubble = new StackPane(user ? plainTextLabel(text) : markdownText(text));
@@ -136,8 +140,8 @@ public class ChatbotController {
         bubble.setMaxWidth(950);
         HBox row = new HBox(bubble);
         row.setAlignment(user ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
-        chatHistoryBox.getChildren().add(row);
-        Platform.runLater(() -> chatHistoryBox.requestLayout());
+        historyBox.getChildren().add(row);
+        Platform.runLater(historyBox::requestLayout);
     }
 
     private Label plainTextLabel(String text) {

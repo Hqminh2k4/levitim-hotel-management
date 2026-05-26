@@ -43,7 +43,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -385,7 +384,10 @@ public class SurchargeHubController {
         TableColumn<RoomAsset, Number> amount = new TableColumn<>("Số lượng");
         amount.setCellValueFactory(c -> new SimpleIntegerProperty(c.getValue().getAmount() == null ? 0 : c.getValue().getAmount()));
         amount.setPrefWidth(120);
-        table.getColumns().setAll(roomId, roomName, amount);
+        table.getColumns().clear();
+        table.getColumns().add(roomId);
+        table.getColumns().add(roomName);
+        table.getColumns().add(amount);
 
         if (details.isEmpty()) {
             table.setPlaceholder(new Label("Tài sản này chưa được khai báo cho phòng nào."));
@@ -933,20 +935,6 @@ public class SurchargeHubController {
 
     private static String formatDateTime(LocalDateTime value) {
         return value == null ? "" : value.format(DATE_TIME);
-    }
-
-    private static LocalTime parseTimeOpt(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        String s = raw.trim();
-        try {
-            return s.length() == 5 && s.charAt(2) == ':'
-                    ? LocalTime.parse(s + ":00", DateTimeFormatter.ofPattern("HH:mm:ss"))
-                    : LocalTime.parse(s);
-        } catch (DateTimeParseException e) {
-            throw new ServiceException("Giờ không hợp lệ: " + raw);
-        }
     }
 
     private static Integer parseIntOpt(String raw) {
