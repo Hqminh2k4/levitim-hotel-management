@@ -1908,6 +1908,13 @@
     -fx-cursor: hand;
 }
 
+.room-card-selected {
+    -fx-background-color: #eef6ff;
+    -fx-border-color: #2563eb;
+    -fx-border-width: 3px;
+    -fx-effect: dropshadow(three-pass-box, rgba(37,99,235,0.22), 18, 0, 0, 6);
+}
+
 .booking-detail-modal-card {
     -fx-background-color: white;
     -fx-background-radius: 16px;

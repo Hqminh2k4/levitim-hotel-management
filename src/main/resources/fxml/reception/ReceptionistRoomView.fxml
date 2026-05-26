@@ -28,6 +28,9 @@
                 <Label text="Loại phòng" styleClass="sub-text"/>
                 <ComboBox fx:id="cbType" prefWidth="185" styleClass="modern-input"/>
                 <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="lblSelectedRooms" text="Đã chọn: 0" styleClass="sub-text"/>
+                <Button text="Dọn dẹp" onAction="#handleStartCleaningSelected" styleClass="guest-toolbar-btn-slate"/>
+                <Button text="Hoàn thành dọn" onAction="#handleMarkReadySelected" styleClass="guest-toolbar-btn-emerald"/>
             </HBox>
 
             <HBox fx:id="boxLegend" spacing="16" alignment="CENTER_LEFT"/>

@@ -317,6 +317,8 @@
                 <div class="step">Nhấn xem chi tiết.</div>
                 <div class="step">Ghi nhận dịch vụ hoặc phụ thu nếu phát sinh.</div>
             </div>
+            <p>Khi khách trả phòng hoặc đổi phòng trong lúc đang lưu trú, phòng cũ chuyển sang bẩn/chờ dọn. Lễ tân có thể chọn nhiều phòng trong màn Phòng rồi nhấn Dọn dẹp; sau khi dọn xong chọn các phòng đang dọn và nhấn Hoàn thành dọn để phòng trở về trống.</p>
+            <div class="warning">Không đổi thủ công từ bẩn/chờ dọn sang trống. Phòng phải đi qua bước dọn phòng trước khi sẵn sàng bán.</div>
         </section>
 
         <section id="doi-phong">
@@ -324,8 +326,12 @@
             <h3>Đổi trước khi nhận phòng</h3>
             <p>Phòng mới phải trống, hoạt động và có giá không thấp hơn phòng hiện tại. Nếu giá cao hơn, cần thu đủ phần cọc còn thiếu trước khi đổi.</p>
             <h3>Đổi sau khi nhận phòng</h3>
-            <p>Khi khách đang lưu trú, hệ thống lưu thời điểm đổi phòng. Hóa đơn sau này tự tách tiền phòng theo giai đoạn trước và sau khi đổi.</p>
-            <div class="success">Khi tiền phòng đã được chia theo giai đoạn, hóa đơn không cộng thêm dòng chênh lệch đổi phòng riêng.</div>
+            <p>Khi khách đang lưu trú, hệ thống lưu thời điểm đổi phòng, chuyển phòng cũ sang bẩn/chờ dọn và chuyển phòng mới sang đang ở.</p>
+            <ul>
+                <li>Đặt 1 đêm: hóa đơn áp dụng giá phòng mới và ghi chú đổi phòng cũ → mới.</li>
+                <li>Đặt nhiều đêm: hóa đơn tách dòng phòng cũ trước đổi và phòng mới sau đổi, gồm số đêm x đơn giá và khoảng thời gian áp dụng.</li>
+            </ul>
+            <div class="success">Khi tiền phòng đã trình bày theo trước/sau đổi phòng, hóa đơn không cộng thêm dòng chênh lệch đổi phòng riêng.</div>
         </section>
 
         <section id="gia-han">
@@ -347,6 +353,7 @@
                 <div class="step">Xác nhận thanh toán sau khi đã nhận đủ tiền hoặc PayOS báo thành công.</div>
             </div>
             <p>Nếu khách chỉ muốn xem hóa đơn nhưng chưa thanh toán, lễ tân có thể in tạm tính rồi đóng panel. Khi khách quay lại thanh toán, mở lại trả phòng để tạo QR mới và thanh toán theo số tiền hiện tại.</p>
+            <p>Sau khi trả phòng, phòng chuyển sang bẩn/chờ dọn. Phòng chỉ trở về trống sau khi nhân viên hoàn thành dọn phòng.</p>
             <div class="warning">Hóa đơn cuối chỉ được xuất khi tất cả phòng trong phiếu đã trả hoặc đã xử lý vắng mặt.</div>
         </section>
 
@@ -417,7 +424,7 @@
         <section id="qr">
             <h2>17. Màn hình khách, QR, POS và PDF</h2>
             <p>Khi thanh toán chuyển khoản, hệ thống có thể hiển thị QR trên màn hình khách để khách dễ quét. Khi hủy hoặc đóng phiên thanh toán chờ, QR được tắt.</p>
-            <p>Phiếu tạm tính POS dùng khổ 80mm, tiếng Việt thống nhất và ký hiệu tiền `đ`. Hóa đơn PDF sau thanh toán được gửi cho khách đại diện của phiếu đặt phòng.</p>
+            <p>Phiếu tạm tính POS dùng khổ 80mm, tiếng Việt thống nhất và ký hiệu tiền `đ`. Hóa đơn PDF sau thanh toán được gửi cho khách đại diện của phiếu đặt phòng. Phần đổi phòng trên POS/PDF dùng cùng cách hiển thị với hóa đơn tạm tính: đặt 1 đêm hiển thị giá phòng mới kèm ghi chú đổi phòng; đặt nhiều đêm hiển thị dòng trước đổi và sau đổi.</p>
         </section>
 
         <div class="footer">

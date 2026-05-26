@@ -125,6 +125,9 @@ Quy định:
 - Xem chi tiết phòng chỉ hiển thị dữ liệu của chính phòng đó.
 - Dịch vụ tính theo đơn giá x số lượng.
 - Dịch vụ được cộng vào hóa đơn cuối.
+- Khi khách trả phòng hoặc đổi phòng trong thời gian lưu trú, phòng cũ chuyển sang Bẩn/chờ dọn.
+- Người dùng có thể chọn nhiều phòng ở màn Phòng rồi nhấn Dọn dẹp; sau khi dọn xong chọn các phòng đang dọn và nhấn Hoàn thành dọn.
+- Không hướng dẫn người dùng đổi thủ công từ Bẩn/chờ dọn sang Trống.
 
 ## Phụ thu
 
@@ -153,8 +156,11 @@ Quy định:
 - Chỉ đổi khi chi tiết đang Pending hoặc CheckedIn.
 - Phòng mới phải trống, hoạt động và giá không thấp hơn phòng hiện tại.
 - Đổi trước check-in sang phòng giá cao hơn phải thu đủ cọc theo giá mới.
-- Đổi sau check-in lưu thời điểm hiệu lực và hóa đơn tách tiền phòng theo giai đoạn.
-- Khi đã tách tiền theo giai đoạn, không cộng thêm dòng chênh lệch đổi phòng riêng.
+- Đổi trước check-in: phòng cũ về Trống, phòng mới chuyển Giữ chỗ.
+- Đổi sau check-in: phòng cũ chuyển Bẩn/chờ dọn, phòng mới chuyển Đang ở.
+- Nếu khách đặt 1 đêm và đổi trong đêm đó, hóa đơn tính theo giá phòng mới và ghi chú đổi phòng cũ → mới.
+- Nếu khách đặt nhiều hơn 1 đêm, hóa đơn tách dòng phòng cũ trước đổi và phòng mới sau đổi, kèm số đêm x đơn giá và khoảng thời gian áp dụng.
+- Không cộng thêm dòng chênh lệch đổi phòng riêng.
 
 ## Gia hạn
 
@@ -188,6 +194,7 @@ Quy định:
 
 - Hóa đơn cuối chỉ xuất khi tất cả phòng trong phiếu đã CheckedOut hoặc NoShow.
 - Nếu khách chưa thanh toán ngay, đóng panel để hủy QR chờ; khi thanh toán thì mở lại trả phòng để tạo QR mới.
+- Sau khi trả phòng, phòng chuyển Bẩn/chờ dọn và chỉ về Trống sau thao tác Hoàn thành dọn.
 - Tiền cọc NoShow không trừ lại ở hóa đơn cuối.
 - PDF gửi cho khách đại diện của phiếu, không gửi nhầm khách trong đoàn.
 
@@ -317,3 +324,4 @@ Khi hỏi QR trên điện thoại/màn hình khách:
 - POS dùng tiếng Việt và ký hiệu tiền `đ`.
 - Sau thanh toán cuối, hệ thống xuất PDF hóa đơn.
 - PDF được gửi email cho khách đại diện.
+- POS/PDF hiển thị phần đổi phòng giống hóa đơn tạm tính: đặt 1 đêm dùng dòng tiền phòng mới kèm ghi chú đổi phòng; đặt nhiều đêm dùng dòng trước đổi và sau đổi.

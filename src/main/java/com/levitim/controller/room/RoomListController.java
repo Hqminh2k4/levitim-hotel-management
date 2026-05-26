@@ -21,6 +21,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
+import javafx.scene.control.SelectionMode;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.TableColumn;
@@ -48,7 +49,6 @@ public class RoomListController {
 
     private static final String ALL = "Tất cả";
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-    private static final String[] STATUS_CODES = {"Vacant", "Cleaning", "Maintenance"};
     private static final String[] ALL_STATUS_CODES = {"Vacant", "Reserved", "Occupied", "Dirty", "Cleaning", "Maintenance"};
 
     private final IRoomService roomService = new RoomService();
@@ -105,6 +105,7 @@ public class RoomListController {
         colRoomTypeId.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getRoomTypeId()));
         colRoomStatus.setCellValueFactory(c -> new SimpleStringProperty(labelStatus(c.getValue().getStatusRoom())));
         colRoomActive.setCellValueFactory(c -> new SimpleStringProperty(Boolean.TRUE.equals(c.getValue().getIsActive()) ? "Đang kinh doanh" : "Ngừng kinh doanh"));
+        tableRooms.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         tableRooms.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
     }
 
@@ -391,6 +392,46 @@ public class RoomListController {
     }
 
     @FXML
+    public void handleStartCleaningSelected(ActionEvent event) {
+        List<Room> selected = selectedRooms();
+        if (selected.isEmpty()) {
+            ModalUtils.showError("Dọn phòng", "Chọn ít nhất một phòng cần dọn.");
+            return;
+        }
+        int success = 0;
+        List<String> errors = new ArrayList<>();
+        for (Room room : selected) {
+            try {
+                roomService.startRoomCleaning(room.getRoomId());
+                success++;
+            } catch (ServiceException ex) {
+                errors.add(displayRoom(room) + ": " + ex.getMessage());
+            }
+        }
+        afterBatchRoomStatus("Dọn phòng", success, errors);
+    }
+
+    @FXML
+    public void handleMarkReadySelected(ActionEvent event) {
+        List<Room> selected = selectedRooms();
+        if (selected.isEmpty()) {
+            ModalUtils.showError("Dọn phòng", "Chọn ít nhất một phòng đang dọn.");
+            return;
+        }
+        int success = 0;
+        List<String> errors = new ArrayList<>();
+        for (Room room : selected) {
+            try {
+                roomService.markRoomReady(room.getRoomId());
+                success++;
+            } catch (ServiceException ex) {
+                errors.add(displayRoom(room) + ": " + ex.getMessage());
+            }
+        }
+        afterBatchRoomStatus("Dọn phòng", success, errors);
+    }
+
+    @FXML
     public void handleNewRoomType(ActionEvent event) {
         IRoomTypeDAO.RoomTypeRow type = new IRoomTypeDAO.RoomTypeRow("", "", 1, true);
         showRoomTypeDialog(type, true).ifPresent(newType -> saveRoomType(newType, false));
@@ -513,11 +554,10 @@ public class RoomListController {
         }
         cbType.setMaxWidth(Double.MAX_VALUE);
 
-        ComboBox<String> cbStatus = new ComboBox<>(FXCollections.observableArrayList(statusLabelsForEdit(room.getStatusRoom())));
+        ComboBox<String> cbStatus = new ComboBox<>(FXCollections.observableArrayList(statusLabelsForEdit(room.getStatusRoom(), isNew)));
         cbStatus.getSelectionModel().select(labelStatus(room.getStatusRoom()));
         cbStatus.setMaxWidth(Double.MAX_VALUE);
-        boolean locked = isReservedOrOccupied(room.getStatusRoom());
-        cbStatus.setDisable(locked);
+        cbStatus.setDisable(!isNew);
 
         GridPane grid = formGrid();
         grid.add(fieldLabel("Mã phòng"), 0, 0); grid.add(txtId, 1, 0);
@@ -568,7 +608,9 @@ public class RoomListController {
             }
             updated.setRoomName("Phòng " + txtName.getText().trim());
             updated.setRoomTypeId(idFromCombo(cbType.getValue()));
-            if (!locked) updated.setStatusRoom(codeFromLabel(cbStatus.getValue()));
+            if (isNew) {
+                updated.setStatusRoom(codeFromLabel(cbStatus.getValue()));
+            }
             return updated;
         });
         return dialog.showAndWait();
@@ -798,6 +840,24 @@ public class RoomListController {
         }
     }
 
+    private List<Room> selectedRooms() {
+        return new ArrayList<>(tableRooms.getSelectionModel().getSelectedItems());
+    }
+
+    private void afterBatchRoomStatus(String title, int success, List<String> errors) {
+        reloadAll();
+        notifyDashboardChanged();
+        if (errors.isEmpty()) {
+            ModalUtils.showInfo(title, "Đã cập nhật " + success + " phòng.");
+            return;
+        }
+        String detail = String.join("\n", errors.subList(0, Math.min(errors.size(), 5)));
+        if (errors.size() > 5) {
+            detail += "\n...";
+        }
+        ModalUtils.showWarning(null, title, "Đã cập nhật " + success + " phòng, " + errors.size() + " phòng không hợp lệ.", detail, null);
+    }
+
     private String creatingMessage(boolean creating) {
         return creating ? "Đã thêm loại phòng." : "Đã cập nhật loại phòng.";
     }
@@ -884,7 +944,8 @@ public class RoomListController {
             case "Vacant" -> "Trống";
             case "Reserved" -> "Giữ chỗ";
             case "Occupied" -> "Đang ở";
-            case "Dirty", "Cleaning" -> "Chờ dọn";
+            case "Dirty" -> "Bẩn/chờ dọn";
+            case "Cleaning" -> "Đang dọn";
             case "Maintenance" -> "Bảo trì";
             default -> code;
         };
@@ -894,20 +955,30 @@ public class RoomListController {
         if (label == null) return null;
         return switch (label) {
             case "Trống" -> "Vacant";
-            case "Chờ dọn" -> "Cleaning";
+            case "Bẩn/chờ dọn" -> "Dirty";
+            case "Đang dọn" -> "Cleaning";
             case "Bảo trì" -> "Maintenance";
             default -> label;
         };
     }
 
-    private List<String> statusLabelsForEdit(String currentStatus) {
+    private List<String> statusLabelsForEdit(String currentStatus, boolean isNew) {
         List<String> labels = new ArrayList<>();
-        if (isReservedOrOccupied(currentStatus)) {
+        if (isNew) {
+            labels.add(labelStatus("Vacant"));
+        } else {
             labels.add(labelStatus(currentStatus));
-            return labels;
         }
-        for (String code : STATUS_CODES) labels.add(labelStatus(code));
-        return labels.stream().distinct().toList();
+        return labels;
+    }
+
+    private static String displayRoom(Room room) {
+        if (room == null) {
+            return "Phòng";
+        }
+        return room.getRoomName() != null && !room.getRoomName().isBlank()
+                ? room.getRoomName()
+                : room.getRoomId();
     }
 
     private BigDecimal parseMoney(String value) {

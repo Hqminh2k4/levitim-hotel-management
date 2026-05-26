@@ -23,7 +23,12 @@ Tài liệu này tập hợp các quy định nghiệp vụ đang được áp d
 - Phòng trống có trạng thái Vacant.
 - Phòng được đặt trước và giữ chỗ có trạng thái Reserved.
 - Phòng đang có khách lưu trú có trạng thái Occupied.
-- Khi hủy, NoShow hoặc trả phòng xong, phòng được trả về Vacant nếu không còn chi tiết nào giữ trạng thái sử dụng.
+- Khi hủy hoặc NoShow trước khi khách sử dụng phòng, phòng được trả về Vacant nếu không còn chi tiết nào giữ trạng thái sử dụng.
+- Khi khách trả phòng hoặc đổi phòng trong thời gian lưu trú, phòng cũ bắt buộc chuyển Dirty.
+- Dirty chỉ được chuyển sang Cleaning bằng thao tác Dọn dẹp.
+- Cleaning chỉ được chuyển sang Vacant bằng thao tác Hoàn thành dọn hoặc Phòng đã sẵn sàng.
+- Không được đổi trạng thái thủ công từ Dirty sang Vacant.
+- Màn phòng phải hỗ trợ chọn nhiều phòng rồi thực hiện Dọn dẹp hoặc Hoàn thành dọn theo lô.
 - Không được đổi sang phòng không hoạt động hoặc không trống.
 
 ## 4. Quy định đặt phòng trước
@@ -95,19 +100,18 @@ Tài liệu này tập hợp các quy định nghiệp vụ đang được áp d
 - Giá phòng mới không được thấp hơn giá phòng hiện tại.
 - Nếu đổi trước check-in sang phòng giá cao hơn, phải thu đủ cọc theo giá mới trước khi đổi.
 - Khi đổi trước check-in, phòng cũ chuyển Vacant và phòng mới chuyển Reserved.
-- Khi đổi sau check-in, phòng cũ chuyển Vacant và phòng mới chuyển Occupied.
+- Khi đổi sau check-in, phòng cũ chuyển Dirty và phòng mới chuyển Occupied.
 - Mỗi phiếu đổi phòng phải lưu phòng cũ, phòng mới, giá cũ, giá mới, nhân viên, ghi chú, thời điểm tạo và thời điểm hiệu lực `effectiveFrom`.
-- Với đổi phòng sau check-in, hóa đơn tách tiền phòng theo từng giai đoạn dựa trên `effectiveFrom`.
-- Khi đã tách tiền phòng theo tỷ lệ thời gian, không cộng thêm dòng chênh lệch đổi phòng riêng.
+- Với đổi phòng sau check-in, hóa đơn trình bày tiền phòng theo trước đổi và sau đổi dựa trên `effectiveFrom`.
+- Khi đã tách tiền phòng theo phần trước/sau đổi phòng, không cộng thêm dòng chênh lệch đổi phòng riêng.
 
 ## 11. Quy định tính tiền phòng khi đổi phòng sau check-in
 
-- Thời gian lưu trú thực tế lấy từ giờ nhận thực tế đến giờ trả thực tế nếu có; nếu thiếu thì dùng thời gian dự kiến.
-- Tổng lượng tính tiền là số đêm hoặc số giờ của toàn bộ khoảng lưu trú.
-- Mỗi giai đoạn được tính theo tỷ lệ số phút sử dụng trong tổng số phút lưu trú.
-- Tiền giai đoạn = đơn giá giai đoạn x lượng tính tiền theo tỷ lệ.
-- Tổng tiền phòng là tổng các giai đoạn.
-- Nếu có nhiều lần đổi phòng, các mốc `effectiveFrom` được sắp xếp theo thời gian để chia nhiều giai đoạn.
+- Nếu khách đặt 1 đêm và đổi phòng trong thời gian nghỉ của đêm đó, áp dụng giá phòng mới cho toàn bộ tiền phòng của đêm đó; hóa đơn ghi một dòng tiền phòng mới và ghi chú đổi phòng cũ → mới.
+- Nếu khách đặt nhiều hơn 1 đêm, các đêm trước đêm đổi phòng áp dụng giá phòng cũ.
+- Từ đêm khách yêu cầu đổi phòng trở đi, áp dụng giá phòng mới và sinh dòng tiền phòng mới.
+- Hóa đơn phải giữ thời gian đổi phòng/khung thời gian áp dụng để khách hiểu vì sao có dòng trước đổi và sau đổi.
+- Nếu có nhiều lần đổi phòng, các mốc `effectiveFrom` được sắp xếp theo thời gian để chia các phần trước/sau tương ứng.
 
 ## 12. Quy định gia hạn
 
@@ -149,6 +153,7 @@ Tài liệu này tập hợp các quy định nghiệp vụ đang được áp d
 - Với PayOS, nút xác nhận thanh toán chỉ được bật khi có phản hồi thành công.
 - Với tiền mặt, lễ tân xác nhận trực tiếp sau khi nhận đủ tiền.
 - Sau khi thanh toán thành công, hệ thống lưu hóa đơn, cập nhật trạng thái và gửi PDF cho khách đại diện.
+- Sau khi trả phòng, phòng chuyển Dirty; phòng chỉ trở lại Vacant sau thao tác hoàn thành dọn phòng.
 
 ## 17. Quy định tổng tiền hóa đơn đặt trước
 
@@ -208,6 +213,9 @@ Tài liệu này tập hợp các quy định nghiệp vụ đang được áp d
 - Dữ liệu chứng từ hiển thị bằng tiếng Việt.
 - PDF hóa đơn phải dùng font hỗ trợ tiếng Việt.
 - Khi lưu dữ liệu tiếng Việt vào SQL Server, chuỗi Unicode phải được truyền đúng kiểu để không bị biến thành dấu hỏi.
+- Hóa đơn tạm tính, hóa đơn tổng hợp cuối, POS và PDF phải dùng cùng format cho phần đổi phòng.
+- Với đặt 1 đêm có đổi phòng, hóa đơn hiển thị tiền phòng mới và ghi chú đổi phòng cũ → mới.
+- Với đặt nhiều đêm có đổi phòng, hóa đơn hiển thị dòng phòng cũ trước đổi và dòng phòng mới sau đổi, gồm số đêm x đơn giá và khoảng thời gian áp dụng.
 
 ## 23. Quy định email và PDF
 

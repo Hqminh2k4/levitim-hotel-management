@@ -128,6 +128,9 @@ public class RoomService implements IRoomService {
                 }
             }
             if (isNew) {
+                if (!"Vacant".equalsIgnoreCase(st) && !"Maintenance".equalsIgnoreCase(st)) {
+                    throw new ServiceException("Phòng mới chỉ được tạo ở trạng thái Trống hoặc Bảo trì.");
+                }
                 if (room.getRoomId() == null || room.getRoomId().isBlank()) {
                     room.setRoomId(BookingIds.prefixed("RM", 10));
                 }
@@ -136,6 +139,11 @@ public class RoomService implements IRoomService {
                 }
                 roomDAO.insertRoom(room.getRoomId(), room.getRoomName(), room.getRoomTypeId(), st, active);
             } else {
+                Room existing = roomDAO.findByRoomId(roomId)
+                        .orElseThrow(() -> new ServiceException("Không tìm thấy phòng."));
+                if (!sameStatus(existing.getStatusRoom(), st)) {
+                    validateManualRoomStatusChange(existing.getStatusRoom(), st);
+                }
                 int n = roomDAO.updateRoom(room.getRoomId(), room.getRoomName(), room.getRoomTypeId(), st, active);
                 if (n == 0) {
                     throw new ServiceException("Không cập nhật được phòng (có thể sai mã).");
@@ -183,14 +191,99 @@ public class RoomService implements IRoomService {
         if (roomId == null || roomId.isBlank() || statusRoom == null || statusRoom.isBlank()) {
             throw new ServiceException("Thiếu mã phòng hoặc trạng thái.");
         }
+        String target = statusRoom.trim();
         try {
-            int n = roomDAO.updateStatusRoom(roomId.trim(), statusRoom.trim());
+            Room room = roomDAO.findByRoomId(roomId.trim())
+                    .orElseThrow(() -> new ServiceException("Không tìm thấy phòng."));
+            String current = room.getStatusRoom();
+            if ("Cleaning".equalsIgnoreCase(target)) {
+                startRoomCleaning(roomId);
+                return;
+            }
+            if ("Vacant".equalsIgnoreCase(target)) {
+                markRoomReady(roomId);
+                return;
+            }
+            validateManualRoomStatusChange(current, target);
+            int n = roomDAO.updateStatusRoom(room.getRoomId(), "Maintenance");
             if (n == 0) {
                 throw new ServiceException("Không cập nhật được trạng thái phòng.");
             }
         } catch (SQLException e) {
             throw new ServiceException("Lỗi cập nhật trạng thái: " + e.getMessage());
         }
+    }
+
+    @Override
+    public void startRoomCleaning(String roomId) throws ServiceException {
+        if (roomId == null || roomId.isBlank()) {
+            throw new ServiceException("Thiếu mã phòng.");
+        }
+        try {
+            Room room = roomDAO.findByRoomId(roomId.trim())
+                    .orElseThrow(() -> new ServiceException("Không tìm thấy phòng."));
+            if (!"Dirty".equalsIgnoreCase(room.getStatusRoom())) {
+                throw new ServiceException("Chỉ bắt đầu dọn khi phòng đang Bẩn/chờ dọn.");
+            }
+            int n = roomDAO.updateStatusRoom(room.getRoomId(), "Cleaning");
+            if (n == 0) {
+                throw new ServiceException("Không cập nhật được trạng thái phòng.");
+            }
+        } catch (SQLException e) {
+            throw new ServiceException("Lỗi dọn dẹp: " + e.getMessage());
+        }
+    }
+
+    @Override
+    public void markRoomReady(String roomId) throws ServiceException {
+        if (roomId == null || roomId.isBlank()) {
+            throw new ServiceException("Thiếu mã phòng.");
+        }
+        try {
+            Room room = roomDAO.findByRoomId(roomId.trim())
+                    .orElseThrow(() -> new ServiceException("Không tìm thấy phòng."));
+            String current = room.getStatusRoom();
+            if (!"Cleaning".equalsIgnoreCase(current) && !"Maintenance".equalsIgnoreCase(current)) {
+                throw new ServiceException("Chỉ đánh dấu sẵn sàng khi phòng đang dọn hoặc bảo trì.");
+            }
+            int n = roomDAO.updateStatusRoom(room.getRoomId(), "Vacant");
+            if (n == 0) {
+                throw new ServiceException("Không cập nhật được trạng thái phòng.");
+            }
+        } catch (SQLException e) {
+            throw new ServiceException("Lỗi cập nhật phòng sẵn sàng: " + e.getMessage());
+        }
+    }
+
+    private static void validateManualRoomStatusChange(String current, String target) {
+        if (target == null || target.isBlank()) {
+            throw new ServiceException("Trạng thái phòng không hợp lệ.");
+        }
+        if ("Reserved".equalsIgnoreCase(current) || "Occupied".equalsIgnoreCase(current)) {
+            throw new ServiceException("Phòng đang Giữ chỗ hoặc Đang ở không được đổi trạng thái thủ công.");
+        }
+        if ("Dirty".equalsIgnoreCase(target)) {
+            throw new ServiceException("Trạng thái Bẩn/chờ dọn chỉ phát sinh khi khách trả phòng hoặc đổi phòng.");
+        }
+        if ("Cleaning".equalsIgnoreCase(target)) {
+            if (!"Dirty".equalsIgnoreCase(current)) {
+                throw new ServiceException("Chỉ bắt đầu dọn khi phòng đang Bẩn/chờ dọn.");
+            }
+            return;
+        }
+        if ("Vacant".equalsIgnoreCase(target)) {
+            if (!"Cleaning".equalsIgnoreCase(current) && !"Maintenance".equalsIgnoreCase(current)) {
+                throw new ServiceException("Chỉ đánh dấu trống khi phòng đang dọn hoặc bảo trì.");
+            }
+            return;
+        }
+        if (!"Maintenance".equalsIgnoreCase(target)) {
+            throw new ServiceException("Trạng thái phòng không hợp lệ.");
+        }
+    }
+
+    private static boolean sameStatus(String left, String right) {
+        return left == null ? right == null : left.equalsIgnoreCase(right);
     }
 
     @Override

@@ -27,6 +27,10 @@ public interface IRoomService {
 
     void updateRoomStatus(String roomId, String statusRoom) throws ServiceException;
 
+    void startRoomCleaning(String roomId) throws ServiceException;
+
+    void markRoomReady(String roomId) throws ServiceException;
+
     void saveRoomType(String roomTypeId, String typeName, int maxOccupancy, boolean isActive) throws ServiceException;
 
     List<RoomRate> listRoomRates() throws ServiceException;

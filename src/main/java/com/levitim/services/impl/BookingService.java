@@ -1104,7 +1104,7 @@ public class BookingService implements IBookingService {
                     LocalDateTime.now(),
                     staffId.trim());
             reservationDetailDAO.updateRoomAndPrice(detailId, newR, newPrice, null);
-            roomDAO.updateStatusRoom(d.getRoomId(), "Vacant");
+            roomDAO.updateStatusRoom(d.getRoomId(), inStay ? "Dirty" : "Vacant");
             roomDAO.updateStatusRoom(newR, inStay ? "Occupied" : "Reserved");
         } catch (ServiceException e) {
             throw e;

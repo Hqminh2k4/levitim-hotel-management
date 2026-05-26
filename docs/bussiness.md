@@ -94,6 +94,8 @@ Tab Lưu trú và dịch vụ hiển thị các phòng đang lưu trú. Khi xem 
 
 Lễ tân có thể ghi nhận dịch vụ cho phòng đang lưu trú. Dịch vụ được tính theo số lượng, đơn giá hiện hành và được cộng vào hóa đơn khi trả phòng.
 
+Khi khách trả phòng hoặc đổi phòng trong thời gian đang lưu trú, phòng cũ không được chuyển thẳng về trống. Phòng phải chuyển sang trạng thái bẩn/chờ dọn. Lễ tân hoặc nhân viên buồng phòng chọn một hoặc nhiều phòng rồi nhấn Dọn dẹp để chuyển sang đang dọn; sau khi hoàn tất, nhấn Hoàn thành dọn để phòng trở về trống và sẵn sàng bán. Không được đổi thủ công từ bẩn/chờ dọn sang trống nếu chưa qua bước dọn phòng.
+
 ## 10. Phụ thu thời gian và phụ thu tài sản
 
 Phụ thu thời gian áp dụng cho các trường hợp như nhận phòng sớm, trả phòng trễ hoặc các chính sách thời gian khác. Mức phụ thu được xác định từ chính sách phụ thu theo loại phòng, khung giờ hiệu lực và tỷ lệ phần trăm trên cơ sở tính tiền phòng.
@@ -112,12 +114,12 @@ Sau khi đổi, phòng cũ trở về trống, phòng mới chuyển sang giữ 
 
 ### Đổi phòng sau khi nhận phòng
 
-Chi tiết đang lưu trú có thể đổi sang phòng trống khác. Khi đổi, hệ thống lưu thời điểm hiệu lực `effectiveFrom`. Hóa đơn trả phòng dùng thời điểm này để tách tiền phòng thành các giai đoạn:
+Chi tiết đang lưu trú có thể đổi sang phòng trống khác. Khi đổi, hệ thống lưu thời điểm hiệu lực `effectiveFrom`, chuyển phòng cũ sang bẩn/chờ dọn và chuyển phòng mới sang đang sử dụng. Hóa đơn trả phòng dùng thời điểm đổi phòng để trình bày tiền phòng rõ ràng:
 
-- Giai đoạn trước khi đổi: tính theo phòng cũ và giá cũ.
-- Giai đoạn sau khi đổi: tính theo phòng mới và giá mới.
+- Nếu khách đặt 1 đêm và đổi phòng trong đêm đó, tiền phòng áp dụng theo phòng mới; hóa đơn ghi một dòng tiền phòng mới và ghi chú đổi phòng cũ → mới.
+- Nếu khách đặt nhiều hơn 1 đêm, các đêm trước ngày đổi phòng áp dụng giá phòng cũ; từ đêm đổi phòng trở đi áp dụng giá phòng mới.
 
-Số tiền của từng giai đoạn được chia theo tỷ lệ thời gian sử dụng trong tổng thời gian lưu trú. Vì tiền phòng đã được tách theo giai đoạn nên hóa đơn không cộng thêm một dòng chênh lệch đổi phòng riêng.
+Hóa đơn không cộng thêm dòng chênh lệch đổi phòng riêng. Các hóa đơn tạm tính, hóa đơn tổng hợp cuối, POS và PDF giữ cùng cách diễn giải phần đổi phòng để khách dễ hiểu.
 
 ## 12. Gia hạn lưu trú
 
@@ -135,6 +137,7 @@ Sau khi thanh toán thành công:
 
 - Hóa đơn được lưu.
 - Trạng thái phiếu được cập nhật.
+- Phòng đã trả chuyển sang bẩn/chờ dọn và chỉ trở lại trống sau thao tác hoàn thành dọn phòng.
 - PDF hóa đơn được xuất bằng tiếng Việt và gửi email cho khách đại diện.
 - Màn hình khách có thể hiển thị trạng thái thanh toán hoặc QR theo luồng thanh toán.
 
@@ -200,6 +203,8 @@ Nhóm Quản lý khách sạn gồm:
 
 Quản lý có thể thêm, sửa, khóa hoặc ngưng dùng dữ liệu danh mục tùy loại. Khi dữ liệu đã phát sinh chứng từ, hệ thống ưu tiên khóa/ngưng dùng thay vì xóa cứng để không phá vỡ lịch sử.
 
+Riêng trạng thái phòng không được sửa tự do để nhảy thẳng từ bẩn/chờ dọn sang trống. Màn phòng cho phép chọn nhiều phòng cùng lúc rồi dùng nút Dọn dẹp hoặc Hoàn thành dọn. Các thao tác này dùng chung quy tắc trạng thái với màn phòng của lễ tân.
+
 ## 19. Khuyến mãi
 
 Khuyến mãi được dùng để giảm giá tự động khi tổng tiền phòng và dịch vụ thỏa điều kiện. Giảm giá không tính trên tiền cọc, tiền hoàn hoặc khoản giữ cọc NoShow. Khi lập hóa đơn, hệ thống xác định khuyến mãi phù hợp theo thời điểm thanh toán và giá trị hóa đơn.
@@ -237,4 +242,4 @@ Hệ thống có màn hình khách dùng để hiển thị logo khách sạn kh
 
 ## 24. In POS, PDF và email
 
-Hệ thống hỗ trợ in phiếu tạm tính POS khổ 80mm và xuất PDF hóa đơn. Phiếu POS dùng tiếng Việt nhất quán, định dạng tiền bằng `đ`, có nhân viên lập và thời gian lập. PDF hóa đơn dùng font hỗ trợ tiếng Việt để tránh lỗi dấu. Khi thanh toán cuối thành công, hệ thống gửi PDF cho khách đại diện của phiếu đặt phòng.
+Hệ thống hỗ trợ in phiếu tạm tính POS khổ 80mm và xuất PDF hóa đơn. Phiếu POS dùng tiếng Việt nhất quán, định dạng tiền bằng `đ`, có nhân viên lập và thời gian lập. PDF hóa đơn dùng font hỗ trợ tiếng Việt để tránh lỗi dấu. Khi thanh toán cuối thành công, hệ thống gửi PDF cho khách đại diện của phiếu đặt phòng. Phần đổi phòng trên POS/PDF phải hiển thị theo cùng format với hóa đơn tạm tính: phòng cũ trước đổi, phòng mới sau đổi, số đêm x đơn giá và khoảng thời gian áp dụng; trường hợp một đêm chỉ hiển thị tiền phòng mới kèm ghi chú đổi phòng.
