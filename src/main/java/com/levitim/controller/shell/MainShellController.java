@@ -45,6 +45,7 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -53,11 +54,13 @@ import javafx.util.Duration;
 
 import javax.mail.MessagingException;
 import java.awt.Desktop;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -81,6 +84,7 @@ public class MainShellController {
     private Label lblUserName;
     @FXML
     private StackPane overlayPane;
+    private Node changePasswordPanel;
     @FXML
     private VBox sidebar;
     @FXML
@@ -212,10 +216,14 @@ public class MainShellController {
         if (expenseOverlay != null) {
             expenseOverlay.managedProperty().bind(expenseOverlay.visibleProperty());
         }
+        if (overlayPane != null && !overlayPane.getChildren().isEmpty()) {
+            changePasswordPanel = overlayPane.getChildren().get(0);
+        }
         if (chatPanel != null) {
             chatPanel.managedProperty().bind(chatPanel.visibleProperty());
         }
         setupDraggableChatButton();
+        setupSidebarIcons();
 
         UserAccount currentUser = SessionManager.getInstance().getCurrentUser();
         if (currentUser != null) {
@@ -232,6 +240,45 @@ public class MainShellController {
         loadContent(currentUserReceptionist ? ViewRoutes.RECEPTION_DASHBOARD : ViewRoutes.DASHBOARD_HOME);
         // LoginLoadingController already preloads module views before opening main shell.
         // Running a second warmup here reloads the same heavy screens and causes UI jank.
+    }
+
+    private void setupSidebarIcons() {
+        setMenuIcon(btnDashboard, "🏠", "icon-indigo");
+        setMenuIcon(btnReceptionShiftSchedule, "📅", "icon-violet");
+        setMenuIcon(btnReceptionRoom, "🛏", "icon-cyan");
+        setMenuIcon(btnBooking, "📋", "icon-emerald");
+        setMenuIcon(btnBookingCreate, "📝", "icon-emerald");
+        setMenuIcon(btnBookingList, "📑", "icon-indigo");
+        setMenuIcon(btnBookingCheckin, "🔑", "icon-cyan");
+        setMenuIcon(btnBookingCheckout, "↗", "icon-orange");
+        setMenuIcon(btnBookingWalkin, "🚶", "icon-violet");
+        setMenuIcon(btnStayManagement, "🧳", "icon-teal");
+        setMenuIcon(btnStayService, "🛎", "icon-amber");
+        setMenuIcon(btnStayChangeRoom, "⇄", "icon-cyan");
+        setMenuIcon(btnStayExtension, "⏱", "icon-violet");
+        setMenuIcon(btnHotelManagement, "🏨", "icon-blue");
+        setMenuIcon(btnRoom, "🚪", "icon-cyan");
+        setMenuIcon(btnAccount, "🔐", "icon-indigo");
+        setMenuIcon(btnService, "☕", "icon-amber");
+        setMenuIcon(btnSurcharge, "!", "icon-orange");
+        setMenuIcon(btnStaff, "🪪", "icon-teal");
+        setMenuIcon(btnShift, "🕒", "icon-violet");
+        setMenuIcon(btnPromo, "%", "icon-rose");
+        setMenuIcon(btnCustomer, "👥", "icon-rose");
+        setMenuIcon(btnDocument, "🧾", "icon-amber");
+        setMenuIcon(btnExpenseRequest, "$", "icon-orange");
+        setMenuIcon(btnStat, "📊", "icon-lime");
+        setMenuIcon(btnChatbot, "✦", "icon-fuchsia");
+        setMenuIcon(btnHelp, "?", "icon-slate");
+    }
+
+    private void setMenuIcon(Button button, String icon, String colorClass) {
+        if (button == null) {
+            return;
+        }
+        Label badge = new Label(icon);
+        badge.getStyleClass().addAll("menu-icon-badge", colorClass);
+        button.setGraphic(badge);
     }
 
     @FXML
@@ -369,31 +416,11 @@ public class MainShellController {
         MenuItem itemLogout = new MenuItem("Đăng xuất");
 
         itemChangePass.setOnAction(e -> {
-            if (txtOldPass != null) {
-                txtOldPass.clear();
-            }
-            if (txtNewPass != null) {
-                txtNewPass.clear();
-            }
-            if (txtConfirmPass != null) {
-                txtConfirmPass.clear();
-            }
-            overlayPane.setVisible(true);
+            showChangePasswordOverlay();
         });
 
         itemProfile.setOnAction(e -> {
-            if (currentActiveBtn != null) {
-                currentActiveBtn.getStyleClass().remove("active-menu-item");
-            }
-            if (btnAccount != null) {
-                btnAccount.getStyleClass().add("active-menu-item");
-                currentActiveBtn = btnAccount;
-            }
-            loadContent(ViewRoutes.ACCOUNT_LIST);
-            Object c = controllerCache.get(ViewRoutes.ACCOUNT_LIST);
-            if (c instanceof AccountListController a) {
-                a.refresh();
-            }
+            showAccountInfoPanel();
         });
 
         itemLogout.setOnAction(e -> {
@@ -425,6 +452,211 @@ public class MainShellController {
         });
 
         profileMenu.getItems().addAll(itemChangePass, itemProfile, itemLogout);
+    }
+
+    private void showChangePasswordOverlay() {
+        if (txtOldPass != null) {
+            txtOldPass.clear();
+        }
+        if (txtNewPass != null) {
+            txtNewPass.clear();
+        }
+        if (txtConfirmPass != null) {
+            txtConfirmPass.clear();
+        }
+        if (overlayPane != null) {
+            if (changePasswordPanel != null) {
+                overlayPane.getChildren().setAll(changePasswordPanel);
+            }
+            overlayPane.setVisible(true);
+            overlayPane.toFront();
+        }
+    }
+
+    private void showAccountInfoPanel() {
+        UserAccount account = SessionManager.getInstance().getCurrentUser();
+        if (account == null) {
+            ModalUtils.showError("Thông tin tài khoản", "Không tìm thấy tài khoản đang đăng nhập.");
+            return;
+        }
+        Staff staff = null;
+        try {
+            if (account.getStaffId() != null && !account.getStaffId().isBlank()) {
+                staff = adminService.findStaffById(account.getStaffId());
+            }
+        } catch (RuntimeException ignored) {
+            // Hồ sơ nhân viên chỉ là thông tin bổ sung; vẫn hiển thị được thông tin tài khoản.
+        }
+
+        VBox card = new VBox(0);
+        card.setMaxWidth(620);
+        card.setMaxHeight(720);
+        card.setStyle("-fx-background-color: white; -fx-background-radius: 22px; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.24), 28, 0, 0, 10); -fx-border-color: #dbeafe; -fx-border-radius: 22px;");
+
+        HBox header = new HBox(14);
+        header.setAlignment(Pos.CENTER_LEFT);
+        header.setStyle("-fx-padding: 18 24; -fx-background-color: linear-gradient(to right, #2563eb 0%, #0f766e 100%); -fx-background-radius: 22 22 0 0;");
+        Label avatar = new Label(accountInitial(staff, account));
+        avatar.setMinSize(48, 48);
+        avatar.setPrefSize(48, 48);
+        avatar.setAlignment(Pos.CENTER);
+        avatar.setStyle("-fx-background-color: rgba(255,255,255,0.92); -fx-background-radius: 14px; -fx-text-fill: #1d4ed8; -fx-font-size: 19px; -fx-font-weight: 900;");
+        VBox headerText = new VBox(4);
+        Label title = new Label("Thông tin tài khoản");
+        title.setStyle("-fx-text-fill: white; -fx-font-size: 22px; -fx-font-weight: 900;");
+        Label subtitle = new Label(displayName(staff, account));
+        subtitle.setStyle("-fx-text-fill: rgba(255,255,255,0.86); -fx-font-size: 13px; -fx-font-weight: 700;");
+        headerText.getChildren().addAll(title, subtitle);
+        header.getChildren().addAll(avatar, headerText);
+
+        VBox body = new VBox(12);
+        body.setStyle("-fx-padding: 18 24;");
+        Label personalTitle = sectionTitle("Thông tin cá nhân");
+        body.getChildren().add(personalTitle);
+        body.getChildren().add(accountInfoRow("Mã nhân viên", safe(account.getStaffId())));
+        body.getChildren().add(accountInfoRow("Họ tên", staff != null ? safe(staff.getFullName()) : "-"));
+        body.getChildren().add(accountInfoRow("Chức vụ", staff != null ? positionLabel(staff.getStaffPosition()) : positionLabel(account.getRoleName())));
+        body.getChildren().add(accountInfoRow("Giới tính", staff != null ? genderLabel(staff.getGender()) : "-"));
+        body.getChildren().add(accountInfoRow("Ngày sinh", staff != null ? dateLabel(staff.getDateOfBirth()) : "-"));
+        body.getChildren().add(accountInfoRow("Số điện thoại", staff != null ? safe(staff.getPhone()) : "-"));
+        body.getChildren().add(accountInfoRow("Email", staff != null ? safe(staff.getEmail()) : "-"));
+
+        Label accountTitle = sectionTitle("Thông tin đăng nhập");
+        accountTitle.setStyle(accountTitle.getStyle() + "-fx-padding: 8 0 0 0;");
+        body.getChildren().add(accountTitle);
+        body.getChildren().add(accountInfoRow("Mã tài khoản", safe(account.getAccountId())));
+        body.getChildren().add(accountInfoRow("Tên đăng nhập", safe(account.getUsername())));
+        body.getChildren().add(accountInfoRow("Vai trò", positionLabel(account.getRoleName())));
+        body.getChildren().add(passwordInfoRow());
+        body.getChildren().add(accountInfoRow("Trạng thái", Boolean.FALSE.equals(account.getIsActive()) ? "Đã khóa" : "Đang hoạt động"));
+
+        ScrollPane bodyScroll = new ScrollPane(body);
+        bodyScroll.setFitToWidth(true);
+        bodyScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        bodyScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        bodyScroll.setMaxHeight(560);
+        bodyScroll.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-padding: 0;");
+
+        HBox footer = new HBox(12);
+        footer.setAlignment(Pos.CENTER_RIGHT);
+        footer.setStyle("-fx-padding: 14 24 18 24; -fx-background-color: #f8fafc; -fx-background-radius: 0 0 22 22;");
+        Button close = new Button("Đóng");
+        close.getStyleClass().add("secondary-btn");
+        close.setPrefWidth(110);
+        close.setPrefHeight(42);
+        close.setOnAction(e -> closeMainOverlay());
+        footer.getChildren().add(close);
+
+        card.getChildren().addAll(header, bodyScroll, footer);
+        if (overlayPane != null) {
+            overlayPane.getChildren().setAll(card);
+            overlayPane.setVisible(true);
+            overlayPane.toFront();
+        }
+    }
+
+    private Label sectionTitle(String text) {
+        Label label = new Label(text);
+        label.setStyle("-fx-text-fill: #0f172a; -fx-font-size: 14px; -fx-font-weight: 900;");
+        return label;
+    }
+
+    private Node accountInfoRow(String labelText, String valueText) {
+        HBox row = new HBox(14);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setStyle("-fx-padding: 9 12; -fx-background-color: #f8fafc; -fx-background-radius: 10px; -fx-border-color: #e2e8f0; -fx-border-radius: 10px;");
+        Label label = new Label(labelText);
+        label.setMinWidth(132);
+        label.setStyle("-fx-text-fill: #64748b; -fx-font-size: 12px; -fx-font-weight: 800;");
+        Label value = new Label(valueText == null || valueText.isBlank() ? "-" : valueText);
+        value.setWrapText(true);
+        value.setMaxWidth(Double.MAX_VALUE);
+        value.setStyle("-fx-text-fill: #0f172a; -fx-font-size: 13px; -fx-font-weight: 800;");
+        HBox.setHgrow(value, Priority.ALWAYS);
+        row.getChildren().addAll(label, value);
+        return row;
+    }
+
+    private Node passwordInfoRow() {
+        HBox row = new HBox(14);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setStyle("-fx-padding: 8 12; -fx-background-color: #f8fafc; -fx-background-radius: 10px; -fx-border-color: #e2e8f0; -fx-border-radius: 10px;");
+        Label label = new Label("Mật khẩu");
+        label.setMinWidth(132);
+        label.setStyle("-fx-text-fill: #64748b; -fx-font-size: 12px; -fx-font-weight: 800;");
+        Label value = new Label("••••••••");
+        value.setWrapText(true);
+        value.setMaxWidth(Double.MAX_VALUE);
+        value.setStyle("-fx-text-fill: #0f172a; -fx-font-size: 13px; -fx-font-weight: 800;");
+        Button toggle = new Button("👁");
+        toggle.setMinSize(36, 30);
+        toggle.setPrefSize(36, 30);
+        toggle.setStyle("-fx-background-color: #e0f2fe; -fx-background-radius: 9px; -fx-text-fill: #1d4ed8; -fx-font-size: 13px; -fx-font-weight: 900; -fx-padding: 0;");
+        final boolean[] visible = {false};
+        toggle.setOnAction(e -> {
+            visible[0] = !visible[0];
+            String password = SessionManager.getInstance().getCurrentPassword();
+            value.setText(visible[0] ? (password == null || password.isBlank() ? "Không có trong phiên đăng nhập" : password) : "••••••••");
+            toggle.setText(visible[0] ? "Ẩn" : "👁");
+        });
+        HBox.setHgrow(value, Priority.ALWAYS);
+        row.getChildren().addAll(label, value, toggle);
+        return row;
+    }
+
+    private void closeMainOverlay() {
+        if (overlayPane != null) {
+            if (changePasswordPanel != null) {
+                overlayPane.getChildren().setAll(changePasswordPanel);
+            }
+            overlayPane.setVisible(false);
+        }
+    }
+
+    private String accountInitial(Staff staff, UserAccount account) {
+        String name = displayName(staff, account);
+        if (name == null || name.isBlank() || "-".equals(name)) {
+            return "TK";
+        }
+        String[] parts = name.trim().split("\\s+");
+        String last = parts[parts.length - 1];
+        return last.isBlank() ? "TK" : last.substring(0, 1).toUpperCase();
+    }
+
+    private String displayName(Staff staff, UserAccount account) {
+        if (staff != null && staff.getFullName() != null && !staff.getFullName().isBlank()) {
+            return staff.getFullName().trim();
+        }
+        return account != null ? safe(account.getUsername()) : "-";
+    }
+
+    private String dateLabel(LocalDateTime value) {
+        return value == null ? "-" : value.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+    }
+
+    private String genderLabel(Boolean gender) {
+        if (gender == null) {
+            return "-";
+        }
+        return gender ? "Nam" : "Nữ";
+    }
+
+    private String positionLabel(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "-";
+        }
+        String value = raw.trim();
+        if ("ADMIN".equalsIgnoreCase(value) || "Manager".equalsIgnoreCase(value)) {
+            return "Quản lý";
+        }
+        if ("RECEPTIONIST".equalsIgnoreCase(value) || "Receptionist".equalsIgnoreCase(value)) {
+            return "Lễ tân";
+        }
+        return value;
+    }
+
+    private String safe(String value) {
+        return value == null || value.isBlank() ? "-" : value.trim();
     }
 
     private void setupNotificationMenu() {
@@ -485,7 +717,7 @@ public class MainShellController {
 
     @FXML
     public void handleCloseChangePass(ActionEvent event) {
-        overlayPane.setVisible(false);
+        closeMainOverlay();
     }
 
     private void showExpenseRequestOverlay() {
@@ -1060,16 +1292,25 @@ public class MainShellController {
 
     private void openHelpDocument() {
         Path helpPath = Paths.get("docs", "help.html").toAbsolutePath().normalize();
-        if (!Files.exists(helpPath)) {
-            ModalUtils.showError("Trợ giúp", "Không tìm thấy file hướng dẫn: " + helpPath);
-            return;
-        }
         if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
             ModalUtils.showError("Trợ giúp", "Máy hiện tại không hỗ trợ mở trình duyệt tự động.\nFile hướng dẫn: " + helpPath);
             return;
         }
         try {
-            Desktop.getDesktop().browse(helpPath.toUri());
+            if (Files.exists(helpPath)) {
+                Desktop.getDesktop().browse(helpPath.toUri());
+                return;
+            }
+            try (InputStream input = getClass().getResourceAsStream("/docs/help.html")) {
+                if (input == null) {
+                    ModalUtils.showError("Trợ giúp", "Không tìm thấy file hướng dẫn trong thư mục docs hoặc trong app.");
+                    return;
+                }
+                Path tempHelp = Files.createTempFile("levitim-help-", ".html");
+                Files.copy(input, tempHelp, StandardCopyOption.REPLACE_EXISTING);
+                tempHelp.toFile().deleteOnExit();
+                Desktop.getDesktop().browse(tempHelp.toUri());
+            }
         } catch (Exception ex) {
             ModalUtils.showError("Trợ giúp", "Không mở được tài liệu hướng dẫn: " + ex.getMessage());
         }

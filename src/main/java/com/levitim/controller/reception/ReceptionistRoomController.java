@@ -10,7 +10,6 @@ import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.FlowPane;
@@ -20,7 +19,6 @@ import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
 import java.text.NumberFormat;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -38,8 +36,6 @@ public class ReceptionistRoomController {
     private final Set<String> selectedRoomIds = new HashSet<>();
 
     @FXML private TextField txtKeyword;
-    @FXML private DatePicker dpFrom;
-    @FXML private DatePicker dpTo;
     @FXML private ComboBox<String> cbStatus;
     @FXML private ComboBox<String> cbType;
     @FXML private HBox boxLegend;
@@ -49,8 +45,6 @@ public class ReceptionistRoomController {
     @FXML
     public void initialize() {
         vnd.setMaximumFractionDigits(0);
-        dpFrom.setValue(LocalDate.now());
-        dpTo.setValue(LocalDate.now());
         cbStatus.getItems().setAll(ALL, "Trống", "Giữ chỗ", "Đang ở", "Bẩn/chờ dọn", "Đang dọn", "Bảo trì");
         cbStatus.setValue(ALL);
         configureAutoFilter();
@@ -96,8 +90,6 @@ public class ReceptionistRoomController {
 
     private void configureAutoFilter() {
         txtKeyword.textProperty().addListener((obs, old, value) -> renderRooms());
-        dpFrom.valueProperty().addListener((obs, old, value) -> renderRooms());
-        dpTo.valueProperty().addListener((obs, old, value) -> renderRooms());
         cbStatus.valueProperty().addListener((obs, old, value) -> renderRooms());
         cbType.valueProperty().addListener((obs, old, value) -> renderRooms());
     }

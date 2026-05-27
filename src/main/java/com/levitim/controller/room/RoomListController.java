@@ -392,46 +392,6 @@ public class RoomListController {
     }
 
     @FXML
-    public void handleStartCleaningSelected(ActionEvent event) {
-        List<Room> selected = selectedRooms();
-        if (selected.isEmpty()) {
-            ModalUtils.showError("Dọn phòng", "Chọn ít nhất một phòng cần dọn.");
-            return;
-        }
-        int success = 0;
-        List<String> errors = new ArrayList<>();
-        for (Room room : selected) {
-            try {
-                roomService.startRoomCleaning(room.getRoomId());
-                success++;
-            } catch (ServiceException ex) {
-                errors.add(displayRoom(room) + ": " + ex.getMessage());
-            }
-        }
-        afterBatchRoomStatus("Dọn phòng", success, errors);
-    }
-
-    @FXML
-    public void handleMarkReadySelected(ActionEvent event) {
-        List<Room> selected = selectedRooms();
-        if (selected.isEmpty()) {
-            ModalUtils.showError("Dọn phòng", "Chọn ít nhất một phòng đang dọn.");
-            return;
-        }
-        int success = 0;
-        List<String> errors = new ArrayList<>();
-        for (Room room : selected) {
-            try {
-                roomService.markRoomReady(room.getRoomId());
-                success++;
-            } catch (ServiceException ex) {
-                errors.add(displayRoom(room) + ": " + ex.getMessage());
-            }
-        }
-        afterBatchRoomStatus("Dọn phòng", success, errors);
-    }
-
-    @FXML
     public void handleNewRoomType(ActionEvent event) {
         IRoomTypeDAO.RoomTypeRow type = new IRoomTypeDAO.RoomTypeRow("", "", 1, true);
         showRoomTypeDialog(type, true).ifPresent(newType -> saveRoomType(newType, false));
@@ -840,24 +800,6 @@ public class RoomListController {
         }
     }
 
-    private List<Room> selectedRooms() {
-        return new ArrayList<>(tableRooms.getSelectionModel().getSelectedItems());
-    }
-
-    private void afterBatchRoomStatus(String title, int success, List<String> errors) {
-        reloadAll();
-        notifyDashboardChanged();
-        if (errors.isEmpty()) {
-            ModalUtils.showInfo(title, "Đã cập nhật " + success + " phòng.");
-            return;
-        }
-        String detail = String.join("\n", errors.subList(0, Math.min(errors.size(), 5)));
-        if (errors.size() > 5) {
-            detail += "\n...";
-        }
-        ModalUtils.showWarning(null, title, "Đã cập nhật " + success + " phòng, " + errors.size() + " phòng không hợp lệ.", detail, null);
-    }
-
     private String creatingMessage(boolean creating) {
         return creating ? "Đã thêm loại phòng." : "Đã cập nhật loại phòng.";
     }
@@ -970,15 +912,6 @@ public class RoomListController {
             labels.add(labelStatus(currentStatus));
         }
         return labels;
-    }
-
-    private static String displayRoom(Room room) {
-        if (room == null) {
-            return "Phòng";
-        }
-        return room.getRoomName() != null && !room.getRoomName().isBlank()
-                ? room.getRoomName()
-                : room.getRoomId();
     }
 
     private BigDecimal parseMoney(String value) {

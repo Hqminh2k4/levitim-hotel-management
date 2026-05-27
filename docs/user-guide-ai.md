@@ -11,6 +11,7 @@ Tài liệu này là bản rút gọn theo luồng màn hình để Gemini dùng
 - Khi người dùng hỏi một quy trình, trả lời theo các bước thao tác trên giao diện.
 - Khi người dùng hỏi quy định, trả lời quy định trước rồi gợi ý màn hình liên quan.
 - Nếu câu hỏi mơ hồ, hỏi lại đang ở màn hình nào hoặc đang xử lý phiếu/phòng nào.
+- Khi người dùng hỏi thông tin tài khoản, hướng dẫn mở menu hồ sơ ở thanh trên cùng → Thông tin tài khoản. Mật khẩu được che mặc định; nút mắt chỉ hiện mật khẩu đang lưu trong phiên đăng nhập hiện tại, không phải password hash.
 
 ## Menu chính
 
@@ -108,6 +109,8 @@ Quy định quan trọng:
 - Phòng có khách đặt trước lúc 14:00 cùng ngày chỉ cho khách vãng lai thuê đến tối đa 12:00 trưa.
 - Sau 12:00, phòng có đặt trước lúc 14:00 không còn hiện ở nhận phòng nhanh.
 - Phòng trống cả ngày có thể thuê theo giờ hoặc qua đêm.
+- Giờ vào được lấy theo thời điểm xác nhận nhận phòng, không nhập thủ công.
+- Khi chọn nghỉ đêm, ô số giờ nghỉ bị khóa; khi chọn thuê theo giờ mới nhập số giờ nghỉ.
 - Không gia hạn khách vãng lai quá 12:00 nếu phòng có khách đặt trước lúc 14:00.
 
 ## Lưu trú và dịch vụ
@@ -126,7 +129,7 @@ Quy định:
 - Dịch vụ tính theo đơn giá x số lượng.
 - Dịch vụ được cộng vào hóa đơn cuối.
 - Khi khách trả phòng hoặc đổi phòng trong thời gian lưu trú, phòng cũ chuyển sang Bẩn/chờ dọn.
-- Người dùng có thể chọn nhiều phòng ở màn Phòng rồi nhấn Dọn dẹp; sau khi dọn xong chọn các phòng đang dọn và nhấn Hoàn thành dọn.
+- Lễ tân có thể chọn nhiều phòng ở màn Phòng rồi nhấn Dọn dẹp; sau khi dọn xong chọn các phòng đang dọn và nhấn Hoàn thành dọn.
 - Không hướng dẫn người dùng đổi thủ công từ Bẩn/chờ dọn sang Trống.
 
 ## Phụ thu

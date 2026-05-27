@@ -8,6 +8,7 @@ Tài liệu này tập hợp các quy định nghiệp vụ đang được áp d
 - Mật khẩu mới phải có tối thiểu 6 ký tự.
 - Mật khẩu được lưu bằng BCrypt có salt.
 - Dữ liệu tài khoản cũ nếu còn lưu mật khẩu thường sẽ được xác thực theo cơ chế tương thích cũ, sau đó nâng cấp sang BCrypt khi đăng nhập thành công.
+- Người dùng có thể xem panel Thông tin tài khoản từ menu hồ sơ. Mật khẩu phải được che mặc định; nút mắt chỉ được hiện mật khẩu đang lưu trong phiên đăng nhập hiện tại, không hiển thị password hash.
 - Nhân viên chưa có tài khoản đang hoạt động không được phân công ca và không được nhận chuyển giao ca.
 - Một nhân viên chỉ được gắn với một tài khoản trong danh sách tài khoản.
 
@@ -28,7 +29,8 @@ Tài liệu này tập hợp các quy định nghiệp vụ đang được áp d
 - Dirty chỉ được chuyển sang Cleaning bằng thao tác Dọn dẹp.
 - Cleaning chỉ được chuyển sang Vacant bằng thao tác Hoàn thành dọn hoặc Phòng đã sẵn sàng.
 - Không được đổi trạng thái thủ công từ Dirty sang Vacant.
-- Màn phòng phải hỗ trợ chọn nhiều phòng rồi thực hiện Dọn dẹp hoặc Hoàn thành dọn theo lô.
+- Màn phòng vận hành của lễ tân phải hỗ trợ chọn nhiều phòng rồi thực hiện Dọn dẹp hoặc Hoàn thành dọn theo lô.
+- Màn quản lý phòng của admin không dùng để thực hiện dọn phòng hàng loạt; admin không được bỏ qua quy trình Dirty → Cleaning → Vacant.
 - Không được đổi sang phòng không hoạt động hoặc không trống.
 
 ## 4. Quy định đặt phòng trước
@@ -69,6 +71,8 @@ Tài liệu này tập hợp các quy định nghiệp vụ đang được áp d
 - Nếu phòng có khách đặt trước lúc 14:00 cùng ngày, từ 0:00 đến trước 12:00 phòng có thể hiện để nhận khách vãng lai theo giờ.
 - Với phòng đã có khách đặt trước 14:00 cùng ngày, giờ trả dự kiến của khách vãng lai không được vượt quá 12:00 trưa cùng ngày.
 - Sau 12:00 trưa, phòng đã có khách đặt trước 14:00 cùng ngày không hiển thị ở tab nhận phòng nhanh.
+- Giờ vào của nhận phòng nhanh không nhập tay; hệ thống lấy thời điểm thực tế khi xác nhận nhận phòng.
+- Khi chọn nghỉ đêm, ô số giờ nghỉ phải bị vô hiệu hóa; khi thuê theo giờ mới cho nhập số giờ nghỉ.
 - Khách vãng lai không được gia hạn quá 12:00 nếu phòng có khách đặt trước 14:00 cùng ngày.
 - Nếu khách muốn ở thêm nhưng phòng bị chặn bởi đặt trước, khách phải trả phòng và thanh toán phòng cũ, sau đó nhận phòng mới nếu còn phòng hợp lệ.
 - Không cho tạo lưu trú vãng lai mâu thuẫn với khách đang lưu trú ở phòng khác.

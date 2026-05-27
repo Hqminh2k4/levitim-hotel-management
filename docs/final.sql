@@ -27994,6 +27994,68 @@ BEGIN CATCH
 END CATCH;
 GO
 
+-- ====================================================================
+-- BUSINESS UNIQUENESS CONSTRAINTS
+-- Add natural/business-key uniqueness after seed and cleansing so the
+-- sample data remains easy to load while the final database is protected
+-- from duplicate master data and duplicate operational line references.
+-- ====================================================================
+ALTER TABLE RoomType
+ADD CONSTRAINT UQ_RoomType_TypeName UNIQUE (typeName);
+GO
+
+ALTER TABLE Room
+ADD CONSTRAINT UQ_Room_RoomName UNIQUE (roomName);
+GO
+
+ALTER TABLE RoomRate
+ADD CONSTRAINT UQ_RoomRate_TypeRentalValidFrom UNIQUE (roomTypeId, rentalType, validFrom);
+GO
+
+ALTER TABLE ExtraService
+ADD CONSTRAINT UQ_ExtraService_ServiceName UNIQUE (serviceName);
+GO
+
+ALTER TABLE UserAccount
+ADD CONSTRAINT UQ_UserAccount_Staff UNIQUE (staffId);
+GO
+
+ALTER TABLE SurchargePolicy
+ADD CONSTRAINT UQ_SurchargePolicy_TypeCategoryValidFrom UNIQUE (roomTypeId, surchargeType, validFrom);
+GO
+
+ALTER TABLE ReservationDetail
+ADD CONSTRAINT UQ_ReservationDetail_ReservationRoom UNIQUE (reservationId, roomId);
+GO
+
+ALTER TABLE GuestDetail
+ADD CONSTRAINT UQ_GuestDetail_ReservationDetailGuest UNIQUE (reservationId, detailId, guestId);
+GO
+
+ALTER TABLE TimeSurchargeDetail
+ADD CONSTRAINT UQ_TimeSurchargeDetail_SourcePolicyWindow UNIQUE (surchargeId, policyId, surchargeCategory, startTime, endTime);
+GO
+
+ALTER TABLE DamageSurchargeDetail
+ADD CONSTRAINT UQ_DamageSurchargeDetail_SourceAsset UNIQUE (surchargeId, assetId);
+GO
+
+ALTER TABLE RoomChangeRecord
+ADD CONSTRAINT UQ_RoomChangeRecord_DetailEffectiveFrom UNIQUE (reservationDetailId, effectiveFrom);
+GO
+
+ALTER TABLE RoomChangeRecord
+ADD CONSTRAINT CK_RoomChangeRecord_DifferentRooms CHECK (oldRoomId <> newRoomId);
+GO
+
+ALTER TABLE RefundReceipt
+ADD CONSTRAINT UQ_RefundReceipt_DepositReceipt UNIQUE (receiptId);
+GO
+
+ALTER TABLE InvoiceDetail
+ADD CONSTRAINT UQ_InvoiceDetail_SourceLine UNIQUE (invoiceId, lineType, referenceId);
+GO
+
 -- Business data quality checks: all result counts should be 0.
 SELECT 'DirtyReservationsStillExist' AS checkName, COUNT(*) AS issueCount
 FROM Reservation r
@@ -28029,7 +28091,43 @@ WHERE gd.detailId IS NULL
        FROM ReservationDetail rd
        WHERE rd.detailId = gd.detailId
          AND rd.reservationId = gd.reservationId
-   );
+   )
+UNION ALL
+SELECT 'DuplicateBusinessKeys', COUNT(*)
+FROM (
+    SELECT 'RoomType_TypeName' AS checkName
+    FROM RoomType
+    GROUP BY typeName
+    HAVING COUNT(*) > 1
+
+    UNION ALL
+    SELECT 'Room_RoomName'
+    FROM Room
+    GROUP BY roomName
+    HAVING COUNT(*) > 1
+
+    UNION ALL
+    SELECT 'ExtraService_ServiceName'
+    FROM ExtraService
+    GROUP BY serviceName
+    HAVING COUNT(*) > 1
+
+    UNION ALL
+    SELECT 'ReservationDetail_ReservationRoom'
+    FROM ReservationDetail
+    GROUP BY reservationId, roomId
+    HAVING COUNT(*) > 1
+
+    UNION ALL
+    SELECT 'InvoiceDetail_SourceLine'
+    FROM InvoiceDetail
+    GROUP BY invoiceId, lineType, referenceId
+    HAVING COUNT(*) > 1
+) duplicateChecks
+UNION ALL
+SELECT 'RoomChangeSameOldNewRoom', COUNT(*)
+FROM RoomChangeRecord
+WHERE oldRoomId = newRoomId;
 GO
 
 

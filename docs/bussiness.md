@@ -6,6 +6,8 @@ Tài liệu này mô tả các quy trình nghiệp vụ đang được ứng d�
 
 Người dùng đăng nhập bằng tài khoản đã được cấp trong hệ thống. Tài khoản phải đang hoạt động thì mới được phép vào ứng dụng. Mật khẩu tài khoản được lưu bằng BCrypt; dữ liệu cũ dạng mật khẩu thường nếu còn tồn tại sẽ được nâng cấp sang BCrypt sau khi đăng nhập thành công.
 
+Trong thanh trên cùng, người dùng có thể mở menu hồ sơ và chọn Thông tin tài khoản để xem thông tin cá nhân cùng thông tin đăng nhập của chính mình. Mật khẩu mặc định được che bằng dấu chấm; người dùng có thể bấm nút mắt để xem mật khẩu đang được giữ trong phiên đăng nhập hiện tại, nếu phiên còn lưu.
+
 Sau khi đăng nhập, hệ thống nhận diện vai trò và vị trí nhân viên để hiển thị menu phù hợp:
 
 - Quản lý hoặc admin: xem tổng quan quản lý, quản lý khách sạn, chứng từ, yêu cầu chi tiền, thống kê, tài khoản, nhân viên, ca làm.
@@ -87,6 +89,8 @@ Hệ thống hiển thị phòng trống trong ngày theo quy tắc:
 - Sau 12:00, phòng đã có khách đặt trước lúc 14:00 sẽ không còn xuất hiện ở tab nhận phòng nhanh.
 
 Khách đang lưu trú ở phòng khác không được nhận phòng nhanh thêm nếu nghiệp vụ đó tạo ra trùng lưu trú không hợp lệ.
+
+Với nhận phòng nhanh, giờ vào không cho nhập thủ công. Hệ thống lấy giờ thực tế tại thời điểm lễ tân xác nhận nhận phòng. Nếu chọn nghỉ đêm, ô số giờ nghỉ bị vô hiệu hóa vì giờ trả được tính theo chính sách qua đêm; nếu chọn thuê theo giờ, lễ tân mới nhập số giờ nghỉ.
 
 ## 9. Lưu trú và dịch vụ
 
@@ -203,7 +207,7 @@ Nhóm Quản lý khách sạn gồm:
 
 Quản lý có thể thêm, sửa, khóa hoặc ngưng dùng dữ liệu danh mục tùy loại. Khi dữ liệu đã phát sinh chứng từ, hệ thống ưu tiên khóa/ngưng dùng thay vì xóa cứng để không phá vỡ lịch sử.
 
-Riêng trạng thái phòng không được sửa tự do để nhảy thẳng từ bẩn/chờ dọn sang trống. Màn phòng cho phép chọn nhiều phòng cùng lúc rồi dùng nút Dọn dẹp hoặc Hoàn thành dọn. Các thao tác này dùng chung quy tắc trạng thái với màn phòng của lễ tân.
+Riêng trạng thái phòng không được sửa tự do để nhảy thẳng từ bẩn/chờ dọn sang trống. Màn phòng vận hành của lễ tân cho phép chọn nhiều phòng cùng lúc rồi dùng nút Dọn dẹp hoặc Hoàn thành dọn. Màn quản lý phòng của admin tập trung vào danh mục/phòng và không thay thế luồng dọn phòng vận hành.
 
 ## 19. Khuyến mãi
 

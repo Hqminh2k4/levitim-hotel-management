@@ -18,15 +18,11 @@
 
         <VBox spacing="10" styleClass="chart-card">
             <HBox alignment="CENTER_LEFT" spacing="10" styleClass="filter-toolbar">
-                <TextField fx:id="txtKeyword" promptText="Mã phòng / tên phòng" prefWidth="210" styleClass="modern-filter-input"/>
-                <Label text="Từ" styleClass="sub-text"/>
-                <DatePicker fx:id="dpFrom" prefWidth="150" styleClass="modern-input"/>
-                <Label text="Đến" styleClass="sub-text"/>
-                <DatePicker fx:id="dpTo" prefWidth="150" styleClass="modern-input"/>
+                <TextField fx:id="txtKeyword" promptText="Mã phòng / tên phòng" prefWidth="175" styleClass="modern-filter-input"/>
                 <Label text="Trạng thái" styleClass="sub-text"/>
-                <ComboBox fx:id="cbStatus" prefWidth="145" styleClass="modern-input"/>
+                <ComboBox fx:id="cbStatus" prefWidth="175" styleClass="modern-input"/>
                 <Label text="Loại phòng" styleClass="sub-text"/>
-                <ComboBox fx:id="cbType" prefWidth="185" styleClass="modern-input"/>
+                <ComboBox fx:id="cbType" prefWidth="250" styleClass="modern-input"/>
                 <Region HBox.hgrow="ALWAYS"/>
                 <Label fx:id="lblSelectedRooms" text="Đã chọn: 0" styleClass="sub-text"/>
                 <Button text="Dọn dẹp" onAction="#handleStartCleaningSelected" styleClass="guest-toolbar-btn-slate"/>

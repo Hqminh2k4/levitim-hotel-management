@@ -89,7 +89,7 @@
                         <Button fx:id="btnStat" onAction="#handleNav" text="Thống kê" styleClass="menu-item"
                                 maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="15"/>
                         <Label text="Khác" styleClass="menu-subtitle"/>
-                        <Button fx:id="btnChatbot" onAction="#handleNav" text="Chatbot" styleClass="menu-item"
+                        <Button fx:id="btnChatbot" onAction="#handleNav" text="Trợ lý ảo" styleClass="menu-item"
                                 maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="15"/>
                         <Button fx:id="btnHelp" onAction="#handleNav" text="Trợ giúp" styleClass="menu-item"
                                 maxWidth="Infinity" alignment="CENTER_LEFT" graphicTextGap="15"/>

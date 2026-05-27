@@ -202,8 +202,6 @@ public class BookingController {
     @FXML
     private DatePicker dpWalkinDate;
     @FXML
-    private TextField txtWalkinCheckinHour;
-    @FXML
     private TextField txtWalkinDurationHours;
     @FXML
     private TextField txtWalkinCheckoutDateTime;
@@ -840,7 +838,6 @@ public class BookingController {
                 dpWalkinDate,
                 txtCheckinTime,
                 txtCheckoutTime,
-                txtWalkinCheckinHour,
                 txtWalkinDurationHours,
                 txtWalkinCheckoutDateTime,
                 cbxLoaiThue);
@@ -928,12 +925,6 @@ public class BookingController {
         }
         if (dpWalkinDate != null) {
             dpWalkinDate.valueProperty().addListener((o, a, b) -> recalcWalkinCheckoutPreview());
-        }
-        if (txtWalkinCheckinHour != null) {
-            txtWalkinCheckinHour.textProperty().addListener((o, a, b) -> {
-                recalcWalkinCheckoutPreview();
-                refreshModalPriceSummary();
-            });
         }
         if (txtWalkinDurationHours != null) {
             txtWalkinDurationHours.textProperty().addListener((o, a, b) -> {

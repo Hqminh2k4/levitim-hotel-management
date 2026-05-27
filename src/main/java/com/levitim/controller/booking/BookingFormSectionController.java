@@ -56,7 +56,6 @@ final class BookingFormSectionController {
     private DatePicker dpWalkinDate;
     private TextField txtCheckinTime;
     private TextField txtCheckoutTime;
-    private TextField txtWalkinCheckinHour;
     private TextField txtWalkinDurationHours;
     private TextField txtWalkinCheckoutDateTime;
     private ComboBox<String> cbxLoaiThue;
@@ -102,7 +101,6 @@ final class BookingFormSectionController {
                 DatePicker dpWalkinDate,
                 TextField txtCheckinTime,
                 TextField txtCheckoutTime,
-                TextField txtWalkinCheckinHour,
                 TextField txtWalkinDurationHours,
                 TextField txtWalkinCheckoutDateTime,
                 ComboBox<String> cbxLoaiThue) {
@@ -117,7 +115,6 @@ final class BookingFormSectionController {
         this.dpWalkinDate = dpWalkinDate;
         this.txtCheckinTime = txtCheckinTime;
         this.txtCheckoutTime = txtCheckoutTime;
-        this.txtWalkinCheckinHour = txtWalkinCheckinHour;
         this.txtWalkinDurationHours = txtWalkinDurationHours;
         this.txtWalkinCheckoutDateTime = txtWalkinCheckoutDateTime;
         this.cbxLoaiThue = cbxLoaiThue;
@@ -231,9 +228,6 @@ final class BookingFormSectionController {
                     ? LocalDate.now().plusDays(1)
                     : LocalDate.now();
             dpWalkinDate.setValue(defaultWalkinDate);
-        }
-        if (txtWalkinCheckinHour != null) {
-            txtWalkinCheckinHour.setText(LocalTime.now().truncatedTo(ChronoUnit.MINUTES).format(DateTimeFormatter.ofPattern("HH:mm")));
         }
         if (txtWalkinDurationHours != null) {
             txtWalkinDurationHours.setText(isWalkinHourlySelected() ? "2" : "12");
@@ -372,7 +366,7 @@ final class BookingFormSectionController {
         if (walkinTab) {
             LocalDate d = dpWalkinDate != null && dpWalkinDate.getValue() != null
                     ? dpWalkinDate.getValue() : LocalDate.now();
-            LocalTime tIn = parseFlexibleTime(txtWalkinCheckinHour != null ? txtWalkinCheckinHour.getText() : "14:00", LocalTime.of(14, 0));
+            LocalTime tIn = currentWalkinCheckinTime();
             boolean hourly = isWalkinHourlySelected();
             LocalDateTime in = LocalDateTime.of(d, tIn);
             if (!hourly) {
@@ -507,15 +501,23 @@ final class BookingFormSectionController {
             return;
         }
         int prev = numberToInt(oldIndex, -1);
-        int next = numberToInt(newIndex, cbxLoaiThue.getSelectionModel().getSelectedIndex());
-        if (next == 1) {
+        boolean hourly = isWalkinHourlySelected();
+        if (hourly) {
             String cur = txtWalkinDurationHours.getText() != null ? txtWalkinDurationHours.getText().trim() : "";
             if (prev == 0 || cur.isBlank() || "12".equals(cur)) {
                 txtWalkinDurationHours.setText("2");
             }
-        } else if (next == 0 && prev == 1) {
+        } else if (prev == 1) {
             txtWalkinDurationHours.setText("12");
+        } else {
+            String cur = txtWalkinDurationHours.getText() != null ? txtWalkinDurationHours.getText().trim() : "";
+            if (cur.isBlank() || "2".equals(cur)) {
+                txtWalkinDurationHours.setText("12");
+            }
         }
+        txtWalkinDurationHours.setDisable(!hourly);
+        txtWalkinDurationHours.setEditable(hourly);
+        txtWalkinDurationHours.setFocusTraversable(hourly);
     }
 
     boolean isWalkinHourlySelected() {
@@ -533,7 +535,7 @@ final class BookingFormSectionController {
         try {
             LocalDate d = dpWalkinDate != null && dpWalkinDate.getValue() != null
                     ? dpWalkinDate.getValue() : LocalDate.now();
-            LocalTime tIn = parseFlexibleTime(txtWalkinCheckinHour != null ? txtWalkinCheckinHour.getText() : "14:00", LocalTime.of(14, 0));
+            LocalTime tIn = currentWalkinCheckinTime();
             if (!isWalkinHourlySelected()) {
                 LocalDate outDate = tIn.isBefore(LocalTime.NOON) ? d : d.plusDays(1);
                 LocalDateTime out = LocalDateTime.of(outDate, LocalTime.NOON);
@@ -565,6 +567,10 @@ final class BookingFormSectionController {
             txtWalkinCheckoutDateTime.setText("—");
         }
         owner.refreshModalPriceSummaryFromSection();
+    }
+
+    private LocalTime currentWalkinCheckinTime() {
+        return LocalTime.now().truncatedTo(ChronoUnit.MINUTES);
     }
 
     void populateRoomTypeFilterCombo() {
@@ -993,24 +999,6 @@ final class BookingFormSectionController {
                 .findFirst()
                 .map(RoomTypeSummaryDto::getMaxOccupancy)
                 .orElse(1);
-    }
-
-    private static LocalTime parseFlexibleTime(String raw, LocalTime fallback) {
-        if (raw == null || raw.isBlank()) {
-            return fallback;
-        }
-        String s = raw.trim();
-        try {
-            if (s.length() <= 5 && s.contains(":")) {
-                String[] p = s.split(":");
-                int h = Integer.parseInt(p[0].trim());
-                int m = p.length > 1 ? Integer.parseInt(p[1].trim()) : 0;
-                return LocalTime.of(h, m);
-            }
-            return LocalTime.parse(s);
-        } catch (Exception e) {
-            return fallback;
-        }
     }
 
     private static String nz(String s) {

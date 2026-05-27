@@ -8,6 +8,7 @@ import com.levitim.config.EnvReader;
 import com.levitim.services.ServiceException;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -133,52 +134,82 @@ public class GeminiChatbotService {
     }
 
     private String loadKnowledgeBase() throws IOException {
-        List<Path> docs = new ArrayList<>();
-        addIfExists(docs, Path.of("docs", "bussiness.md"));
-        addIfExists(docs, Path.of("docs", "bussinessRule.md"));
-        addIfExists(docs, Path.of("docs", "user-guide-ai.md"));
-        Path helpDir = Path.of("docs", "ai-help");
-        if (Files.isDirectory(helpDir)) {
-            try (var stream = Files.list(helpDir)) {
-                stream.filter(p -> p.getFileName().toString().toLowerCase().endsWith(".md"))
-                        .sorted(Comparator.comparing(p -> p.getFileName().toString()))
-                        .forEach(docs::add);
-            }
+        List<KnowledgeDoc> docs = loadWorkspaceKnowledgeDocs();
+        if (docs.isEmpty()) {
+            docs = loadClasspathKnowledgeDocs();
         }
         if (docs.isEmpty()) {
             return "Chưa có tài liệu nội bộ. Trả lời ở mức hướng dẫn chung và nhắc người dùng kiểm tra quy trình.";
         }
         StringBuilder sb = new StringBuilder();
         int budget = 28000;
-        for (Path doc : docs) {
+        for (KnowledgeDoc doc : docs) {
             if (budget <= 0) {
                 break;
             }
-            String text = Files.readString(doc, StandardCharsets.UTF_8);
-            int perFileBudget = perFileBudget(doc);
+            String text = doc.content();
+            int perFileBudget = perFileBudget(doc.name());
             if (text.length() > perFileBudget) {
                 text = text.substring(0, perFileBudget) + "\n\n[Nội dung tài liệu còn tiếp, đã rút gọn để giữ prompt gọn.]";
             }
             if (text.length() > budget) {
                 text = text.substring(0, budget) + "\n\n[Nội dung tài liệu còn tiếp, đã rút gọn để giữ prompt gọn.]";
             }
-            sb.append("\n--- ").append(doc).append(" ---\n").append(text).append('\n');
+            sb.append("\n--- ").append(doc.name()).append(" ---\n").append(text).append('\n');
             budget -= text.length();
         }
         return sb.toString();
     }
 
-    private void addIfExists(List<Path> docs, Path path) {
+    private List<KnowledgeDoc> loadWorkspaceKnowledgeDocs() throws IOException {
+        List<KnowledgeDoc> docs = new ArrayList<>();
+        addWorkspaceDocIfExists(docs, Path.of("docs", "bussiness.md"));
+        addWorkspaceDocIfExists(docs, Path.of("docs", "bussinessRule.md"));
+        addWorkspaceDocIfExists(docs, Path.of("docs", "user-guide-ai.md"));
+        Path helpDir = Path.of("docs", "ai-help");
+        if (Files.isDirectory(helpDir)) {
+            try (var stream = Files.list(helpDir)) {
+                stream.filter(p -> p.getFileName().toString().toLowerCase().endsWith(".md"))
+                        .sorted(Comparator.comparing(p -> p.getFileName().toString()))
+                        .forEach(path -> {
+                            try {
+                                addWorkspaceDocIfExists(docs, path);
+                            } catch (IOException e) {
+                                throw new IllegalStateException(e);
+                            }
+                        });
+            }
+        }
+        return docs;
+    }
+
+    private List<KnowledgeDoc> loadClasspathKnowledgeDocs() throws IOException {
+        List<KnowledgeDoc> docs = new ArrayList<>();
+        addClasspathDocIfExists(docs, "docs/bussiness.md");
+        addClasspathDocIfExists(docs, "docs/bussinessRule.md");
+        addClasspathDocIfExists(docs, "docs/user-guide-ai.md");
+        return docs;
+    }
+
+    private void addWorkspaceDocIfExists(List<KnowledgeDoc> docs, Path path) throws IOException {
         if (path != null && Files.exists(path)) {
-            docs.add(path);
+            docs.add(new KnowledgeDoc(path.toString(), Files.readString(path, StandardCharsets.UTF_8)));
         }
     }
 
-    private int perFileBudget(Path doc) {
-        if (doc == null || doc.getFileName() == null) {
+    private void addClasspathDocIfExists(List<KnowledgeDoc> docs, String resourcePath) throws IOException {
+        try (InputStream input = GeminiChatbotService.class.getClassLoader().getResourceAsStream(resourcePath)) {
+            if (input != null) {
+                docs.add(new KnowledgeDoc(resourcePath, new String(input.readAllBytes(), StandardCharsets.UTF_8)));
+            }
+        }
+    }
+
+    private int perFileBudget(String docName) {
+        if (docName == null || docName.isBlank()) {
             return 6000;
         }
-        String name = doc.getFileName().toString();
+        String name = Path.of(docName).getFileName().toString();
         if ("user-guide-ai.md".equalsIgnoreCase(name)) {
             return 12000;
         }
@@ -189,6 +220,9 @@ public class GeminiChatbotService {
             return 7000;
         }
         return 5000;
+    }
+
+    private record KnowledgeDoc(String name, String content) {
     }
 
     private boolean isClearlyOutOfScope(String question) {

@@ -28,8 +28,6 @@
                                 <Button text="Thêm phòng" onAction="#handleNewRoom" styleClass="guest-toolbar-btn-emerald" style="-fx-padding: 8 14;"/>
                                 <Button text="Sửa" onAction="#handleEditRoom" styleClass="guest-toolbar-btn-slate"/>
                                 <Button text="Khóa/Mở" onAction="#handleToggleRoomActive" styleClass="guest-toolbar-btn-slate"/>
-                                <Button text="Dọn dẹp" onAction="#handleStartCleaningSelected" styleClass="guest-toolbar-btn-slate"/>
-                                <Button text="Hoàn thành dọn" onAction="#handleMarkReadySelected" styleClass="guest-toolbar-btn-emerald" style="-fx-padding: 8 14;"/>
                                 <Region HBox.hgrow="ALWAYS"/>
                             </HBox>
                             <TableView fx:id="tableRooms" VBox.vgrow="ALWAYS" minHeight="420" styleClass="guest-master-table">
