@@ -76,6 +76,7 @@ final class BookingGuestSectionController {
             addModalGuestRow(modalGuestRows.isEmpty(), best);
             ensureExactlyOneRepresentative();
             refreshLeaderGuestForReceipt();
+            owner.updateModalGuestCountFromSection();
             if (statusLabel != null) {
                 statusLabel.setText("Đã thêm khách: " + nz(best.getFullName()));
             }
@@ -91,6 +92,7 @@ final class BookingGuestSectionController {
         if (rowsBox != null) {
             rowsBox.getChildren().clear();
         }
+        owner.updateModalGuestCountFromSection();
     }
 
     int guestCount() {
@@ -118,6 +120,13 @@ final class BookingGuestSectionController {
             if (r.tfPhone.getText() == null || r.tfPhone.getText().isBlank()) {
                 return "Thiếu SĐT trên một dòng khách — cập nhật hồ sơ khách trước.";
             }
+        }
+        ModalGuestRow representative = modalGuestRows.stream()
+                .filter(r -> r.chkRep.isSelected())
+                .findFirst()
+                .orElse(null);
+        if (representative == null || representativeEmail(representative).isBlank()) {
+            return "Khách đại diện phải có email trong hồ sơ để gửi QR cọc/chứng từ.";
         }
         return null;
     }
@@ -199,6 +208,7 @@ final class BookingGuestSectionController {
         }
         ensureExactlyOneRepresentative();
         refreshLeaderGuestForReceipt();
+        owner.updateModalGuestCountFromSection();
         if (statusLabel != null) {
             statusLabel.setText(added > 0
                     ? "Đã thêm " + added + " khách từ danh sách."
@@ -282,6 +292,20 @@ final class BookingGuestSectionController {
         guest.setEmail(null);
         guest.setNationality(row.tfNat.getText() != null && !row.tfNat.getText().isBlank() ? row.tfNat.getText().trim() : "Việt Nam");
         return guest;
+    }
+
+    private String representativeEmail(ModalGuestRow row) {
+        if (row == null || row.guestId == null || row.guestId.isBlank()) {
+            return "";
+        }
+        try {
+            return owner.findGuestByIdFromSection(row.guestId)
+                    .map(Guest::getEmail)
+                    .map(String::trim)
+                    .orElse("");
+        } catch (ServiceException ignored) {
+            return "";
+        }
     }
 
     private final class ModalGuestRow {
@@ -373,6 +397,8 @@ final class BookingGuestSectionController {
                     suppressLeaderCascade = false;
                 }
             }
+            refreshLeaderGuestForReceipt();
+            owner.updateModalGuestCountFromSection();
         }
     }
 

@@ -621,7 +621,7 @@ public final class GuestExcelTemplateUtil {
     }
 
     private static String validateEmail(String email) {
-        return PersonalInfoValidator.validateOptionalEmail(email);
+        return PersonalInfoValidator.validateRequiredEmail(email);
     }
 
     private static String strictGenderFeedback(String raw) {

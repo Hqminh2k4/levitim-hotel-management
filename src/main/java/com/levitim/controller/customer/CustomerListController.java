@@ -699,7 +699,7 @@ public class CustomerListController {
                 txtPassport != null ? txtPassport.getText() : null
         ));
         g.setPhone(txtPhone != null ? txtPhone.getText() : null);
-        g.setEmail(txtEmail != null && !txtEmail.getText().isBlank() ? txtEmail.getText() : null);
+        g.setEmail(txtEmail != null ? txtEmail.getText() : null);
         g.setGuestAddress(txtAddress != null && !txtAddress.getText().isBlank() ? txtAddress.getText() : null);
         String nat = txtNationality != null ? txtNationality.getText() : null;
         g.setNationality(nat != null && !nat.isBlank() ? nat.trim() : "Vietnam");

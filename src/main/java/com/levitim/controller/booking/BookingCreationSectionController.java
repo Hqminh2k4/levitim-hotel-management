@@ -20,15 +20,13 @@ import java.util.Map;
 final class BookingCreationSectionController {
 
     private final BookingController owner;
-    private TextField adultsField;
     private TextField noteField;
 
     BookingCreationSectionController(BookingController owner) {
         this.owner = owner;
     }
 
-    void attach(TextField adultsField, TextField noteField) {
-        this.adultsField = adultsField;
+    void attach(TextField noteField) {
         this.noteField = noteField;
     }
 
@@ -72,14 +70,7 @@ final class BookingCreationSectionController {
             ModalUtils.showError("Thời gian", "Ngày giờ nhận/trả không hợp lệ. Ngày nhận phải từ ngày mai trở đi, ngày trả phải sau ngày nhận (định dạng dd/MM/yyyy HH:mm).");
             return;
         }
-        int adults = 2;
-        try {
-            if (adultsField != null && !adultsField.getText().isBlank()) {
-                adults = Math.max(1, Integer.parseInt(adultsField.getText().trim()));
-            }
-        } catch (NumberFormatException ignored) {
-            adults = 2;
-        }
+        int adults = Math.max(1, owner.bookingGuestCountFromSection());
         String remarks = noteField != null ? noteField.getText() : null;
         int children = owner.parseModalChildrenCountFromSection();
         String guestErr = owner.validateGuestRowsForBookingFromSection();

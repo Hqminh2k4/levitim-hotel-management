@@ -1,5 +1,18 @@
 package com.levitim.controller.booking;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.text.NumberFormat;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Locale;
+
+import javax.mail.MessagingException;
+
 import com.levitim.config.TransferDisplayConfig;
 import com.levitim.dto.booking.BookingStayEstimate;
 import com.levitim.dto.booking.BookingStayEstimateLine;
@@ -10,10 +23,15 @@ import com.levitim.entities.UserAccount;
 import com.levitim.services.ServiceException;
 import com.levitim.services.impl.CustomerDisplayServer;
 import com.levitim.services.impl.LocalNotificationServer;
+import com.levitim.services.impl.PayOsPaymentService;
 import com.levitim.utils.BookingIds;
+import com.levitim.utils.EmailUtils;
 import com.levitim.utils.ModalUtils;
-import com.levitim.utils.SessionManager;
 import com.levitim.utils.QrCodeUtil;
+import com.levitim.utils.SessionManager;
+
+import javafx.animation.PauseTransition;
+import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -24,15 +42,7 @@ import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
-
-import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.text.NumberFormat;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
-import java.util.List;
-import java.util.Locale;
+import javafx.util.Duration;
 
 final class DepositReceiptSectionController {
 
@@ -83,11 +93,17 @@ final class DepositReceiptSectionController {
     private Label depositChangeLabel;
     private Label paymentStatusLabel;
     private Button confirmButton;
+    private Button emailQrButton;
+    private Button transferButton;
+    private Button cashButton;
+    private Button cancelButton;
     private ImageView qrImageView;
     private VBox transferPane;
     private VBox cashPane;
     private HBox qrPane;
     private VBox manualPane;
+    private PauseTransition depositPayOsPoller;
+    private boolean depositPayOsPollInFlight;
 
     DepositReceiptSectionController(BookingController owner) {
         this.owner = owner;
@@ -136,6 +152,10 @@ final class DepositReceiptSectionController {
                 Label depositChangeLabel,
                 Label paymentStatusLabel,
                 Button confirmButton,
+                Button emailQrButton,
+                Button transferButton,
+                Button cashButton,
+                Button cancelButton,
                 ImageView qrImageView,
                 VBox transferPane,
                 VBox cashPane,
@@ -182,6 +202,10 @@ final class DepositReceiptSectionController {
         this.depositChangeLabel = depositChangeLabel;
         this.paymentStatusLabel = paymentStatusLabel;
         this.confirmButton = confirmButton;
+        this.emailQrButton = emailQrButton;
+        this.transferButton = transferButton;
+        this.cashButton = cashButton;
+        this.cancelButton = cancelButton;
         this.qrImageView = qrImageView;
         this.transferPane = transferPane;
         this.cashPane = cashPane;
@@ -219,7 +243,7 @@ final class DepositReceiptSectionController {
 
         setText(bannerCodeLabel, "Phiếu thu cọc");
         setText(bannerSubLabel, "Ngày lập: " + now.format(DTF_DATETIME_UI));
-        setText(waitStatusLabel, "Chờ thanh toán cọc (50%)");
+        setReceiptStatusPending("Chờ thanh toán cọc (50%)");
         if (receiptIdLabel != null) {
             receiptIdLabel.setStyle("-fx-font-size: 14px;");
             setText(receiptIdLabel, "— (phiếu thu tổng chỉ hiển thị trên GUI)");
@@ -249,7 +273,7 @@ final class DepositReceiptSectionController {
         setValue(checkinDateLabel, in.toLocalDate().format(DTF_DATE_UI));
         setValue(checkoutDateLabel, out.toLocalDate().format(DTF_DATE_UI));
         setValue(nightsLabel, est.unitCount() + " " + est.unitLabelVi());
-        setValue(guestsLabel, adults + " người lớn" + (children > 0 ? ", " + children + " trẻ em" : ""));
+        setValue(guestsLabel, adults + " khách");
         setText(roomChargeDescLabel, roomCount > 1 ? "Tiền phòng (" + roomCount + " phòng)" : "Tiền phòng");
         if (totalRowBox != null) {
             totalRowBox.setVisible(true);
@@ -291,6 +315,11 @@ final class DepositReceiptSectionController {
         if (confirmButton != null) {
             confirmButton.setText("✓ Xác nhận đã thanh toán");
         }
+        if (emailQrButton != null) {
+            emailQrButton.setDisable(false);
+            emailQrButton.setText("Gửi QR qua email");
+        }
+        setDepositActionsLocked(false);
     }
 
     List<BookingController.PendingDepositSplit> buildPendingDepositSplitsForDraft(List<String> roomIds, BookingStayEstimate est) {
@@ -542,6 +571,11 @@ final class DepositReceiptSectionController {
     }
 
     void selectDepositTransfer(ActionEvent event) {
+        if (owner.isDepositBankTransferConfirmedFromSection()) {
+            ModalUtils.showWarning(owner.ownerWindowFromSection(), "Thu cọc", "Không thể đổi phương thức",
+                    "Tiền đã vào hệ thống, vui lòng xác nhận thanh toán cọc.", null);
+            return;
+        }
         owner.setDepositPaymentBankTransferFromSection(true);
         owner.setDepositBankTransferConfirmedFromSection(false);
         applyDepositPaneVisibility();
@@ -554,8 +588,14 @@ final class DepositReceiptSectionController {
     }
 
     void selectDepositCash(ActionEvent event) {
+        if (owner.isDepositBankTransferConfirmedFromSection()) {
+            ModalUtils.showWarning(owner.ownerWindowFromSection(), "Thu cọc", "Không thể đổi sang tiền mặt",
+                    "Tiền đã vào hệ thống, vui lòng xác nhận thanh toán cọc.", null);
+            return;
+        }
         owner.setDepositPaymentBankTransferFromSection(false);
         owner.setDepositBankTransferConfirmedFromSection(false);
+        cancelActiveDepositPayOsSession("Khách chọn thanh toán tiền mặt");
         CustomerDisplayServer.getInstance().showIdle();
         if (cashReceivedField != null
                 && (cashReceivedField.getText() == null || cashReceivedField.getText().isBlank())
@@ -642,6 +682,11 @@ final class DepositReceiptSectionController {
             manualPane.setVisible(manual);
             manualPane.setManaged(manual);
         }
+        if (emailQrButton != null) {
+            boolean emailVisible = bankTransfer && qrMode;
+            emailQrButton.setVisible(emailVisible);
+            emailQrButton.setManaged(emailVisible);
+        }
     }
 
     void refreshDepositTransferQr() {
@@ -650,19 +695,25 @@ final class DepositReceiptSectionController {
         }
         BigDecimal total = owner.pendingDepositTotalFromSection();
         String reservationId = owner.pendingDepositReservationIdFromSection();
-        String payload = QrCodeUtil.buildVietQrPayload(
-                TransferDisplayConfig.bankBin(),
-                TransferDisplayConfig.accountNumber(),
-                total,
-                "COC " + nz(reservationId)
-        );
-        if (payload == null || payload.isBlank()) {
-            payload = String.format(
-                    "LeViTiM|COC|%s|%sVND",
-                    nz(reservationId),
-                    total != null ? total.toPlainString() : "0");
+        String payload;
+        try {
+            payload = ensureDepositPayOsPayload();
+        } catch (ServiceException ex) {
+            qrImageView.setImage(null);
+            if (paymentStatusLabel != null) {
+                paymentStatusLabel.setText(ex.getMessage());
+                paymentStatusLabel.setStyle("-fx-text-fill: #ef4444; -fx-font-weight: bold; -fx-font-size: 13px;");
+            }
+            if (emailQrButton != null) {
+                emailQrButton.setDisable(true);
+            }
+            return;
         }
         qrImageView.setImage(QrCodeUtil.toFxImage(payload, 110));
+        if (emailQrButton != null) {
+            emailQrButton.setDisable(false);
+        }
+        startDepositPayOsPolling();
         if (owner.isDepositPaymentBankTransferFromSection() && owner.isDepositModeQrFromSection()) {
             CustomerDisplayServer.getInstance().showPayment(
                     "Thanh toán cọc",
@@ -671,6 +722,168 @@ final class DepositReceiptSectionController {
                     "Phiếu đặt phòng " + nz(reservationId),
                     payload);
         }
+    }
+
+    void sendDepositQrEmail(ActionEvent event) {
+        if (emailQrButton == null) {
+            return;
+        }
+        String email = labelValue(emailLabel);
+        if (email.isBlank() || "—".equals(email)) {
+            ModalUtils.showError("Gửi QR cọc", "Khách đại diện chưa có email trong hồ sơ.");
+            return;
+        }
+        BigDecimal total = owner.pendingDepositTotalFromSection();
+        if (total == null || total.compareTo(BigDecimal.ZERO) <= 0) {
+            ModalUtils.showError("Gửi QR cọc", "Không có số tiền cọc hợp lệ để gửi QR.");
+            return;
+        }
+        String reservationId = owner.pendingDepositReservationIdFromSection();
+        String payload;
+        try {
+            payload = ensureDepositPayOsPayload();
+        } catch (ServiceException ex) {
+            ModalUtils.showError("Gửi QR cọc", ex.getMessage());
+            return;
+        }
+        byte[] png = QrCodeUtil.toPngBytes(payload, 360);
+        if (png.length == 0) {
+            ModalUtils.showError("Gửi QR cọc", "Không tạo được ảnh QR thanh toán.");
+            return;
+        }
+        emailQrButton.setDisable(true);
+        emailQrButton.setText("Đang gửi...");
+        Thread worker = new Thread(() -> {
+            Path qrFile = null;
+            try {
+                qrFile = Files.createTempFile("levitim-deposit-qr-", ".png");
+                Files.write(qrFile, png);
+                EmailUtils.sendEmailWithAttachment(
+                        email,
+                        "QR thanh toán cọc đặt phòng " + nz(reservationId),
+                        buildDepositQrEmailBody(reservationId, total),
+                        qrFile,
+                        "LeViTiM_QR_Coc_" + safeFilePart(reservationId) + ".png"
+                );
+                Platform.runLater(() -> {
+                    emailQrButton.setDisable(false);
+                    emailQrButton.setText("Gửi QR qua email");
+                    ModalUtils.showInfo("Gửi QR cọc", "Đã gửi QR thanh toán cọc tới " + email + ".");
+                });
+            } catch (MessagingException | java.io.IOException ex) {
+                String detail = ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName();
+                Platform.runLater(() -> {
+                    emailQrButton.setDisable(false);
+                    emailQrButton.setText("Gửi QR qua email");
+                    ModalUtils.showError("Gửi QR cọc", "Không gửi được email: " + detail);
+                });
+            } finally {
+                if (qrFile != null) {
+                    try {
+                        Files.deleteIfExists(qrFile);
+                    } catch (java.io.IOException ignored) {
+                    }
+                }
+            }
+        }, "deposit-qr-email-sender");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private String ensureDepositPayOsPayload() {
+        PayOsPaymentService.PaymentSession session = owner.ensureDepositPayOsSessionFromSection();
+        if (session.qrCode() == null || session.qrCode().isBlank()) {
+            throw new ServiceException("PayOS chưa trả về mã QR thanh toán.");
+        }
+        return session.qrCode();
+    }
+
+    private void startDepositPayOsPolling() {
+        if (!owner.isDepositPaymentBankTransferFromSection()
+                || !owner.isDepositModeQrFromSection()
+                || owner.isDepositBankTransferConfirmedFromSection()) {
+            return;
+        }
+        if (depositPayOsPoller == null) {
+            depositPayOsPoller = new PauseTransition(Duration.seconds(3));
+            depositPayOsPoller.setOnFinished(event -> pollDepositPayOsStatus());
+        }
+        if (depositPayOsPoller.getStatus() != javafx.animation.Animation.Status.RUNNING) {
+            depositPayOsPoller.playFromStart();
+        }
+    }
+
+    private void stopDepositPayOsPolling() {
+        if (depositPayOsPoller != null) {
+            depositPayOsPoller.stop();
+        }
+        depositPayOsPollInFlight = false;
+    }
+
+    private void pollDepositPayOsStatus() {
+        if (depositPayOsPollInFlight
+                || !owner.isDepositPaymentBankTransferFromSection()
+                || !owner.isDepositModeQrFromSection()
+                || owner.isDepositBankTransferConfirmedFromSection()
+                || owner.pendingDepositPayOsSessionFromSection() == null) {
+            return;
+        }
+        depositPayOsPollInFlight = true;
+        Thread worker = new Thread(() -> {
+            String status = "";
+            ServiceException error = null;
+            try {
+                status = owner.depositPayOsStatusFromSection();
+            } catch (ServiceException ex) {
+                error = ex;
+            }
+            String statusResult = status;
+            ServiceException errorResult = error;
+            Platform.runLater(() -> {
+                depositPayOsPollInFlight = false;
+                if (errorResult != null) {
+                    if (paymentStatusLabel != null) {
+                        paymentStatusLabel.setText("Chưa kiểm tra được PayOS: " + errorResult.getMessage());
+                        paymentStatusLabel.setStyle("-fx-text-fill: #f59e0b; -fx-font-weight: bold; -fx-font-size: 13px;");
+                    }
+                    startDepositPayOsPolling();
+                    return;
+                }
+                String normalized = statusResult != null ? statusResult.trim().toUpperCase(Locale.ROOT) : "";
+                if ("PAID".equals(normalized)) {
+                    stopDepositPayOsPolling();
+                    handleDepositPayOsPaid();
+                } else if ("CANCELLED".equals(normalized) || "EXPIRED".equals(normalized)) {
+                    if (paymentStatusLabel != null) {
+                        paymentStatusLabel.setText("Phiên PayOS đã " + ("EXPIRED".equals(normalized) ? "hết hạn" : "bị hủy") + ".");
+                        paymentStatusLabel.setStyle("-fx-text-fill: #ef4444; -fx-font-weight: bold; -fx-font-size: 13px;");
+                    }
+                    stopDepositPayOsPolling();
+                } else {
+                    if (paymentStatusLabel != null && !owner.isDepositBankTransferConfirmedFromSection()) {
+                        paymentStatusLabel.setText("Chuyển khoản đang chờ PayOS xác nhận tiền vào. Mã giao dịch: "
+                                + owner.pendingDepositPayOsSessionFromSection().orderCode());
+                        paymentStatusLabel.setStyle("-fx-text-fill: #f59e0b; -fx-font-weight: bold; -fx-font-size: 13px;");
+                    }
+                    startDepositPayOsPolling();
+                }
+            });
+        }, "deposit-payos-status-poller");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private String buildDepositQrEmailBody(String reservationId, BigDecimal total) {
+        PayOsPaymentService.PaymentSession session = owner.pendingDepositPayOsSessionFromSection();
+        String orderCode = session != null && session.orderCode() != null ? String.valueOf(session.orderCode()) : "—";
+        return "Kính gửi Quý khách,\n\n"
+                + "LeViTiM Hotel gửi mã QR PayOS thanh toán tiền cọc đặt phòng.\n\n"
+                + "Mã đặt phòng: " + nz(reservationId) + "\n"
+                + "Mã thanh toán PayOS: " + orderCode + "\n"
+                + "Số tiền cọc: " + vndFormat.format(total) + "đ\n"
+                + "Nội dung thanh toán: COC " + nz(reservationId) + "\n\n"
+                + "Vui lòng quét ảnh QR đính kèm. Mã QR này có thể bị hủy nếu khách sạn hủy thao tác thu cọc.\n\n"
+                + "Trân trọng,\nLeViTiM Hotel";
     }
 
     void updateDepositCashChangeDisplay() {
@@ -715,18 +928,29 @@ final class DepositReceiptSectionController {
             return;
         }
         owner.setDepositBankTransferConfirmedFromSection(true);
-        CustomerDisplayServer.getInstance().showSuccess(
-                "Thanh toán cọc thành công",
-                owner.pendingDepositTotalFromSection(),
-                "Phiếu đặt phòng " + nz(pendingReservationId));
         if (paymentStatusLabel != null) {
-            paymentStatusLabel.setText("✓ PayOS đã xác nhận tiền vào. Có thể xác nhận thanh toán.");
+            paymentStatusLabel.setText("✓ PayOS đã xác nhận tiền vào. Đang ghi nhận phiếu thu...");
             paymentStatusLabel.setStyle("-fx-text-fill: #16a34a; -fx-font-weight: bold; -fx-font-size: 13px;");
         }
+        setReceiptStatusPaid();
+        setDepositActionsLocked(true);
         updateDepositConfirmButtonState();
     }
 
+    private void handleDepositPayOsPaid() {
+        if (owner.isDepositPaymentProcessingFromSection()) {
+            return;
+        }
+        markDepositBankTransferConfirmed(owner.pendingDepositReservationIdFromSection());
+        processPayment(null);
+    }
+
     void cancelPayment(ActionEvent event) {
+        if (owner.isDepositBankTransferConfirmedFromSection()) {
+            ModalUtils.showWarning(owner.ownerWindowFromSection(), "Thu cọc", "Không thể hủy thao tác",
+                    "PayOS đã xác nhận tiền vào, vui lòng bấm xác nhận thanh toán.", null);
+            return;
+        }
         if (event != null && !ModalUtils.showConfirmation(
                 "Hủy thu cọc",
                 "Bạn có chắc muốn hủy thao tác thu cọc hiện tại? Phiếu đặt phòng chưa lưu sẽ bị bỏ.")) {
@@ -735,8 +959,44 @@ final class DepositReceiptSectionController {
         owner.hideDepositReceiptOverlayFromSection();
         CustomerDisplayServer.getInstance().showIdle();
         owner.setDepositPaymentProcessingFromSection(false);
+        cancelActiveDepositPayOsSession("Hủy thao tác thu cọc");
         owner.clearPendingDepositStateFromSection();
         owner.clearRoomChangePaymentStateFromSection();
+    }
+
+    private void cancelActiveDepositPayOsSession(String reason) {
+        stopDepositPayOsPolling();
+        try {
+            owner.cancelDepositPayOsSessionFromSection(reason);
+        } catch (ServiceException ex) {
+            ModalUtils.showError("PayOS", ex.getMessage());
+        }
+    }
+
+    private void setReceiptStatusPending(String text) {
+        if (waitStatusLabel != null) {
+            waitStatusLabel.setText(text);
+            waitStatusLabel.setStyle("-fx-background-color: #f59e0b; -fx-text-fill: white; -fx-padding: 6 15; -fx-background-radius: 20; -fx-font-size: 12px;");
+        }
+    }
+
+    private void setReceiptStatusPaid() {
+        if (waitStatusLabel != null) {
+            waitStatusLabel.setText("Đã nhận tiền cọc");
+            waitStatusLabel.setStyle("-fx-background-color: #16a34a; -fx-text-fill: white; -fx-padding: 6 15; -fx-background-radius: 20; -fx-font-size: 12px;");
+        }
+    }
+
+    private void setDepositActionsLocked(boolean locked) {
+        if (transferButton != null) {
+            transferButton.setDisable(locked);
+        }
+        if (cashButton != null) {
+            cashButton.setDisable(locked);
+        }
+        if (cancelButton != null) {
+            cancelButton.setDisable(locked);
+        }
     }
 
     void processPayment(ActionEvent event) {
@@ -828,7 +1088,7 @@ final class DepositReceiptSectionController {
             BigDecimal paidAmount = owner.pendingDepositTotalFromSection();
             String paidReservationId = owner.pendingDepositReservationIdFromSection();
             boolean paidByTransfer = owner.isDepositPaymentBankTransferFromSection();
-            cancelPayment(null);
+            closeDepositReceiptAfterSuccessfulPayment(paidByTransfer);
             if (paidByTransfer) {
                 CustomerDisplayServer.getInstance().showSuccess(
                         "Thanh toán cọc thành công",
@@ -846,6 +1106,18 @@ final class DepositReceiptSectionController {
             owner.setDepositPaymentProcessingFromSection(false);
             updateDepositConfirmButtonState();
             ModalUtils.showError("Thu cọc", ex.getMessage());
+        }
+    }
+
+    private void closeDepositReceiptAfterSuccessfulPayment(boolean paidByTransfer) {
+        stopDepositPayOsPolling();
+        owner.discardDepositPayOsSessionFromSection();
+        owner.hideDepositReceiptOverlayFromSection();
+        owner.setDepositPaymentProcessingFromSection(false);
+        owner.clearPendingDepositStateFromSection();
+        owner.clearRoomChangePaymentStateFromSection();
+        if (!paidByTransfer) {
+            CustomerDisplayServer.getInstance().showIdle();
         }
     }
 
@@ -871,6 +1143,15 @@ final class DepositReceiptSectionController {
         if (label != null) {
             label.setText(text == null || text.isBlank() ? "—" : text);
         }
+    }
+
+    private String labelValue(Label label) {
+        return label != null && label.getText() != null ? label.getText().trim() : "";
+    }
+
+    private String safeFilePart(String value) {
+        String safe = nz(value).replaceAll("[^A-Za-z0-9_-]+", "_");
+        return safe.isBlank() ? "booking" : safe;
     }
 
     private String nz(String value) {

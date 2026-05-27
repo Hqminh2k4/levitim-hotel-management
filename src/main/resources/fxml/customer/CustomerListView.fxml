@@ -84,8 +84,8 @@
                     <Label text="SĐT *" styleClass="guest-form-label" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
                     <TextField fx:id="txtPhone" promptText="Ví dụ: 0909123456" styleClass="guest-form-input"
                                GridPane.rowIndex="3" GridPane.columnIndex="1"/>
-                    <Label text="Thư điện tử" styleClass="guest-form-label" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
-                    <TextField fx:id="txtEmail" promptText="Tùy chọn (có thể để trống)" styleClass="guest-form-input"
+                    <Label text="Thư điện tử *" styleClass="guest-form-label" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+                    <TextField fx:id="txtEmail" promptText="Bắt buộc để gửi QR cọc/chứng từ" styleClass="guest-form-input"
                                GridPane.rowIndex="4" GridPane.columnIndex="1"/>
                     <Label text="Địa chỉ" styleClass="guest-form-label" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
                     <TextField fx:id="txtAddress" promptText="Tùy chọn" styleClass="guest-form-input"

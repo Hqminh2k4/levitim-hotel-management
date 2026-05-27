@@ -146,6 +146,14 @@ public final class PersonalInfoValidator {
         return null;
     }
 
+    public static String validateRequiredEmail(String value) {
+        String email = normalizeEmail(value);
+        if (email.isBlank()) {
+            return "Nhập email.";
+        }
+        return validateOptionalEmail(email);
+    }
+
     public static String validateOptionalNationality(String value) {
         String nationality = normalizeName(value);
         if (nationality.isBlank()) {

@@ -327,13 +327,8 @@ public class ShiftCatalogController {
     private void onRecordNew() {
         if (!AdminUiGuard.isAdmin()) return;
         showRecordDialog().ifPresent(record -> {
-            try {
-                admin.saveShiftRecord(record, true);
-                ModalUtils.showInfo("Phân công ca", "Đã thêm phân công.");
-                refreshRecords();
-            } catch (ServiceException ex) {
-                ModalUtils.showError("Phân công ca", ex.getMessage());
-            }
+            ModalUtils.showInfo("Phân công ca", "Đã thêm phân công.");
+            refreshRecords();
         });
     }
 
@@ -346,13 +341,8 @@ public class ShiftCatalogController {
             return;
         }
         showRecordTransferDialog(selected).ifPresent(updated -> {
-            try {
-                admin.saveShiftRecord(updated, false);
-                ModalUtils.showInfo("Chuyển giao ca", "Đã chuyển giao ca cho nhân viên mới.");
-                refreshRecords();
-            } catch (ServiceException ex) {
-                ModalUtils.showError("Chuyển giao ca", ex.getMessage());
-            }
+            ModalUtils.showInfo("Chuyển giao ca", "Đã chuyển giao ca cho nhân viên mới.");
+            refreshRecords();
         });
     }
 
@@ -609,32 +599,58 @@ public class ShiftCatalogController {
                 }
             }
         });
-        dialog.setResultConverter(btn -> {
-            if (btn != saveType) return null;
-            ShiftRecord record = new ShiftRecord();
-            Shift shift = cbShift.getValue();
-            Staff staff = cbStaff.getValue();
-            CashFloatConfig config = cbFloat.getValue();
-            LocalDate workingDate = dpDate.getValue();
-            if (workingDate == null) {
-                ModalUtils.showError("Phân công ca làm", "Chọn ngày làm việc.");
-                return null;
-            }
-            LocalDate effectiveWorkingDate = resolveEffectiveWorkingDate(workingDate, shift, LocalDateTime.now());
-            if (shift != null && !isShiftEndAfterNow(effectiveWorkingDate, shift)) {
-                ModalUtils.showError("Phân công ca làm", "Không thể phân công ca làm khi giờ kết thúc ca đã qua.");
-                return null;
-            }
-            record.setShiftId(shift == null ? null : shift.getShiftId());
-            record.setStaffId(staff == null ? null : staff.getStaffId());
-            record.setFloatConfigId(config == null ? null : config.getConfigId());
-            record.setWorkingDate(effectiveWorkingDate.atStartOfDay());
-            record.setCashCollected(BigDecimal.ZERO);
-            record.setTransferCollected(BigDecimal.ZERO);
-            record.setTransferPaidOut(BigDecimal.ZERO);
-            record.setIsVaulted(false);
-            return record;
-        });
+        Node recordSaveButton = dialog.getDialogPane().lookupButton(saveType);
+        if (recordSaveButton != null) {
+            recordSaveButton.addEventFilter(ActionEvent.ACTION, event -> {
+                ShiftRecord record = new ShiftRecord();
+                Shift shift = cbShift.getValue();
+                Staff staff = cbStaff.getValue();
+                CashFloatConfig config = cbFloat.getValue();
+                LocalDate workingDate = dpDate.getValue();
+                if (shift == null) {
+                    ModalUtils.showError("Phân công ca làm", "Chọn ca làm.");
+                    event.consume();
+                    return;
+                }
+                if (staff == null) {
+                    ModalUtils.showError("Phân công ca làm", "Chọn nhân viên.");
+                    event.consume();
+                    return;
+                }
+                if (config == null) {
+                    ModalUtils.showError("Phân công ca làm", "Chọn tiền định mức.");
+                    event.consume();
+                    return;
+                }
+                if (workingDate == null) {
+                    ModalUtils.showError("Phân công ca làm", "Chọn ngày làm việc.");
+                    event.consume();
+                    return;
+                }
+                LocalDate effectiveWorkingDate = resolveEffectiveWorkingDate(workingDate, shift, LocalDateTime.now());
+                if (shift != null && !isShiftEndAfterNow(effectiveWorkingDate, shift)) {
+                    ModalUtils.showError("Phân công ca làm", "Không thể phân công ca làm khi giờ kết thúc ca đã qua.");
+                    event.consume();
+                    return;
+                }
+                record.setShiftId(shift.getShiftId());
+                record.setStaffId(staff.getStaffId());
+                record.setFloatConfigId(config.getConfigId());
+                record.setWorkingDate(effectiveWorkingDate.atStartOfDay());
+                record.setCashCollected(BigDecimal.ZERO);
+                record.setTransferCollected(BigDecimal.ZERO);
+                record.setTransferPaidOut(BigDecimal.ZERO);
+                record.setIsVaulted(false);
+                try {
+                    admin.saveShiftRecord(record, true);
+                    dialog.setResult(record);
+                    dialog.close();
+                } catch (ServiceException ex) {
+                    ModalUtils.showError("Phân công ca", ex.getMessage());
+                }
+                event.consume();
+            });
+        }
         return dialog.showAndWait();
     }
 
@@ -697,25 +713,37 @@ public class ShiftCatalogController {
                 }
             }
         });
-        dialog.setResultConverter(btn -> {
-            if (btn != saveType) return null;
-            Staff staff = cbStaff.getValue();
-            if (staff == null) {
-                ModalUtils.showError("Chuyển giao ca", "Chọn nhân viên mới.");
-                return null;
-            }
-            if (existing.getStaffId() != null && existing.getStaffId().equals(staff.getStaffId())) {
-                ModalUtils.showError("Chuyển giao ca", "Nhân viên mới phải khác nhân viên hiện tại.");
-                return null;
-            }
-            if (shift != null && !isShiftEndAfterNow(existing.getWorkingDate() != null ? existing.getWorkingDate().toLocalDate() : null, shift)) {
-                ModalUtils.showError("Chuyển giao ca", "Không thể chuyển giao khi giờ kết thúc ca đã qua.");
-                return null;
-            }
-            ShiftRecord updated = copyShiftRecord(existing);
-            updated.setStaffId(staff.getStaffId());
-            return updated;
-        });
+        Node transferSaveButton = dialog.getDialogPane().lookupButton(saveType);
+        if (transferSaveButton != null) {
+            transferSaveButton.addEventFilter(ActionEvent.ACTION, event -> {
+                Staff staff = cbStaff.getValue();
+                if (staff == null) {
+                    ModalUtils.showError("Chuyển giao ca", "Chọn nhân viên mới.");
+                    event.consume();
+                    return;
+                }
+                if (existing.getStaffId() != null && existing.getStaffId().equals(staff.getStaffId())) {
+                    ModalUtils.showError("Chuyển giao ca", "Nhân viên mới phải khác nhân viên hiện tại.");
+                    event.consume();
+                    return;
+                }
+                if (shift != null && !isShiftEndAfterNow(existing.getWorkingDate() != null ? existing.getWorkingDate().toLocalDate() : null, shift)) {
+                    ModalUtils.showError("Chuyển giao ca", "Không thể chuyển giao khi giờ kết thúc ca đã qua.");
+                    event.consume();
+                    return;
+                }
+                ShiftRecord updated = copyShiftRecord(existing);
+                updated.setStaffId(staff.getStaffId());
+                try {
+                    admin.saveShiftRecord(updated, false);
+                    dialog.setResult(updated);
+                    dialog.close();
+                } catch (ServiceException ex) {
+                    ModalUtils.showError("Chuyển giao ca", ex.getMessage());
+                }
+                event.consume();
+            });
+        }
         return dialog.showAndWait();
     }
 

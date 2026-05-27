@@ -467,14 +467,13 @@
                             <columnConstraints><ColumnConstraints percentWidth="50"/><ColumnConstraints percentWidth="50"/></columnConstraints>
                             <VBox spacing="10" GridPane.columnIndex="0" GridPane.rowIndex="0">
                                 <HBox alignment="CENTER_LEFT" spacing="5">
-                                    <Label text="Số lượng khách" styleClass="section-caption"/>
+                                    <Label text="Số khách" styleClass="section-caption"/>
                                     <Label text="*" style="-fx-text-fill: -danger-color;"/>
                                 </HBox>
                                 <HBox spacing="12" alignment="CENTER_LEFT">
-                                    <TextField fx:id="txtAdults" text="2" prefWidth="80" styleClass="modern-input" style="-fx-alignment: center;"/>
-                                    <Label text="Người lớn" styleClass="sub-text" style="-fx-font-weight: bold;"/>
-                                    <TextField fx:id="txtChildren" text="0" prefWidth="80" styleClass="modern-input" style="-fx-alignment: center;"/>
-                                    <Label text="Trẻ em" styleClass="sub-text" style="-fx-font-weight: bold;"/>
+                                    <TextField fx:id="txtAdults" text="0" prefWidth="80" editable="false" focusTraversable="false"
+                                               styleClass="modern-input" style="-fx-alignment: center;"/>
+                                    <Label text="Người" styleClass="sub-text" style="-fx-font-weight: bold;"/>
                                 </HBox>
                             </VBox>
                             <VBox spacing="10" GridPane.columnIndex="1" GridPane.rowIndex="0">
@@ -499,7 +498,7 @@
                                 <Button text="Kiểm tra" onAction="#handleCheckCustomer" styleClass="booking-soft-btn"/>
                                 <Button text="Thêm mới KH" onAction="#goToCustomerModule" styleClass="booking-neutral-btn"/>
                             </HBox>
-                            <Label text="Danh sách khách trên phiếu (GuestDetail — nhiều người / một phiếu)" style="-fx-text-fill: #475569; -fx-font-size: 12px; -fx-font-weight: 700;"/>
+                            <Label text="Danh sách khách trên phiếu (nhiều người / một phiếu)" style="-fx-text-fill: #475569; -fx-font-size: 12px; -fx-font-weight: 700;"/>
                             <Label text="Chọn đúng một khách đại diện. Thêm khách bằng tra cứu hoặc «Thêm mới KH» — không chỉnh sửa hồ sơ tại đây." styleClass="sub-text" wrapText="true"/>
                             <VBox fx:id="vboxModalGuestRows" spacing="8"/>
                             <Label fx:id="lblSearchStatus" text="Tra cứu hoặc chọn từ module Khách hàng; chọn một đại diện." style="-fx-text-fill: #94a3b8; -fx-font-style: italic;" wrapText="true"/>
@@ -573,7 +572,7 @@
                             <VBox alignment="CENTER_RIGHT" spacing="8">
                                 <Label fx:id="lblReceiptBannerCode" text="—" style="-fx-font-weight: bold; -fx-font-size: 24px; -fx-text-fill: white;"/>
                                 <Label fx:id="lblReceiptBannerSub" text="—" style="-fx-text-fill: #94a3b8; -fx-font-size: 12px;"/>
-                                <Label fx:id="lblWaitStatus" text="Chờ xác nhận thanh toán" style="-fx-background-color: #059669; -fx-text-fill: white; -fx-padding: 6 15; -fx-background-radius: 20; -fx-font-size: 12px;"/>
+                                <Label fx:id="lblWaitStatus" text="Chờ xác nhận thanh toán" style="-fx-background-color: #f59e0b; -fx-text-fill: white; -fx-padding: 6 15; -fx-background-radius: 20; -fx-font-size: 12px;"/>
                             </VBox>
                         </HBox>
                     </VBox>
@@ -654,7 +653,7 @@
                                 <Label text="LƯU TRÚ" style="-fx-text-fill: #94a3b8; -fx-font-size: 10px;"/>
                                 <Label fx:id="lblReceiptDem" text="- đêm" style="-fx-background-color: #eff6ff; -fx-text-fill: #5c7cfa; -fx-padding: 5 10; -fx-font-size: 11px; -fx-background-radius: 4;"/>
                                 <Label text="KHÁCH" style="-fx-text-fill: #94a3b8; -fx-font-size: 10px;"/>
-                                <Label fx:id="lblReceiptKhach" text="- người lớn" style="-fx-font-size: 13px;"/>
+                                <Label fx:id="lblReceiptKhach" text="- khách" style="-fx-font-size: 13px;"/>
                             </VBox>
                         </HBox>
                         
@@ -720,6 +719,8 @@
                                                 <Label text="Chủ tài khoản" style="-fx-text-fill: #94a3b8; -fx-font-size: 11px;"/>
                                                 <Label fx:id="lblReceiptChuTaiKhoan" text="---" style="-fx-font-weight: bold; -fx-font-size: 13px; -fx-text-fill: #1e293b;"/>
                                             </VBox>
+                                            <Button fx:id="btnSendDepositQrEmail" text="Gửi QR qua email" onAction="#sendDepositQrEmail"
+                                                    style="-fx-background-color: #10b981; -fx-text-fill: white; -fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 8 14; -fx-background-radius: 6; -fx-cursor: hand;"/>
                                         </VBox>
                                     </HBox>
 
@@ -798,7 +799,7 @@
                             <Label text="Hệ thống sẽ tự động phát hiện khi tiền vào tài khoản" style="-fx-text-fill: #94a3b8; -fx-font-style: italic; -fx-font-size: 11px;"/>
                         </VBox>
                         <Region HBox.hgrow="ALWAYS"/>
-                        <Button text="Hủy" onAction="#cancelPayment" style="-fx-background-color: white; -fx-border-color: #cbd5e1; -fx-border-radius: 6px; -fx-padding: 10 25; -fx-text-fill: #475569;"/>
+                        <Button fx:id="btnCancelDepositPayment" text="Hủy" onAction="#cancelPayment" style="-fx-background-color: white; -fx-border-color: #cbd5e1; -fx-border-radius: 6px; -fx-padding: 10 25; -fx-text-fill: #475569;"/>
                         <Button fx:id="btnConfirmPayment" text="✓ Xác nhận đã thanh toán" onAction="#processPayment" disable="true" minWidth="210" prefWidth="210"
                                 style="-fx-background-color: #94a3b8; -fx-background-radius: 6px; -fx-border-radius: 6px; -fx-padding: 10 30; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 14px; -fx-opacity: 1;"/>
                     </HBox>

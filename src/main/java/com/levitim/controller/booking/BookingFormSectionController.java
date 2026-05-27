@@ -79,7 +79,6 @@ final class BookingFormSectionController {
     private TextField txtAdults;
     private TextField txtNote;
     private TextField txtSearchPhone;
-    private TextField txtChildren;
     private List<String> selectedRoomIds = List.of();
     private List<RoomTypeSummaryDto> roomTypeSummariesCache = List.of();
 
@@ -150,16 +149,11 @@ final class BookingFormSectionController {
         this.roomTypeSummariesCache = roomTypeSummariesCache != null ? roomTypeSummariesCache : List.of();
     }
 
-    void attachGuestCounts(TextField txtChildren) {
-        this.txtChildren = txtChildren;
-    }
-
     void attachNewBookingState(Label lblNewBookingTitle,
                                Label lblNewBookingSubtitle,
                                TextField txtMaDatPhong,
                                TextField txtBookingDate,
                                TextField txtAdults,
-                               TextField txtChildren,
                                TextField txtNote,
                                TextField txtSearchPhone,
                                Label lblSearchStatus) {
@@ -168,7 +162,6 @@ final class BookingFormSectionController {
         this.txtMaDatPhong = txtMaDatPhong;
         this.txtBookingDate = txtBookingDate;
         this.txtAdults = txtAdults;
-        this.txtChildren = txtChildren;
         this.txtNote = txtNote;
         this.txtSearchPhone = txtSearchPhone;
         this.lblSearchStatus = lblSearchStatus;
@@ -235,10 +228,7 @@ final class BookingFormSectionController {
         recalcWalkinCheckoutPreview();
         updateModalTabDependentUi();
         if (txtAdults != null) {
-            txtAdults.setText("2");
-        }
-        if (txtChildren != null) {
-            txtChildren.setText("0");
+            txtAdults.setText("0");
         }
         if (txtNote != null) {
             txtNote.clear();
@@ -961,13 +951,13 @@ final class BookingFormSectionController {
     }
 
     int parseModalChildrenCount() {
-        try {
-            if (txtChildren != null && !txtChildren.getText().isBlank()) {
-                return Math.max(0, Integer.parseInt(txtChildren.getText().trim()));
-            }
-        } catch (NumberFormatException ignored) {
-        }
         return 0;
+    }
+
+    void updateModalGuestCount(int guestCount) {
+        if (txtAdults != null) {
+            txtAdults.setText(String.valueOf(Math.max(0, guestCount)));
+        }
     }
 
     String validateSelectedRoomGuestCapacity() {

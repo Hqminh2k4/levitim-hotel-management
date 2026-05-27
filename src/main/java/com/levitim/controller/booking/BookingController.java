@@ -220,8 +220,6 @@ public class BookingController {
     @FXML
     private TextField txtAdults;
     @FXML
-    private TextField txtChildren;
-    @FXML
     private TextField txtNote;
     @FXML
     private TextField txtSearchPhone;
@@ -464,6 +462,14 @@ public class BookingController {
     @FXML
     private Button btnConfirmPayment;
     @FXML
+    private Button btnSendDepositQrEmail;
+    @FXML
+    private Button btnPayTransferDeposit;
+    @FXML
+    private Button btnPayCashDeposit;
+    @FXML
+    private Button btnCancelDepositPayment;
+    @FXML
     private Label lblReceiptSignKH;
     @FXML
     private Label lblReceiptSignKHNameHint;
@@ -590,6 +596,7 @@ public class BookingController {
     private BigDecimal pendingDepositTotal = BigDecimal.ZERO;
     private String pendingDepositReservationId;
     private PendingReservationDraft pendingReservationDraft;
+    private PayOsPaymentService.PaymentSession pendingDepositPayOsSession;
     private boolean depositPaymentBankTransfer = true;
     private boolean depositModeQr = true;
     private boolean depositBankTransferConfirmed;
@@ -856,18 +863,16 @@ public class BookingController {
                 lblSummaryDeposit,
                 modalSelectedRoomIds,
                 roomTypeSummariesCache);
-        bookingFormSectionController.attachGuestCounts(txtChildren);
         bookingFormSectionController.attachNewBookingState(
                 lblNewBookingTitle,
                 lblNewBookingSubtitle,
                 txtMaDatPhong,
                 txtBookingDate,
                 txtAdults,
-                txtChildren,
                 txtNote,
                 txtSearchPhone,
                 lblSearchStatus);
-        bookingCreationSectionController.attach(txtAdults, txtNote);
+        bookingCreationSectionController.attach(txtNote);
         if (btnConfirmNewBooking != null) {
             debugBookingAction("btnConfirmNewBooking injected OK: visible=" + btnConfirmNewBooking.isVisible()
                     + ", disabled=" + btnConfirmNewBooking.isDisabled()
@@ -1104,6 +1109,10 @@ public class BookingController {
                 lblDepositChange,
                 lblPaymentStatus,
                 btnConfirmPayment,
+                btnSendDepositQrEmail,
+                btnPayTransferDeposit,
+                btnPayCashDeposit,
+                btnCancelDepositPayment,
                 qrImageView,
                 paneDepositTransfer,
                 paneDepositCash,
@@ -1279,6 +1288,10 @@ public class BookingController {
 
     int bookingGuestCountFromSection() {
         return bookingGuestSectionController.guestCount();
+    }
+
+    void updateModalGuestCountFromSection() {
+        bookingFormSectionController.updateModalGuestCount(bookingGuestSectionController.guestCount());
     }
 
     void extendWalkInStayFromSection(String reservationDetailId,
@@ -1641,6 +1654,49 @@ public class BookingController {
 
     void clearPendingDepositStateFromSection() {
         clearPendingDepositState();
+    }
+
+    PayOsPaymentService.PaymentSession ensureDepositPayOsSessionFromSection() throws ServiceException {
+        if (pendingDepositPayOsSession != null) {
+            return pendingDepositPayOsSession;
+        }
+        BigDecimal amount = pendingDepositTotal != null ? pendingDepositTotal : BigDecimal.ZERO;
+        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ServiceException("Số tiền cọc PayOS phải lớn hơn 0.");
+        }
+        String reservationId = pendingDepositReservationId != null ? pendingDepositReservationId : "LEVITIM";
+        pendingDepositPayOsSession = payOsPaymentService.createPayment(
+                "COC " + reservationId,
+                amount,
+                "Thanh toan coc " + reservationId);
+        return pendingDepositPayOsSession;
+    }
+
+    PayOsPaymentService.PaymentSession pendingDepositPayOsSessionFromSection() {
+        return pendingDepositPayOsSession;
+    }
+
+    void cancelDepositPayOsSessionFromSection(String reason) throws ServiceException {
+        if (pendingDepositPayOsSession == null) {
+            return;
+        }
+        try {
+            payOsPaymentService.cancelPayment(pendingDepositPayOsSession, reason);
+        } finally {
+            pendingDepositPayOsSession = null;
+        }
+    }
+
+    void discardDepositPayOsSessionFromSection() {
+        pendingDepositPayOsSession = null;
+    }
+
+    String depositPayOsStatusFromSection() throws ServiceException {
+        if (pendingDepositPayOsSession == null || pendingDepositPayOsSession.orderCode() == null) {
+            return "";
+        }
+        var status = payOsPaymentService.getStatus(pendingDepositPayOsSession.orderCode());
+        return status != null ? status.name() : "";
     }
 
     void clearRoomChangePaymentStateFromSection() {
@@ -2462,6 +2518,7 @@ public class BookingController {
         pendingDepositTotal = BigDecimal.ZERO;
         pendingDepositReservationId = null;
         pendingReservationDraft = null;
+        pendingDepositPayOsSession = null;
         singleWalkinRoomId = null;
         depositBankTransferConfirmed = false;
         depositPaymentProcessing = false;
@@ -2895,6 +2952,11 @@ public class BookingController {
     @FXML
     public void perfectDepositCash(ActionEvent event) {
         depositReceiptSectionController.perfectCashReceived(event);
+    }
+
+    @FXML
+    public void sendDepositQrEmail(ActionEvent event) {
+        depositReceiptSectionController.sendDepositQrEmail(event);
     }
 
     @FXML

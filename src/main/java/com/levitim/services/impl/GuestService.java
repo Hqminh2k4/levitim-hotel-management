@@ -99,15 +99,11 @@ public class GuestService implements IGuestService {
         }
         guest.setPhone(phone);
         String email = PersonalInfoValidator.normalizeEmail(guest.getEmail());
-        String emailError = PersonalInfoValidator.validateOptionalEmail(email);
+        String emailError = PersonalInfoValidator.validateRequiredEmail(email);
         if (emailError != null) {
             throw new ServiceException(emailError);
         }
-        if (!email.isBlank()) {
-            guest.setEmail(email);
-        } else {
-            guest.setEmail(null);
-        }
+        guest.setEmail(email);
         String nationalityError = PersonalInfoValidator.validateOptionalNationality(guest.getNationality());
         if (nationalityError != null) {
             throw new ServiceException(nationalityError);
@@ -231,7 +227,12 @@ public class GuestService implements IGuestService {
         existing.setFullName(fromExcel.getFullName());
         existing.setIdentityCard(fromExcel.getIdentityCard());
         existing.setPhone(fromExcel.getPhone());
-        existing.setEmail(fromExcel.getEmail());
+        String email = PersonalInfoValidator.normalizeEmail(fromExcel.getEmail());
+        String emailError = PersonalInfoValidator.validateRequiredEmail(email);
+        if (emailError != null) {
+            throw new ServiceException(emailError);
+        }
+        existing.setEmail(email);
         existing.setGuestAddress(fromExcel.getGuestAddress());
         existing.setGender(fromExcel.getGender());
         existing.setDateOfBirth(fromExcel.getDateOfBirth());
