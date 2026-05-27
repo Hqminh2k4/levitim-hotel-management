@@ -1751,6 +1751,14 @@ public class BookingController {
         payOsPaymentService.cancelPayment(session, reason);
     }
 
+    String checkoutPayOsStatusFromSection(PayOsPaymentService.PaymentSession session) throws ServiceException {
+        if (session == null || session.orderCode() == null) {
+            return "";
+        }
+        var status = payOsPaymentService.getStatus(session.orderCode());
+        return status != null ? status.name() : "";
+    }
+
     String printCheckoutPosFromSection(CheckoutInvoiceDraft draft, boolean bankTransfer) throws ServiceException {
         return posInvoicePrintService.printPaidInvoice(draft, bankTransfer);
     }

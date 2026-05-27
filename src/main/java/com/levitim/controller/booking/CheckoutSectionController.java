@@ -16,6 +16,7 @@ import com.levitim.services.impl.PayOsPaymentService;
 import com.levitim.services.ServiceException;
 import com.levitim.utils.ModalUtils;
 import com.levitim.utils.QrCodeUtil;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.geometry.Pos;
@@ -37,9 +38,9 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.util.Duration;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.text.NumberFormat;
 import java.time.LocalDateTime;
 import java.time.LocalDate;
@@ -63,6 +64,9 @@ final class CheckoutSectionController {
     private boolean checkoutBankTransferConfirmed;
     private PayOsPaymentService.PaymentSession checkoutPayOsSession;
     private boolean checkoutCashListenerAttached;
+    private PauseTransition checkoutPayOsPoller;
+    private boolean checkoutPayOsPollInFlight;
+    private boolean checkoutPaymentProcessing;
     private StackPane checkoutOverlay;
     private ImageView checkoutQrImageView;
     private Label invoiceSubtitleLabel;
@@ -508,7 +512,9 @@ final class CheckoutSectionController {
             currentCheckoutDraft = owner.buildCheckoutInvoiceDraftFromSection(reservationId, staffId);
             checkoutBankTransfer = true;
             checkoutBankTransferConfirmed = false;
+            checkoutPaymentProcessing = false;
             checkoutPayOsSession = null;
+            stopCheckoutPayOsPolling();
             if (transferNoteField != null) {
                 transferNoteField.clear();
             }
@@ -523,13 +529,24 @@ final class CheckoutSectionController {
     }
 
     void selectCheckoutTransfer(ActionEvent event) {
+        if (checkoutBankTransferConfirmed || checkoutPaymentProcessing) {
+            ModalUtils.showWarning(owner.ownerWindowFromSection(), "Thanh toán", "Không thể đổi phương thức",
+                    "Tiền đã vào hệ thống, hóa đơn đang được ghi nhận.", null);
+            return;
+        }
         checkoutBankTransfer = true;
         checkoutBankTransferConfirmed = false;
+        cancelCheckoutPayOsSession("Switch checkout transfer session");
         checkoutPayOsSession = null;
         updateCheckoutPaymentUi();
     }
 
     void selectCheckoutCash(ActionEvent event) {
+        if (checkoutBankTransferConfirmed || checkoutPaymentProcessing) {
+            ModalUtils.showWarning(owner.ownerWindowFromSection(), "Thanh toán", "Không thể đổi sang tiền mặt",
+                    "Tiền đã vào hệ thống, hóa đơn đang được ghi nhận.", null);
+            return;
+        }
         checkoutBankTransfer = false;
         checkoutBankTransferConfirmed = false;
         cancelCheckoutPayOsSession("Switch to cash");
@@ -543,15 +560,23 @@ final class CheckoutSectionController {
     }
 
     void selectCheckoutModeQR(ActionEvent event) {
+        if (checkoutBankTransferConfirmed || checkoutPaymentProcessing) {
+            return;
+        }
         checkoutBankTransfer = true;
         checkoutBankTransferConfirmed = false;
+        cancelCheckoutPayOsSession("Switch checkout QR session");
         checkoutPayOsSession = null;
         updateCheckoutPaymentUi();
     }
 
     void selectCheckoutModeManual(ActionEvent event) {
+        if (checkoutBankTransferConfirmed || checkoutPaymentProcessing) {
+            return;
+        }
         checkoutBankTransfer = true;
         checkoutBankTransferConfirmed = false;
+        cancelCheckoutPayOsSession("Switch checkout manual session");
         checkoutPayOsSession = null;
         updateCheckoutPaymentUi();
     }
@@ -590,7 +615,13 @@ final class CheckoutSectionController {
     }
 
     void cancelCheckoutInvoice(ActionEvent event) {
+        if (checkoutBankTransferConfirmed || checkoutPaymentProcessing) {
+            ModalUtils.showWarning(owner.ownerWindowFromSection(), "Thanh toán", "Không thể hủy thao tác",
+                    "PayOS đã xác nhận tiền vào, hệ thống đang ghi nhận hóa đơn.", null);
+            return;
+        }
         checkoutBankTransferConfirmed = false;
+        stopCheckoutPayOsPolling();
         cancelCheckoutPayOsSession("Cancel checkout invoice");
         CustomerDisplayServer.getInstance().showIdle();
         currentCheckoutDraft = null;
@@ -606,18 +637,16 @@ final class CheckoutSectionController {
             return;
         }
         checkoutBankTransferConfirmed = true;
-        CustomerDisplayServer.getInstance().showSuccess(
-                "Thanh toán hóa đơn thành công",
-                currentCheckoutDraft.totals().netPayable(),
-                "Phiếu đặt phòng " + nz(currentCheckoutDraft.reservationId()));
-        LocalNotificationServer.getInstance().pushTransferSuccess(
-                "Chuyển khoản hóa đơn thành công",
-                owner.formatMoneyOrDashFromSection(currentCheckoutDraft.totals().netPayable()),
-                "Phiếu đặt phòng " + nz(currentCheckoutDraft.reservationId()));
+        setCheckoutActionsLocked(true);
+        setText(paymentStatusLabel, "PayOS đã xác nhận tiền vào. Đang ghi nhận hóa đơn...");
+        setText(confirmStatusLabel, "Đang tự động xác nhận thanh toán, vui lòng chờ.");
         updateCheckoutPaymentUi();
     }
 
     void finalizeCheckout(ActionEvent event) {
+        if (checkoutPaymentProcessing) {
+            return;
+        }
         if (currentCheckoutDraft == null) {
             ModalUtils.showError("Thanh toán", "Chưa có phiếu thanh toán để xác nhận.");
             return;
@@ -637,6 +666,8 @@ final class CheckoutSectionController {
             return;
         }
         try {
+            checkoutPaymentProcessing = true;
+            updateCheckoutPaymentUi();
             owner.completePendingCheckoutRowsBeforePaymentFromSection(currentCheckoutDraft.reservationId());
             String invoiceId = owner.confirmCheckoutInvoicePaymentFromSection(new CheckoutPaymentRequest(
                     currentCheckoutDraft.reservationId(),
@@ -656,7 +687,7 @@ final class CheckoutSectionController {
             } catch (ServiceException printEx) {
                 printStatus = "\nChưa in được hóa đơn POS: " + printEx.getMessage();
             }
-            cancelCheckoutInvoice(null);
+            closeCheckoutInvoiceAfterSuccessfulPayment(paidByTransfer);
             if (paidByTransfer) {
                 CustomerDisplayServer.getInstance().showSuccess(
                         "Thanh toán hóa đơn thành công",
@@ -672,7 +703,9 @@ final class CheckoutSectionController {
                             + (emailStatus.isBlank() ? "" : "\n" + emailStatus));
             owner.reloadDataFromSection();
         } catch (ServiceException ex) {
+            checkoutPaymentProcessing = false;
             ModalUtils.showError("Thanh toán", ex.getMessage());
+            updateCheckoutPaymentUi();
         }
     }
 
@@ -922,17 +955,21 @@ final class CheckoutSectionController {
         applyCheckoutPaneVisibility();
         BigDecimal net = currentCheckoutDraft.totals().netPayable() != null ? currentCheckoutDraft.totals().netPayable() : BigDecimal.ZERO;
         BigDecimal received = cashReceivedField != null ? owner.parseMoneyVndFromSection(cashReceivedField.getText()) : BigDecimal.ZERO;
-        boolean canConfirm = checkoutBankTransfer ? checkoutBankTransferConfirmed : received.compareTo(net) >= 0;
         setText(cashChangeLabel, owner.formatMoneyOrDashFromSection(checkoutBankTransfer ? BigDecimal.ZERO : received.subtract(net).max(BigDecimal.ZERO)));
         if (checkoutBankTransfer) {
             ensureCheckoutPayOsSession();
+            startCheckoutPayOsPolling();
+        }
+        boolean canConfirm = !checkoutPaymentProcessing
+                && (checkoutBankTransfer ? checkoutBankTransferConfirmed : received.compareTo(net) >= 0);
+        if (checkoutBankTransfer) {
             setText(paymentStatusLabel, checkoutBankTransferConfirmed
-                    ? "Chuyển khoản đã được PayOS xác nhận tiền vào."
+                    ? "PayOS đã xác nhận tiền vào. Đang ghi nhận hóa đơn..."
                     : checkoutPayOsSession != null
                             ? "Chuyển khoản đang chờ PayOS xác nhận tiền vào. Mã giao dịch: " + checkoutPayOsSession.orderCode()
                             : "Chuyển khoản đang chờ tạo phiên PayOS.");
             setText(confirmStatusLabel, checkoutBankTransferConfirmed
-                    ? "Sẵn sàng xác nhận thanh toán chuyển khoản."
+                    ? "Đang tự động xác nhận thanh toán, vui lòng chờ."
                     : "Chưa thể xác nhận thanh toán khi PayOS còn đang chờ.");
         } else if (canConfirm) {
             setText(paymentStatusLabel, "Đang chọn: Tiền mặt. Số tiền khách đưa đã đủ để thanh toán.");
@@ -958,17 +995,11 @@ final class CheckoutSectionController {
             return;
         }
         BigDecimal amount = currentCheckoutDraft.totals().netPayable() != null ? currentCheckoutDraft.totals().netPayable() : BigDecimal.ZERO;
-        String content = "TT " + currentCheckoutDraft.reservationId() + " " + currentCheckoutDraft.invoiceId();
-        String payload;
-        if (checkoutPayOsSession != null && checkoutPayOsSession.qrCode() != null && !checkoutPayOsSession.qrCode().isBlank()) {
-            payload = checkoutPayOsSession.qrCode();
-        } else {
-            try {
-                payload = QrCodeUtil.buildVietQrPayload(TransferDisplayConfig.bankBin(), TransferDisplayConfig.accountNumber(), amount, content);
-            } catch (IllegalArgumentException ex) {
-                payload = "LeViTiM|HOADON|" + currentCheckoutDraft.reservationId() + "|" + amount.setScale(0, RoundingMode.HALF_UP) + "VND";
-            }
+        if (checkoutPayOsSession == null || checkoutPayOsSession.qrCode() == null || checkoutPayOsSession.qrCode().isBlank()) {
+            checkoutQrImageView.setImage(null);
+            return;
         }
+        String payload = checkoutPayOsSession.qrCode();
         checkoutQrImageView.setImage(QrCodeUtil.toFxImage(payload, 260));
         if (checkoutBankTransfer && !checkoutBankTransferConfirmed) {
             CustomerDisplayServer.getInstance().showPayment(
@@ -996,12 +1027,98 @@ final class CheckoutSectionController {
                     "HD " + currentCheckoutDraft.reservationId(),
                     amount,
                     "Thanh toan hoa don " + currentCheckoutDraft.reservationId());
+            startCheckoutPayOsPolling();
         } catch (ServiceException ex) {
             setText(confirmStatusLabel, ex.getMessage());
         }
     }
 
+    private void startCheckoutPayOsPolling() {
+        if (!checkoutBankTransfer
+                || checkoutBankTransferConfirmed
+                || checkoutPaymentProcessing
+                || checkoutPayOsSession == null) {
+            return;
+        }
+        if (checkoutPayOsPoller == null) {
+            checkoutPayOsPoller = new PauseTransition(Duration.seconds(3));
+            checkoutPayOsPoller.setOnFinished(event -> pollCheckoutPayOsStatus());
+        }
+        if (checkoutPayOsPoller.getStatus() != javafx.animation.Animation.Status.RUNNING) {
+            checkoutPayOsPoller.playFromStart();
+        }
+    }
+
+    private void stopCheckoutPayOsPolling() {
+        if (checkoutPayOsPoller != null) {
+            checkoutPayOsPoller.stop();
+        }
+        checkoutPayOsPollInFlight = false;
+    }
+
+    private void pollCheckoutPayOsStatus() {
+        if (checkoutPayOsPollInFlight
+                || !checkoutBankTransfer
+                || checkoutBankTransferConfirmed
+                || checkoutPaymentProcessing
+                || checkoutPayOsSession == null
+                || currentCheckoutDraft == null) {
+            return;
+        }
+        checkoutPayOsPollInFlight = true;
+        PayOsPaymentService.PaymentSession session = checkoutPayOsSession;
+        Thread worker = new Thread(() -> {
+            String status = "";
+            ServiceException error = null;
+            try {
+                status = owner.checkoutPayOsStatusFromSection(session);
+            } catch (ServiceException ex) {
+                error = ex;
+            }
+            String statusResult = status;
+            ServiceException errorResult = error;
+            Platform.runLater(() -> {
+                checkoutPayOsPollInFlight = false;
+                if (currentCheckoutDraft == null || checkoutPayOsSession != session) {
+                    return;
+                }
+                if (errorResult != null) {
+                    setText(confirmStatusLabel, "Chưa kiểm tra được PayOS: " + errorResult.getMessage());
+                    startCheckoutPayOsPolling();
+                    return;
+                }
+                String normalized = statusResult != null ? statusResult.trim().toUpperCase(Locale.ROOT) : "";
+                if ("PAID".equals(normalized)) {
+                    stopCheckoutPayOsPolling();
+                    handleCheckoutPayOsPaid();
+                } else if ("CANCELLED".equals(normalized) || "EXPIRED".equals(normalized)) {
+                    setText(paymentStatusLabel, "Phiên PayOS đã " + ("EXPIRED".equals(normalized) ? "hết hạn" : "bị hủy") + ".");
+                    setText(confirmStatusLabel, "Tạo lại phiên PayOS hoặc chọn phương thức thanh toán khác.");
+                    stopCheckoutPayOsPolling();
+                } else {
+                    setText(paymentStatusLabel, "Chuyển khoản đang chờ PayOS xác nhận tiền vào. Mã giao dịch: " + session.orderCode());
+                    startCheckoutPayOsPolling();
+                }
+            });
+        }, "checkout-payos-status-poller");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void handleCheckoutPayOsPaid() {
+        if (checkoutPaymentProcessing || currentCheckoutDraft == null) {
+            return;
+        }
+        markCheckoutBankTransferConfirmed(currentCheckoutDraft.reservationId());
+        LocalNotificationServer.getInstance().pushTransferSuccess(
+                "PayOS đã nhận tiền hóa đơn",
+                owner.formatMoneyOrDashFromSection(currentCheckoutDraft.totals().netPayable()),
+                "Phiếu đặt phòng " + nz(currentCheckoutDraft.reservationId()));
+        finalizeCheckout(null);
+    }
+
     private void cancelCheckoutPayOsSession(String reason) {
+        stopCheckoutPayOsPolling();
         if (checkoutPayOsSession == null) {
             return;
         }
@@ -1011,6 +1128,34 @@ final class CheckoutSectionController {
             ModalUtils.showError("PayOS", ex.getMessage());
         } finally {
             checkoutPayOsSession = null;
+        }
+    }
+
+    private void closeCheckoutInvoiceAfterSuccessfulPayment(boolean paidByTransfer) {
+        stopCheckoutPayOsPolling();
+        checkoutPayOsSession = null;
+        checkoutBankTransferConfirmed = false;
+        checkoutPaymentProcessing = false;
+        setCheckoutActionsLocked(false);
+        currentCheckoutDraft = null;
+        if (checkoutOverlay != null) {
+            checkoutOverlay.setVisible(false);
+            checkoutOverlay.setManaged(false);
+        }
+        if (!paidByTransfer) {
+            CustomerDisplayServer.getInstance().showIdle();
+        }
+    }
+
+    private void setCheckoutActionsLocked(boolean locked) {
+        if (payTransferButton != null) {
+            payTransferButton.setDisable(locked);
+        }
+        if (payCashButton != null) {
+            payCashButton.setDisable(locked);
+        }
+        if (confirmPaymentButton != null && locked) {
+            confirmPaymentButton.setDisable(true);
         }
     }
 
