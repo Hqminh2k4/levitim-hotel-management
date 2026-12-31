@@ -1,5 +1,7 @@
 # LeViTiM Hotel Management
 
+[![Tests](https://github.com/Hqminh2k4/levitim-hotel-management/actions/workflows/test.yml/badge.svg)](https://github.com/Hqminh2k4/levitim-hotel-management/actions/workflows/test.yml)
+
 A desktop app for hotel receptionists and managers, covering a guest's stay from booking to invoice.
 
 Built by a team of four for the Application Development course at Industrial University of Ho Chi Minh City (IUH), 2026.
@@ -24,15 +26,22 @@ Built by a team of four for the Application Development course at Industrial Uni
 
 ## Run it locally
 
-You need JDK 17, Maven and SQL Server.
+You need JDK 17 and SQL Server. You don't need to install Maven: the Maven Wrapper (`mvnw`) downloads it on first run.
 
 1. Create the database by running `docs/final.sql` in SQL Server Management Studio. It creates a database named `HotelManagementSystem`.
+
+   > [!WARNING]
+   > `docs/final.sql` **drops the existing `HotelManagementSystem` database** before creating it again. All data in that database is lost. Back it up first if you need it.
+
 2. Copy `.env.example` to `.env`, then fill in your database settings.
 3. Start the app:
 
    ```bash
-   mvn clean javafx:run
+   ./mvnw clean javafx:run      # macOS / Linux
+   .\mvnw.cmd clean javafx:run   # Windows
    ```
+
+To run the tests, use `./mvnw test` (or `.\mvnw.cmd test` on Windows). They don't need a database.
 
 Email, payOS and Gemini are optional. Each one needs its own keys in `.env`.
 
