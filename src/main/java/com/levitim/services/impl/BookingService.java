@@ -2422,7 +2422,6 @@ public class BookingService implements IBookingService {
             if (oldOut == null || !newExpectedCheckOut.isAfter(oldOut)) {
                 throw new ServiceException("Thời gian trả mới phải sau thời gian trả hiện tại của phiếu.");
             }
-            ensureWalkInBeforePendingPrebook(d.getRoomId(), r.getExpectedCheckIn(), newExpectedCheckOut);
             long addMinutes = java.time.Duration.between(oldOut, newExpectedCheckOut).toMinutes();
             if (addMinutes <= 0) {
                 throw new ServiceException("Thời lượng gia hạn không hợp lệ.");
@@ -2454,6 +2453,17 @@ public class BookingService implements IBookingService {
                 } else {
                     newPrice = oldPrice;
                 }
+            }
+            // Kiểm tra sau khi chốt giờ trả: nhánh chuyển sang thuê đêm có thể đẩy giờ trả tới 12:00 hôm sau.
+            try {
+                ensureWalkInBeforePendingPrebook(d.getRoomId(), r.getExpectedCheckIn(), newExpectedCheckOut);
+            } catch (ServiceException e) {
+                if (hourlyStay && Boolean.FALSE.equals(newRentalType)) {
+                    throw new ServiceException("Tổng thời gian thuê vượt 8 tiếng nên giờ trả chuyển thành 12:00 ngày "
+                            + newExpectedCheckOut.toLocalDate().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                            + ", nhưng phòng đã có khách đặt trước. " + e.getMessage());
+                }
+                throw e;
             }
             stayExtensionDAO.insert(
                     BookingIds.prefixed("EXT"),
